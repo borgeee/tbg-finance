@@ -1,11 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronRight, HardDrive, Repeat, Tags, Wallet } from 'lucide-react'
+import { Bell, ChevronRight, DatabaseBackup, HardDrive, Lock, Repeat, Tags, Wallet } from 'lucide-react'
 import { Card, Header, SectionTitle, inputCls } from '../components/ui'
 import { navigate } from '../lib/router'
+import { alertsEnabled, phoneNotificationsOn, setAlertsEnabled, setPhoneNotifications, useAlertSettings } from '../lib/alerts'
+import { lastBackupAt } from '../lib/backup'
+import { getLock, useLockSetting } from '../lib/lock'
+import { showToast } from '../lib/toast'
+import { backupAgeLabel } from './Data'
 import { currencyOptions, setCurrency, useCurrency } from '../lib/settings'
 
 export default function Settings() {
   const currency = useCurrency()
+  useAlertSettings()
+  useLockSetting()
+  const backupAge = lastBackupAt()
+  const backupStale = !backupAge || Date.now() - backupAge > 30 * 86_400_000
   const options = useMemo(() => currencyOptions(), [])
   const [storage, setStorage] = useState<{ persisted: boolean; used?: number } | null>(null)
 
@@ -64,14 +73,20 @@ export default function Settings() {
 
         <div>
           <SectionTitle>Your data</SectionTitle>
-          <Card className="p-4">
-            <div className="flex items-start gap-3">
+          <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
+            <button className={row} onClick={() => navigate('/settings/data')}>
+              <DatabaseBackup size={20} className="text-emerald-600" />
+              <span className="flex-1">
+                <span className="block font-medium">Backup &amp; import</span>
+                <span className={`block text-sm ${backupStale ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}>{backupAgeLabel(backupAge)}</span>
+              </span>
+              <ChevronRight size={18} className="text-slate-400" />
+            </button>
+            <div className="flex items-start gap-3 px-4 py-3.5 text-sm">
               <HardDrive size={20} className="mt-0.5 shrink-0 text-emerald-600" />
-              <div className="text-sm">
+              <div>
                 <p className="font-medium">Stored only on this device</p>
-                <p className="mt-1 text-slate-500 dark:text-slate-400">
-                  Nothing is sent to a server. Clearing this site's data in Chrome erases it, so backups (coming in Phase 3) will matter.
-                </p>
+                <p className="mt-1 text-slate-500 dark:text-slate-400">Nothing is sent to a server. Clearing this site's data in Chrome erases it, so keep a recent backup.</p>
                 {storage && (
                   <p className="mt-2 text-slate-500 dark:text-slate-400">
                     Protected storage:{' '}
@@ -88,8 +103,60 @@ export default function Settings() {
           </Card>
         </div>
 
+        <div>
+          <SectionTitle>Privacy &amp; alerts</SectionTitle>
+          <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
+            <button className={row} onClick={() => navigate('/settings/security')}>
+              <Lock size={20} className="text-emerald-600" />
+              <span className="flex-1 font-medium">App lock</span>
+              <span className="text-sm text-slate-500 dark:text-slate-400">{getLock() ? 'On' : 'Off'}</span>
+              <ChevronRight size={18} className="text-slate-400" />
+            </button>
+            <div className="flex items-center gap-3 px-4 py-3.5">
+              <Bell size={20} className="shrink-0 text-emerald-600" />
+              <span className="flex-1">
+                <span className="block font-medium">Budget alerts</span>
+                <span className="block text-sm text-slate-500 dark:text-slate-400">When a category reaches 80% and 100%</span>
+              </span>
+              <Switch label="Budget alerts" on={alertsEnabled()} onChange={setAlertsEnabled} />
+            </div>
+            {alertsEnabled() && (
+              <div className="flex items-center gap-3 px-4 py-3.5">
+                <span className="size-5 shrink-0" />
+                <span className="flex-1">
+                  <span className="block font-medium">Also as phone notifications</span>
+                  <span className="block text-sm text-slate-500 dark:text-slate-400">Sent while you're using the app</span>
+                </span>
+                <Switch
+                  label="Phone notifications"
+                  on={phoneNotificationsOn()}
+                  onChange={async (on) => {
+                    const r = await setPhoneNotifications(on)
+                    if (r === 'denied') showToast('Notifications are blocked. Allow them for this app in Android Settings → Apps → Chrome, or the TBG Finance app → Notifications.', 'warning', 9000)
+                    if (r === 'unsupported') showToast("This browser doesn't support notifications.", 'warning')
+                  }}
+                />
+              </div>
+            )}
+          </Card>
+        </div>
+
         <p className="pb-4 text-center text-xs text-slate-400">TBG Finance v{__APP_VERSION__}</p>
       </div>
     </>
+  )
+}
+
+function Switch({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label: string }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={() => onChange(!on)}
+      className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-700'}`}
+    >
+      <span className={`absolute top-0.5 size-6 rounded-full bg-white shadow transition-all ${on ? 'left-[1.375rem]' : 'left-0.5'}`} />
+    </button>
   )
 }

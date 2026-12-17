@@ -1,4 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { LockScreen } from './components/LockScreen'
+import { Toaster } from './components/Toaster'
+import { checkBudgetAlerts } from './lib/alerts'
+import { getLock, useLockSetting } from './lib/lock'
+import Data from './screens/Data'
+import Import from './screens/Import'
+import Security from './screens/Security'
 import { BottomNav } from './components/Nav'
 import { currentMonth } from './lib/dates'
 import { useRoute } from './lib/router'
@@ -16,13 +23,33 @@ import Transactions from './screens/Transactions'
 export default function App() {
   const route = useRoute()
   const [month, setMonth] = useState(currentMonth())
+  const lockSetting = useLockSetting()
+  const lock = lockSetting ? getLock() : null
+  const [locked, setLocked] = useState(() => !!getLock())
+  const unlock = useCallback(() => setLocked(false), [])
+
+  useEffect(() => {
+    // Re-lock after the app has been in the background for the chosen time.
+    let hiddenAt = 0
+    const onVisibility = () => {
+      const l = getLock()
+      if (!l) return
+      if (document.visibilityState === 'hidden') hiddenAt = Date.now()
+      else if (hiddenAt && Date.now() - hiddenAt >= l.after * 1000) setLocked(true)
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
 
   useEffect(() => {
     // Ask Chrome not to evict our data under storage pressure (granted automatically for installed apps).
     navigator.storage?.persist?.()
     // Create any recurring transactions that came due, now and whenever the app comes back to the foreground.
     const run = () => {
-      if (document.visibilityState === 'visible') runRecurring().catch(console.error)
+      if (document.visibilityState === 'visible')
+        runRecurring()
+          .then((created) => (created > 0 ? checkBudgetAlerts() : undefined))
+          .catch(console.error)
     }
     run()
     document.addEventListener('visibilitychange', run)
@@ -42,14 +69,20 @@ export default function App() {
   else if (route === '/settings/categories') (screen = <Categories />), (isTab = false)
   else if (route === '/settings/accounts') (screen = <Accounts />), (isTab = false)
   else if (route === '/settings/recurring') (screen = <RecurringScreen />), (isTab = false)
+  else if (route === '/settings/data') (screen = <Data />), (isTab = false)
+  else if (route === '/settings/import') (screen = <Import />), (isTab = false)
+  else if (route === '/settings/security') (screen = <Security />), (isTab = false)
   else if (route === '/insights') screen = <Insights {...monthProps} />
   else if (route === '/transactions') screen = <Transactions {...monthProps} />
   else if (route === '/budgets') screen = <Budgets {...monthProps} />
   else if (route === '/settings') screen = <Settings />
   else screen = <Home {...monthProps} />
 
+  if (locked && lock) return <LockScreen length={lock.length} onUnlock={unlock} />
+
   return (
     <div className="min-h-dvh">
+      <Toaster />
       <main className={`mx-auto max-w-lg ${isTab ? 'pb-36' : 'pb-8'}`}>{screen}</main>
       {isTab && <BottomNav route={route === '/' || !route ? '/' : route} />}
     </div>

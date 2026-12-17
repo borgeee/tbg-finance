@@ -2,6 +2,9 @@ import { TransactionRow } from '../components/TransactionRow'
 import { Card, CategoryIcon, EmptyState, Header, MonthPicker, ProgressBar, SectionTitle, btnPrimary } from '../components/ui'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../lib/db'
+import { lastBackupAt } from '../lib/backup'
+import { DatabaseBackup, X } from 'lucide-react'
+import { useState } from 'react'
 import { addDays, currentMonth, daysLeftInMonth, dayLabel, today } from '../lib/dates'
 import { byId, sortTransactions, spendByCategory, sumOf, useAccounts, useCategories, useMonthTransactions } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
@@ -13,6 +16,8 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const txs = useMonthTransactions(month)
   const categories = useCategories()
   const accounts = useAccounts()
+  const txCount = useLiveQuery(() => db.transactions.count(), [])
+  const [hideBackup, setHideBackup] = useState(() => Number(sessionStorage.getItem('tbg.hideBackupNudge')) > 0)
   const upcoming = useLiveQuery(() => db.recurring.where('nextDate').between(today(), addDays(today(), 7), true, true).filter((r) => r.active).toArray(), [])
   if (!txs || !categories || !accounts) return <Header title="TBG Finance" />
 
@@ -101,6 +106,26 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
               })}
             </Card>
           </div>
+        )}
+
+        {!hideBackup && (txCount ?? 0) >= 20 && Date.now() - lastBackupAt() > 30 * 86_400_000 && (
+          <Card className="flex items-center gap-3 p-3 pl-4">
+            <DatabaseBackup size={20} className="shrink-0 text-amber-600 dark:text-amber-400" />
+            <button onClick={() => navigate('/settings/data')} className="flex-1 text-left text-sm">
+              <span className="font-medium">{lastBackupAt() ? "It's been a while since your last backup." : "You haven't backed up yet."}</span>{' '}
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400">Back up now</span>
+            </button>
+            <button
+              aria-label="Hide for now"
+              onClick={() => {
+                sessionStorage.setItem('tbg.hideBackupNudge', '1')
+                setHideBackup(true)
+              }}
+              className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <X size={16} />
+            </button>
+          </Card>
         )}
 
         {month === currentMonth() && upcoming && upcoming.length > 0 && (

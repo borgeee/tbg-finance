@@ -1,0 +1,83 @@
+import { useSyncExternalStore } from 'react'
+import { db } from './db'
+import { currentMonth, monthRange } from './dates'
+import { spendByCategory } from './hooks'
+import { formatMoney } from './money'
+import { getCurrency } from './settings'
+import { showToast } from './toast'
+
+const ENABLED = 'tbg.alerts.enabled'
+const NOTIFY = 'tbg.alerts.notify'
+const listeners = new Set<() => void>()
+const emit = () => listeners.forEach((l) => l())
+
+export const alertsEnabled = () => localStorage.getItem(ENABLED) !== '0'
+export const phoneNotificationsOn = () => localStorage.getItem(NOTIFY) === '1' && 'Notification' in window && Notification.permission === 'granted'
+
+export function setAlertsEnabled(on: boolean) {
+  localStorage.setItem(ENABLED, on ? '1' : '0')
+  emit()
+}
+
+/** Asks Android for notification permission. Returns the resulting state. */
+export async function setPhoneNotifications(on: boolean): Promise<'on' | 'off' | 'denied' | 'unsupported'> {
+  if (!on) {
+    localStorage.setItem(NOTIFY, '0')
+    emit()
+    return 'off'
+  }
+  if (!('Notification' in window)) return 'unsupported'
+  const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission
+  localStorage.setItem(NOTIFY, permission === 'granted' ? '1' : '0')
+  emit()
+  return permission === 'granted' ? 'on' : 'denied'
+}
+
+export const useAlertSettings = () =>
+  useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb)
+      return () => {
+        listeners.delete(cb)
+      }
+    },
+    () => `${localStorage.getItem(ENABLED)}|${localStorage.getItem(NOTIFY)}|${'Notification' in window ? Notification.permission : 'na'}`,
+  )
+
+async function notifyPhone(title: string, body: string, tag: string) {
+  if (!phoneNotificationsOn()) return
+  const options = { body, tag, icon: `${import.meta.env.BASE_URL}pwa-192x192.png`, badge: `${import.meta.env.BASE_URL}pwa-64x64.png` }
+  const reg = await navigator.serviceWorker?.getRegistration()
+  if (reg) await reg.showNotification(title, options)
+  else new Notification(title, options)
+}
+
+/**
+ * Alerts once per category per month when spending first reaches 80% and again at 100% of its budget.
+ * Call after transactions are added or changed.
+ */
+export async function checkBudgetAlerts() {
+  if (!alertsEnabled()) return
+  const month = currentMonth()
+  const [from, to] = monthRange(month)
+  const [categories, txs] = await Promise.all([db.categories.toArray(), db.transactions.where('date').between(from, to, true, true).toArray()])
+  const spent = spendByCategory(txs)
+  const key = `tbg.alerts.sent.${month}`
+  const sent = new Set<string>(JSON.parse(localStorage.getItem(key) ?? '[]'))
+  const currency = getCurrency()
+  const fmt = (c: number) => formatMoney(c, currency)
+
+  for (const c of categories) {
+    if (c.kind !== 'expense' || c.archived || !c.budget) continue
+    const s = spent.get(c.id) ?? 0
+    const level = s >= c.budget ? 100 : s >= c.budget * 0.8 ? 80 : 0
+    if (!level || sent.has(`${c.id}:${level}`)) continue
+    sent.add(`${c.id}:80`)
+    if (level === 100) sent.add(`${c.id}:100`)
+    const title = level === 100 ? `${c.icon} ${c.name} is over budget` : `${c.icon} ${c.name} is at ${Math.round((s / c.budget) * 100)}% of its budget`
+    const body = level === 100 ? `${fmt(s)} spent of ${fmt(c.budget)} this month (${fmt(s - c.budget)} over).` : `${fmt(c.budget - s)} left of ${fmt(c.budget)} this month.`
+    showToast(`${title}. ${body}`, level === 100 ? 'error' : 'warning', 7000)
+    notifyPhone(title, body, `budget-${c.id}`).catch(() => {})
+  }
+  localStorage.setItem(key, JSON.stringify([...sent]))
+}

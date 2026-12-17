@@ -9,6 +9,7 @@ import { centsToInput, currencySymbol, parseAmount } from '../lib/money'
 import { goBack, navigate } from '../lib/router'
 import { useCurrency } from '../lib/settings'
 import { FREQUENCY_LABEL, runRecurring } from '../lib/recurring'
+import { checkBudgetAlerts } from '../lib/alerts'
 
 export default function TransactionForm({ id }: { id?: number }) {
   // undefined = loading, null = not found / new
@@ -65,6 +66,7 @@ function Form({ existing }: { existing?: Transaction }) {
       await db.recurring.add({ ...data, frequency: repeat, startDate: date, nextDate: date, active: true })
       await runRecurring()
     } else await db.transactions.add({ ...data, createdAt: Date.now() })
+    if (type === 'expense') await checkBudgetAlerts().catch(console.error)
     goBack('/')
   }
 
