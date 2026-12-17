@@ -82,7 +82,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
           )}
         </div>
 
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+        <div className="-mx-4 -mt-1 flex gap-2 overflow-x-auto px-4 pt-1 pb-2 [scrollbar-width:none]">
           <button className={chip(f.allTime)} aria-pressed={f.allTime} onClick={() => set({ allTime: !f.allTime })}>All time</button>
           <select aria-label="Type" className={chip(f.type !== 'all')} value={f.type} onChange={(e) => set({ type: e.target.value as Filters['type'], categoryId: 0 })}>
             <option value="all">All types</option>
