@@ -24,12 +24,12 @@ export default function AccountActivity({ id }: { id: number }) {
   }, [id])
   const [shown, setShown] = useState(PAGE)
 
-  if (!accounts || !categories || !txs) return <Header title="Account" back="/" />
+  if (!accounts || !categories || !txs) return <Header title="Account" back="/insights" />
   const account = accounts.find((a) => a.id === id)
   if (!account)
     return (
       <>
-        <Header title="Not found" back="/" />
+        <Header title="Not found" back="/insights" />
         <p className="px-4 text-slate-500">This account no longer exists.</p>
       </>
     )
@@ -79,7 +79,7 @@ export default function AccountActivity({ id }: { id: number }) {
     <>
       <Header
         title={`${account.icon} ${account.name}`}
-        back="/"
+        back="/insights"
         right={
           <button aria-label="Add transaction" onClick={() => navigate('/add')} className="rounded-full p-2 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40">
             <Plus size={22} />

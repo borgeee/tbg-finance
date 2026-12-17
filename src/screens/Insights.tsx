@@ -6,6 +6,7 @@ import { currentMonth, shiftMonth, shortMonthLabel } from '../lib/dates'
 import { byId, spendByCategory, sumOf, useCategories } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
 import { useCurrency } from '../lib/settings'
+import { AccountsCard } from '../components/AccountsCard'
 
 const MONTHS = 6
 
@@ -103,6 +104,8 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
             )}
           </Card>
         </div>
+
+        <AccountsCard currency={currency} />
       </div>
     </>
   )

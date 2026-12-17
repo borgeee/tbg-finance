@@ -1,5 +1,4 @@
 import { TransactionRow, entryLook } from '../components/TransactionRow'
-import { AccountsCard } from '../components/AccountsCard'
 import { Card, CategoryIcon, EmptyState, Header, MonthPicker, ProgressBar, SectionTitle, btnPrimary } from '../components/ui'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../lib/db'
@@ -83,8 +82,6 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
             </Card>
           ))}
         </div>
-
-        <AccountsCard currency={currency} />
 
         {watch.length > 0 && (
           <div>
