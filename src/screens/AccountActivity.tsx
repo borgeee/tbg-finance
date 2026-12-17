@@ -118,13 +118,11 @@ export default function AccountActivity({ id }: { id: number }) {
             <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
               {funds.map((f) => {
                 const v = own.get(f.id) ?? 0
-                const c = f.categoryId !== undefined ? catMap.get(f.categoryId) : undefined
                 return (
                   <button key={f.id} onClick={() => navigate(`/accounts/${f.id}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
                     <span className="text-lg">{f.icon}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{f.name}</span>
-                      {c && <span className="block truncate text-xs text-slate-500 dark:text-slate-400">Pays for {c.icon} {c.name}</span>}
                     </span>
                     <span className={`shrink-0 font-semibold tabular-nums ${v < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>{formatMoney(v, currency)}</span>
                   </button>

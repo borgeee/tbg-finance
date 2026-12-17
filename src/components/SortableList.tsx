@@ -112,7 +112,7 @@ export function SortableList<T extends { id: number }>({ items, onReorder, child
               onPointerCancel={up}
               onKeyDown={(e) => key(e, i)}
               onClick={(e) => e.preventDefault()}
-              className={`shrink-0 touch-none self-stretch pl-3 pr-2 text-slate-400 ${dragging ? 'cursor-grabbing text-accent' : 'cursor-grab hover:text-slate-600 dark:hover:text-slate-300'}`}
+              className={`flex shrink-0 touch-none items-start self-stretch pl-3 pr-2 pt-[0.95rem] text-slate-400 ${dragging ? 'cursor-grabbing text-accent' : 'cursor-grab hover:text-slate-600 dark:hover:text-slate-300'}`}
             >
               <GripVertical size={20} />
             </button>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Plus } from 'lucide-react'
+import { ChevronDown, Pencil, Plus } from 'lucide-react'
 import { Card, Header, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import { db, type Account, type Category, removeRecord } from '../lib/db'
 import { computeBalances, useAccounts, useBalances, useCategories } from '../lib/hooks'
@@ -18,8 +18,14 @@ export default function Accounts() {
   const categories = useCategories()
   const currency = useCurrency()
   const [draft, setDraft] = useState<Partial<Account> | null>(null)
+  /** Banks whose funds are showing (all collapsed to start). */
+  const [open, setOpen] = useState<Set<number>>(new Set())
+  const toggle = (id: number) => setOpen((s) => {
+    const n = new Set(s)
+    n.has(id) ? n.delete(id) : n.add(id)
+    return n
+  })
   const groups = accounts ? grouped(accounts) : []
-  const catMap = new Map(categories?.map((c) => [c.id, c]))
 
   const amount = (a: Account, hasFunds: boolean) => {
     const v = (hasFunds ? data?.totals : data?.balances)?.get(a.id) ?? 0
@@ -45,7 +51,7 @@ export default function Accounts() {
       <div className="space-y-3 px-4">
         <p className="px-1 text-sm text-slate-500 dark:text-slate-400">
           Your banks, cash and cards. Enter each one's current balance and the app keeps it up to date. A bank can hold <b>funds</b>, such as BPI Auto and BPI
-          Utility: tap the bank and choose <b>Add a fund</b>. Drag the handle on the left to rearrange.
+          Utility: tap the bank and choose <b>Add a fund</b>. Tap a bank with funds to show them. Drag the handle on the left to rearrange.
         </p>
         <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
           <SortableList items={groups.map((g) => g.account)} onReorder={reorderAccounts} label={(a) => a.name}>
@@ -53,7 +59,11 @@ export default function Accounts() {
               const funds = groups.find((g) => g.account.id === a.id)?.funds ?? []
               return (
                 <div>
-                  <button onClick={() => setDraft(a)} className={`flex w-full items-center gap-3 py-3.5 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${a.archived ? 'opacity-50' : ''}`}>
+                  <button
+                    onClick={() => (funds.length ? toggle(a.id) : setDraft(a))}
+                    aria-expanded={funds.length ? open.has(a.id) : undefined}
+                    className={`flex w-full items-center gap-3 py-3.5 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${a.archived ? 'opacity-50' : ''}`}
+                  >
                     <span className="text-xl">{a.icon}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{a.name}</span>
@@ -61,18 +71,17 @@ export default function Accounts() {
                     </span>
                     {a.archived && <span className="text-xs text-slate-500">Hidden</span>}
                     {amount(a, funds.length > 0)}
+                    {funds.length > 0 && <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${open.has(a.id) ? 'rotate-180' : ''}`} />}
                   </button>
-                  {funds.length > 0 && (
+                  {funds.length > 0 && open.has(a.id) && (
                     <div className="border-t border-slate-100 dark:border-slate-800">
                       <SortableList items={funds} onReorder={reorderAccounts} label={(f) => f.name}>
                         {(f) => {
-                          const c = f.categoryId !== undefined ? catMap.get(f.categoryId) : undefined
                           return (
                             <button onClick={() => setDraft(f)} className={`flex w-full items-center gap-3 py-2.5 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${f.archived ? 'opacity-50' : ''}`}>
                               <span className="text-lg">{f.icon}</span>
                               <span className="min-w-0 flex-1">
                                 <span className="block truncate text-sm font-medium">{f.name}</span>
-                                {c && <span className="block truncate text-xs text-slate-500 dark:text-slate-400">Pays for {c.icon} {c.name}</span>}
                               </span>
                               {f.archived && <span className="text-xs text-slate-500">Hidden</span>}
                               {amount(f, false)}
@@ -80,6 +89,14 @@ export default function Accounts() {
                           )
                         }}
                       </SortableList>
+                      <div className="flex gap-2 border-t border-slate-100 py-2 pl-1 pr-4 dark:border-slate-800">
+                        <button onClick={() => setDraft(a)} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-soft">
+                          <Pencil size={14} /> Edit {a.name}
+                        </button>
+                        <button onClick={() => setDraft({ name: `${a.name} `, icon: '💰', parentId: a.id })} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-soft">
+                          <Plus size={14} /> Add a fund
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
