@@ -23,11 +23,13 @@ export default function Data() {
 
   const backup = async (how: 'share' | 'download') => {
     try {
-      const saved = await saveFile(await createBackupFile(), how)
-      if (!saved) return
+      const result = await saveFile(await createBackupFile(how === 'share' ? 'txt' : 'json'), how)
+      if (result === 'cancelled') return
       markBackedUp()
       setLast(lastBackupAt())
-      showToast(how === 'share' ? 'Backup shared.' : 'Backup saved to your Downloads.', 'success')
+      if (result === 'shared') showToast('Backup shared.', 'success')
+      else if (how === 'share') showToast("Your phone didn't allow sharing, so the backup was saved to Downloads instead. You can upload it to Google Drive from the Files app.", 'warning', 9000)
+      else showToast('Backup saved to your Downloads.', 'success')
     } catch (e) {
       showToast(`Couldn't create the backup: ${(e as Error).message}`, 'error')
     }
@@ -35,7 +37,8 @@ export default function Data() {
 
   const exportCsv = async () => {
     try {
-      if (await saveFile(await createCsvFile(), share ? 'share' : 'download')) showToast('Spreadsheet exported.', 'success')
+      const result = await saveFile(await createCsvFile(), share ? 'share' : 'download')
+      if (result !== 'cancelled') showToast(result === 'shared' ? 'Spreadsheet shared.' : 'Spreadsheet saved to your Downloads.', 'success')
     } catch (e) {
       showToast(`Couldn't export: ${(e as Error).message}`, 'error')
     }
@@ -93,6 +96,11 @@ export default function Data() {
                 <Download size={18} /> Save to phone
               </button>
             </div>
+            {share && (
+              <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                Shared backups are named <b>.txt</b> because Android only shares certain file types. It's still your complete backup and restores the same way.
+              </p>
+            )}
           </Card>
         </div>
 
@@ -122,7 +130,7 @@ export default function Data() {
               <ChevronRight size={18} className="text-slate-400" />
             </button>
           </Card>
-          <input ref={fileInput} type="file" accept=".json,application/json" className="hidden" onChange={(e) => pickRestore(e.target.files?.[0])} />
+          <input ref={fileInput} type="file" accept=".json,.txt,application/json,text/plain" className="hidden" onChange={(e) => pickRestore(e.target.files?.[0])} />
         </div>
       </div>
 

@@ -18,7 +18,11 @@ const LAST_KEY = 'tbg.lastBackup'
 export const lastBackupAt = () => Number(localStorage.getItem(LAST_KEY)) || 0
 export const markBackedUp = () => localStorage.setItem(LAST_KEY, String(Date.now()))
 
-export async function createBackupFile() {
+/**
+ * 'txt' is the same JSON content with a .txt name: Chrome on Android only shares certain
+ * file types (images, audio, video, PDF, plain text) and refuses .json with "Permission denied".
+ */
+export async function createBackupFile(format: 'json' | 'txt' = 'json') {
   const [categories, accounts, transactions, recurring] = await Promise.all([
     db.categories.toArray(),
     db.accounts.toArray(),
@@ -35,7 +39,8 @@ export async function createBackupFile() {
     transactions,
     recurring,
   }
-  return new File([JSON.stringify(data)], `tbg-finance-backup-${today()}.json`, { type: 'application/json' })
+  const name = `tbg-finance-backup-${today()}.${format}`
+  return new File([JSON.stringify(data)], name, { type: format === 'txt' ? 'text/plain' : 'application/json' })
 }
 
 export async function createCsvFile() {
@@ -50,23 +55,13 @@ export async function createCsvFile() {
 
 export const canShareFiles = () => {
   try {
-    return !!navigator.canShare?.({ files: [new File(['{}'], 'x.json', { type: 'application/json' })] })
+    return !!navigator.canShare?.({ files: [new File(['{}'], 'x.txt', { type: 'text/plain' })] })
   } catch {
     return false
   }
 }
 
-/** Saves via the share sheet (e.g. to Google Drive) or as a download. Returns false if the user cancelled. */
-export async function saveFile(file: File, how: 'share' | 'download') {
-  if (how === 'share' && navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: file.name })
-      return true
-    } catch (e) {
-      if ((e as DOMException).name === 'AbortError') return false
-      throw e
-    }
-  }
+function download(file: File) {
   const url = URL.createObjectURL(file)
   const a = document.createElement('a')
   a.href = url
@@ -75,7 +70,24 @@ export async function saveFile(file: File, how: 'share' | 'download') {
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
-  return true
+}
+
+/**
+ * Saves via the share sheet (e.g. to Google Drive) or as a download.
+ * If the phone refuses to share the file, it falls back to a download so the backup is never lost.
+ */
+export async function saveFile(file: File, how: 'share' | 'download'): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  if (how === 'share' && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: file.name })
+      return 'shared'
+    } catch (e) {
+      if ((e as DOMException).name === 'AbortError') return 'cancelled'
+      console.warn('Share failed, downloading instead', e)
+    }
+  }
+  download(file)
+  return 'downloaded'
 }
 
 const isDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
