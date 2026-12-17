@@ -6,6 +6,7 @@ import { canShareFiles, createBackupFile, createCsvFile, lastBackupAt, markBacke
 import { db } from '../lib/db'
 import { navigate } from '../lib/router'
 import { showToast } from '../lib/toast'
+import { isConnected } from '../lib/sync'
 
 export function backupAgeLabel(at: number) {
   if (!at) return 'Never backed up'
@@ -143,6 +144,7 @@ export default function Data() {
             </p>
             <p className="rounded-xl bg-amber-50 p-3 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
               This <b>replaces everything</b> on this device{count ? ` (${count} transactions)` : ''}. It can't be undone, so save a backup of the current data first if you might need it.
+              {isConnected() && ' Because sync is on, Google Drive and your other devices will be changed to match this backup too.'}
             </p>
             <div className="flex gap-2">
               <button disabled={busy} onClick={() => setPending(null)} className={`${btnSecondary} flex-1`}>Cancel</button>

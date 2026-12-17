@@ -2,7 +2,15 @@ import Dexie, { type EntityTable } from 'dexie'
 
 export type TxType = 'expense' | 'income'
 
-export interface Category {
+/** Fields every synced record carries. Filled in automatically by the hooks below. */
+export interface Synced {
+  /** Stable ID shared by all devices (local `id`s differ per device). */
+  uid?: string
+  /** When this record last changed, in ms. Newest wins when two devices disagree. */
+  updatedAt?: number
+}
+
+export interface Category extends Synced {
   id: number
   name: string
   kind: TxType
@@ -14,14 +22,14 @@ export interface Category {
   order: number
 }
 
-export interface Account {
+export interface Account extends Synced {
   id: number
   name: string
   icon: string
   archived?: boolean
 }
 
-export interface Transaction {
+export interface Transaction extends Synced {
   id: number
   type: TxType
   /** Always positive, in cents. */
@@ -38,7 +46,7 @@ export interface Transaction {
 
 export type Frequency = 'weekly' | 'monthly' | 'yearly'
 
-export interface Recurring {
+export interface Recurring extends Synced {
   id: number
   type: TxType
   amount: number
@@ -53,12 +61,25 @@ export interface Recurring {
   active: boolean
 }
 
+export type SyncTable = 'categories' | 'accounts' | 'transactions' | 'recurring'
+export const SYNC_TABLES: SyncTable[] = ['categories', 'accounts', 'recurring', 'transactions']
+
+/** Remembers a deleted record so the deletion can reach other devices. */
+export interface Deletion {
+  uid: string
+  table: SyncTable
+  at: number
+}
+
 export const db = new Dexie('tbg-finance') as Dexie & {
   categories: EntityTable<Category, 'id'>
   accounts: EntityTable<Account, 'id'>
   transactions: EntityTable<Transaction, 'id'>
   recurring: EntityTable<Recurring, 'id'>
+  deletions: EntityTable<Deletion, 'uid'>
 }
+
+export const newUid = () => crypto.randomUUID()
 
 db.version(1).stores({
   categories: '++id, kind, order',
@@ -71,6 +92,57 @@ db.version(2).stores({
   recurring: '++id, nextDate',
 })
 
+db.version(3)
+  .stores({
+    categories: '++id, kind, order, &uid',
+    accounts: '++id, &uid',
+    transactions: '++id, date, categoryId, accountId, type, recurringId, &uid',
+    recurring: '++id, nextDate, &uid',
+    deletions: '&uid',
+  })
+  .upgrade((tx) =>
+    Promise.all(
+      SYNC_TABLES.map((t) =>
+        tx
+          .table(t)
+          .toCollection()
+          .modify((r: Synced) => {
+            r.uid ??= newUid()
+            r.updatedAt ??= 0
+          }),
+      ),
+    ),
+  )
+
+/** Sync listens here for local changes. Sync's own writes are excluded while `applyingSync` is set. */
+export const changeEvents = { onLocalChange: () => {}, applyingSync: false }
+const changed = () => {
+  if (!changeEvents.applyingSync) changeEvents.onLocalChange()
+}
+
+for (const t of SYNC_TABLES) {
+  db.table(t).hook('creating', (_key, obj: Synced) => {
+    obj.uid ??= newUid()
+    obj.updatedAt ??= Date.now()
+    changed()
+  })
+  db.table(t).hook('updating', (mods: Partial<Synced>) => {
+    changed()
+    // Sync writes carry the other device's timestamp; keep it. Local edits get "now".
+    return 'updatedAt' in mods ? undefined : { updatedAt: Date.now() }
+  })
+}
+
+/** Deletes a record and remembers the deletion so it syncs to other devices. */
+export async function removeRecord(table: SyncTable, id: number) {
+  await db.transaction('rw', db.table(table), db.deletions, async () => {
+    const rec = (await db.table(table).get(id)) as Synced | undefined
+    if (!rec) return
+    await db.table(table).delete(id)
+    if (rec.uid) await db.deletions.put({ uid: rec.uid, table, at: Date.now() })
+    changed()
+  })
+}
 const EXPENSE: [string, string, string][] = [
   ['Groceries', '🛒', '#10b981'],
   ['Eating out', '🍽️', '#f97316'],
@@ -92,15 +164,18 @@ const INCOME: [string, string, string][] = [
   ['Other income', '📈', '#22c55e'],
 ]
 
+/** Default categories/accounts get the same uid on every device, so they never duplicate when syncing. */
+const seedUid = (kind: string, name: string) => `seed-${kind}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+
 db.on('populate', async (tx) => {
   let order = 0
   await tx.table('categories').bulkAdd([
-    ...EXPENSE.map(([name, icon, color]) => ({ name, icon, color, kind: 'expense', order: order++ })),
-    ...INCOME.map(([name, icon, color]) => ({ name, icon, color, kind: 'income', order: order++ })),
+    ...EXPENSE.map(([name, icon, color]) => ({ name, icon, color, kind: 'expense', order: order++, uid: seedUid('cat', name), updatedAt: 0 })),
+    ...INCOME.map(([name, icon, color]) => ({ name, icon, color, kind: 'income', order: order++, uid: seedUid('cat', name), updatedAt: 0 })),
   ])
   await tx.table('accounts').bulkAdd([
-    { name: 'Cash', icon: '💵' },
-    { name: 'Bank', icon: '🏦' },
-    { name: 'Card', icon: '💳' },
+    { name: 'Cash', icon: '💵', uid: seedUid('acc', 'Cash'), updatedAt: 0 },
+    { name: 'Bank', icon: '🏦', uid: seedUid('acc', 'Bank'), updatedAt: 0 },
+    { name: 'Card', icon: '💳', uid: seedUid('acc', 'Card'), updatedAt: 0 },
   ])
 })

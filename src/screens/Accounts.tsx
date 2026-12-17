@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Plus } from 'lucide-react'
 import { Card, Header, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
-import { db, type Account } from '../lib/db'
+import { db, type Account, removeRecord } from '../lib/db'
 import { useAccounts } from '../lib/hooks'
 
 export default function Accounts() {
@@ -57,7 +57,7 @@ function AccountForm({ draft, onClose }: { draft: Partial<Account>; onClose: () 
     if (draft.archived || used > 0) await db.accounts.update(draft.id, { archived: !draft.archived })
     else {
       if (!confirm(`Delete "${draft.name}"? This cannot be undone.`)) return
-      await db.accounts.delete(draft.id)
+      await removeRecord('accounts', draft.id)
     }
     onClose()
   }

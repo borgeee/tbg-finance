@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Lock } from 'lucide-react'
+import { resetSync } from '../lib/sync'
 import { db } from '../lib/db'
 import { lockoutRemaining, removePin, verifyPin } from '../lib/lock'
 import { PinPad } from './PinPad'
@@ -35,6 +36,7 @@ export function LockScreen({ length, onUnlock }: { length: number; onUnlock: () 
     if (!confirm('Erase ALL data in TBG Finance on this phone and remove the PIN? This cannot be undone.')) return
     await db.delete()
     removePin()
+    resetSync()
     location.reload()
   }
 

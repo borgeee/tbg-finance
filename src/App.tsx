@@ -15,6 +15,9 @@ import Categories from './screens/Categories'
 import Insights from './screens/Insights'
 import RecurringScreen from './screens/Recurring'
 import { runRecurring } from './lib/recurring'
+import { justSignedIn } from './lib/google'
+import { whenSynced } from './lib/sync'
+import SyncScreen from './screens/Sync'
 import Home from './screens/Home'
 import Settings from './screens/Settings'
 import TransactionForm from './screens/TransactionForm'
@@ -25,7 +28,8 @@ export default function App() {
   const [month, setMonth] = useState(currentMonth())
   const lockSetting = useLockSetting()
   const lock = lockSetting ? getLock() : null
-  const [locked, setLocked] = useState(() => !!getLock())
+  // Coming straight back from Google sign-in the user just started: don't ask for the PIN again.
+  const [locked, setLocked] = useState(() => !!getLock() && !justSignedIn)
   const unlock = useCallback(() => setLocked(false), [])
 
   useEffect(() => {
@@ -47,7 +51,8 @@ export default function App() {
     // Create any recurring transactions that came due, now and whenever the app comes back to the foreground.
     const run = () => {
       if (document.visibilityState === 'visible')
-        runRecurring()
+        whenSynced()
+          .then(runRecurring)
           .then((created) => (created > 0 ? checkBudgetAlerts() : undefined))
           .catch(console.error)
     }
@@ -72,6 +77,7 @@ export default function App() {
   else if (route === '/settings/data') (screen = <Data />), (isTab = false)
   else if (route === '/settings/import') (screen = <Import />), (isTab = false)
   else if (route === '/settings/security') (screen = <Security />), (isTab = false)
+  else if (route === '/settings/sync') (screen = <SyncScreen />), (isTab = false)
   else if (route === '/insights') screen = <Insights {...monthProps} />
   else if (route === '/transactions') screen = <Transactions {...monthProps} />
   else if (route === '/budgets') screen = <Budgets {...monthProps} />

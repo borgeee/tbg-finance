@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Bell, ChevronRight, DatabaseBackup, HardDrive, Lock, Repeat, Tags, Wallet } from 'lucide-react'
+import { Bell, ChevronRight, Cloud, DatabaseBackup, HardDrive, Lock, Repeat, Tags, Wallet } from 'lucide-react'
 import { Card, Header, SectionTitle, inputCls } from '../components/ui'
 import { navigate } from '../lib/router'
 import { alertsEnabled, phoneNotificationsOn, setAlertsEnabled, setPhoneNotifications, useAlertSettings } from '../lib/alerts'
@@ -7,12 +7,24 @@ import { lastBackupAt } from '../lib/backup'
 import { getLock, useLockSetting } from '../lib/lock'
 import { showToast } from '../lib/toast'
 import { backupAgeLabel } from './Data'
+import { isConnected, lastSyncAt, syncAgeLabel, useSyncStatus } from '../lib/sync'
 import { currencyOptions, setCurrency, useCurrency } from '../lib/settings'
 
 export default function Settings() {
   const currency = useCurrency()
   useAlertSettings()
   useLockSetting()
+  const sync = useSyncStatus()
+  const synced = isConnected()
+  const syncLabel = !synced
+    ? 'Off · use your data on more than one device'
+    : sync.phase === 'signin'
+      ? 'Signed out · tap to sign back in'
+      : sync.phase === 'error'
+        ? 'Problem syncing · tap for details'
+        : sync.phase === 'syncing'
+          ? 'Syncing…'
+          : syncAgeLabel(lastSyncAt())
   const backupAge = lastBackupAt()
   const backupStale = !backupAge || Date.now() - backupAge > 30 * 86_400_000
   const options = useMemo(() => currencyOptions(), [])
@@ -74,6 +86,14 @@ export default function Settings() {
         <div>
           <SectionTitle>Your data</SectionTitle>
           <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
+            <button className={row} onClick={() => navigate('/settings/sync')}>
+              <Cloud size={20} className="text-emerald-600" />
+              <span className="flex-1">
+                <span className="block font-medium">Google Drive sync</span>
+                <span className={`block text-sm ${synced && (sync.phase === 'signin' || sync.phase === 'error') ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}>{syncLabel}</span>
+              </span>
+              <ChevronRight size={18} className="text-slate-400" />
+            </button>
             <button className={row} onClick={() => navigate('/settings/data')}>
               <DatabaseBackup size={20} className="text-emerald-600" />
               <span className="flex-1">
@@ -85,8 +105,12 @@ export default function Settings() {
             <div className="flex items-start gap-3 px-4 py-3.5 text-sm">
               <HardDrive size={20} className="mt-0.5 shrink-0 text-emerald-600" />
               <div>
-                <p className="font-medium">Stored only on this device</p>
-                <p className="mt-1 text-slate-500 dark:text-slate-400">Nothing is sent to a server. Clearing this site's data in Chrome erases it, so keep a recent backup.</p>
+                <p className="font-medium">{synced ? 'Stored on this device and in your Google Drive' : 'Stored only on this device'}</p>
+                <p className="mt-1 text-slate-500 dark:text-slate-400">
+                  {synced
+                    ? 'No other server is involved. Backups are still a good idea, in case something goes wrong with sync.'
+                    : "Nothing is sent to a server. Clearing this site's data in Chrome erases it, so keep a recent backup."}
+                </p>
                 {storage && (
                   <p className="mt-2 text-slate-500 dark:text-slate-400">
                     Protected storage:{' '}

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Card, CategoryIcon, EmptyState, Header, SectionTitle, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
-import { db, type Frequency, type Recurring } from '../lib/db'
+import { db, type Frequency, type Recurring, removeRecord } from '../lib/db'
 import { shortDate, today } from '../lib/dates'
 import { byId, useAccounts, useCategories } from '../lib/hooks'
 import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/money'
@@ -107,7 +107,7 @@ function RuleForm({ rule, currency, onClose }: { rule: Recurring; currency: stri
 
   const remove = async () => {
     if (!confirm('Delete this recurring rule? Transactions it already created are kept. This cannot be undone.')) return
-    await db.recurring.delete(rule.id)
+    await removeRecord('recurring', rule.id)
     onClose()
   }
 

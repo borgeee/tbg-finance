@@ -23,6 +23,7 @@ React 19 + TypeScript + Vite, Tailwind CSS v4, Dexie (IndexedDB), vite-plugin-pw
 - `src/lib/recurring.ts` – recurring rules: schedule maths and the engine that creates due transactions
 - `src/lib/backup.ts`, `csv.ts`, `importer.ts` – JSON backup/restore, CSV export, bank CSV parsing
 - `src/lib/lock.ts` – PIN lock (salted PBKDF2 hash in localStorage; a privacy screen, not encryption)
+- `src/lib/sync.ts`, `google.ts` – Google Drive sync: one JSON file in the user's private Drive app folder, merged per record (newest change wins, deletions remembered); Google sign-in by redirect
 - `src/lib/alerts.ts` – budget alerts at 80%/100% (in-app toasts, optional phone notifications)
 - `src/screens/` – Home, Activity (search/filters), Insights (charts), Budgets, Add/Edit transaction, Settings, Categories, Accounts, Recurring, Backup & import, Import, App lock
 
@@ -31,4 +32,5 @@ Amounts are stored as integer cents. Budgets are a monthly limit stored on each 
 ## Roadmap
 - **Phase 1 (done):** transactions, categories, accounts, monthly budgets, dashboard
 - **Phase 2 (done):** Insights charts, search and filters, recurring transactions
+- **Sync (done):** Google Drive sync between phone and laptop (Google Cloud project `tbg-finance`, OAuth client in testing mode)
 - **Phase 3 (done):** JSON backup/restore, CSV export, bank CSV import, PIN lock, budget alerts, backup reminder

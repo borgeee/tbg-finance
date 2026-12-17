@@ -1,3 +1,4 @@
+import { markForcePush } from './sync'
 import { db, type Account, type Category, type Recurring, type Transaction } from './db'
 import { toCsv } from './csv'
 import { today } from './dates'
@@ -119,12 +120,17 @@ export function parseBackup(text: string): BackupFile {
 
 /** Replaces everything on this device with the backup, all-or-nothing. */
 export async function restoreBackup(data: BackupFile) {
-  await db.transaction('rw', [db.categories, db.accounts, db.transactions, db.recurring], async () => {
+  await db.transaction('rw', [db.categories, db.accounts, db.transactions, db.recurring, db.deletions], async () => {
     await Promise.all([db.categories.clear(), db.accounts.clear(), db.transactions.clear(), db.recurring.clear()])
     await db.categories.bulkAdd(data.categories)
     await db.accounts.bulkAdd(data.accounts)
     await db.transactions.bulkAdd(data.transactions)
     await db.recurring.bulkAdd(data.recurring)
+    // Restored records are alive again, even if they had been deleted since the backup.
+    const restored = [data.categories, data.accounts, data.transactions, data.recurring].flatMap((l) => l.map((r) => r.uid).filter((u): u is string => !!u))
+    await db.deletions.bulkDelete(restored)
   })
   setCurrency(data.currency)
+  // With sync on, Drive and the other devices are made to match the restored data.
+  markForcePush()
 }

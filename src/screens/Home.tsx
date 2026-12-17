@@ -3,7 +3,8 @@ import { Card, CategoryIcon, EmptyState, Header, MonthPicker, ProgressBar, Secti
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../lib/db'
 import { lastBackupAt } from '../lib/backup'
-import { DatabaseBackup, X } from 'lucide-react'
+import { CloudOff, DatabaseBackup, X } from 'lucide-react'
+import { hasUnsyncedChanges, isConnected, lastSyncAt, signInAgain, syncAgeLabel, useSyncStatus } from '../lib/sync'
 import { useState } from 'react'
 import { addDays, currentMonth, daysLeftInMonth, dayLabel, today } from '../lib/dates'
 import { byId, sortTransactions, spendByCategory, sumOf, useAccounts, useCategories, useMonthTransactions } from '../lib/hooks'
@@ -17,6 +18,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const categories = useCategories()
   const accounts = useAccounts()
   const txCount = useLiveQuery(() => db.transactions.count(), [])
+  const sync = useSyncStatus()
   const [hideBackup, setHideBackup] = useState(() => Number(sessionStorage.getItem('tbg.hideBackupNudge')) > 0)
   const upcoming = useLiveQuery(() => db.recurring.where('nextDate').between(today(), addDays(today(), 7), true, true).filter((r) => r.active).toArray(), [])
   if (!txs || !categories || !accounts) return <Header title="TBG Finance" />
@@ -106,6 +108,19 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
               })}
             </Card>
           </div>
+        )}
+
+        {isConnected() && sync.phase === 'signin' && (hasUnsyncedChanges() || Date.now() - lastSyncAt() > 15 * 60_000) && (
+          <Card className="flex items-center gap-3 p-3 pl-4">
+            <CloudOff size={20} className="shrink-0 text-amber-600 dark:text-amber-400" />
+            <p className="flex-1 text-sm">
+              <span className="font-medium">{hasUnsyncedChanges() ? 'You have changes to sync.' : 'Get the latest from your other devices.'}</span>{' '}
+              <span className="text-slate-500 dark:text-slate-400">{syncAgeLabel(lastSyncAt())}</span>
+            </p>
+            <button onClick={() => signInAgain('/')} className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+              Sync
+            </button>
+          </Card>
         )}
 
         {!hideBackup && (txCount ?? 0) >= 20 && Date.now() - lastBackupAt() > 30 * 86_400_000 && (

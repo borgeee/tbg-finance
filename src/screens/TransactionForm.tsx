@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Repeat, Trash2 } from 'lucide-react'
 import { Header, Segmented, btnPrimary, inputCls } from '../components/ui'
-import { db, type Frequency, type Transaction, type TxType } from '../lib/db'
+import { db, type Frequency, type Transaction, type TxType, removeRecord } from '../lib/db'
 import { today } from '../lib/dates'
 import { useAccounts, useCategories } from '../lib/hooks'
 import { centsToInput, currencySymbol, parseAmount } from '../lib/money'
@@ -72,7 +72,7 @@ function Form({ existing }: { existing?: Transaction }) {
 
   const remove = async () => {
     if (!existing || !confirm('Delete this transaction? This cannot be undone.')) return
-    await db.transactions.delete(existing.id)
+    await removeRecord('transactions', existing.id)
     goBack('/transactions')
   }
 

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Plus } from 'lucide-react'
 import { Card, CategoryIcon, Header, Segmented, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
-import { db, type Category, type TxType } from '../lib/db'
+import { db, type Category, type TxType, removeRecord } from '../lib/db'
 import { useCategories } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
 import { useCurrency } from '../lib/settings'
@@ -69,7 +69,7 @@ function CategoryForm({ draft, nextOrder, onClose }: { draft: Draft; nextOrder: 
     if (draft.archived || used > 0) await db.categories.update(draft.id, { archived: !draft.archived })
     else {
       if (!confirm(`Delete "${draft.name}"? This cannot be undone.`)) return
-      await db.categories.delete(draft.id)
+      await removeRecord('categories', draft.id)
     }
     onClose()
   }
