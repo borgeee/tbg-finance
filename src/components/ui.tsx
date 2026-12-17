@@ -4,9 +4,9 @@ import { currentMonth, monthLabel, shiftMonth } from '../lib/dates'
 import { goBack } from '../lib/router'
 
 export const inputCls =
-  'w-full rounded-xl bg-slate-100 px-3 py-2.5 text-base outline-none ring-emerald-500 placeholder:text-slate-400 focus:ring-2 dark:bg-slate-800'
+  'w-full rounded-xl bg-slate-100 px-3 py-2.5 text-base outline-none ring-accent placeholder:text-slate-400 focus:ring-2 dark:bg-slate-800'
 export const btnPrimary =
-  'inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 font-semibold text-white shadow-sm hover:bg-emerald-700 active:scale-[.98] disabled:opacity-50'
+  'inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 font-semibold text-white shadow-sm hover:bg-primary-hover active:scale-[.98] disabled:opacity-50'
 export const btnSecondary =
   'inline-flex items-center justify-center gap-2 rounded-xl bg-slate-100 px-4 py-3 font-medium hover:bg-slate-200 active:scale-[.98] dark:bg-slate-800 dark:hover:bg-slate-700'
 export const btnDanger =
@@ -52,7 +52,7 @@ export function MonthPicker({ month, onChange }: { month: string; onChange: (m: 
       </button>
       <button onClick={() => onChange(currentMonth())} className="rounded-full px-3 py-1 font-medium" title={isCurrent ? undefined : 'Back to this month'}>
         {monthLabel(month)}
-        {!isCurrent && <span className="ml-2 text-xs text-emerald-600 dark:text-emerald-400">Today</span>}
+        {!isCurrent && <span className="ml-2 text-xs text-accent">Today</span>}
       </button>
       <button aria-label="Next month" onClick={() => onChange(shiftMonth(month, 1))} className="rounded-full p-2 hover:bg-slate-200 dark:hover:bg-slate-800">
         <ChevronRight size={20} />
@@ -63,7 +63,7 @@ export function MonthPicker({ month, onChange }: { month: string; onChange: (m: 
 
 export function ProgressBar({ value, max, onDark }: { value: number; max: number; onDark?: boolean }) {
   const pct = max > 0 ? value / max : 0
-  const fill = onDark ? 'bg-white' : pct > 1 ? 'bg-rose-500' : pct >= 0.8 ? 'bg-amber-500' : 'bg-emerald-500'
+  const fill = onDark ? 'bg-white' : pct > 1 ? 'bg-rose-500' : pct >= 0.8 ? 'bg-amber-500' : 'bg-positive-bar'
   return (
     <div className={`h-2 overflow-hidden rounded-full ${onDark ? 'bg-white/25' : 'bg-slate-100 dark:bg-slate-800'}`}>
       <div className={`h-full rounded-full transition-[width] duration-500 ${fill}`} style={{ width: `${Math.min(pct, 1) * 100}%` }} />

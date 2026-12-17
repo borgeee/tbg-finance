@@ -81,7 +81,7 @@ export default function AccountActivity({ id }: { id: number }) {
         title={`${account.icon} ${account.name}`}
         back="/insights"
         right={
-          <button aria-label="Add transaction" onClick={() => navigate('/add')} className="rounded-full p-2 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40">
+          <button aria-label="Add transaction" onClick={() => navigate('/add')} className="rounded-full p-2 text-accent hover:bg-soft">
             <Plus size={22} />
           </button>
         }
@@ -93,10 +93,10 @@ export default function AccountActivity({ id }: { id: number }) {
           {account.openingBalance === undefined ? (
             <button onClick={() => navigate('/settings/accounts')} className="mt-3 text-left text-sm">
               <span className="text-slate-500 dark:text-slate-400">Doesn't match your bank? </span>
-              <span className="font-semibold text-emerald-600 dark:text-emerald-400">Set the current balance →</span>
+              <span className="font-semibold text-accent">Set the current balance →</span>
             </button>
           ) : (
-            <button onClick={() => navigate('/settings/accounts')} className="mt-3 text-sm font-medium text-emerald-600 dark:text-emerald-400">
+            <button onClick={() => navigate('/settings/accounts')} className="mt-3 text-sm font-medium text-accent">
               Adjust balance
             </button>
           )}

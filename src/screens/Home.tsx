@@ -46,22 +46,22 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
       <div className="space-y-5 px-4">
         <MonthPicker month={month} onChange={setMonth} />
 
-        <section className="rounded-3xl bg-linear-to-br from-emerald-600 to-teal-700 p-5 text-white shadow-lg shadow-emerald-900/20">
+        <section className="rounded-3xl bg-linear-to-br from-[#162b67] to-[#0f1b48] dark:from-[#1e3a85] dark:to-[#162b67] p-5 text-white shadow-lg shadow-slate-900/25">
           {totalBudget > 0 ? (
             <>
-              <p className="text-sm text-emerald-50/90">{left >= 0 ? 'Left to spend' : 'Over budget by'}</p>
+              <p className="text-sm text-[#d8e6fc]">{left >= 0 ? 'Left to spend' : 'Over budget by'}</p>
               <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(Math.abs(left))}</p>
               <div className="mt-4">
                 <ProgressBar value={budgetSpent} max={totalBudget} onDark />
               </div>
-              <p className="mt-2 text-sm text-emerald-50/90">
+              <p className="mt-2 text-sm text-[#d8e6fc]">
                 {fmt(budgetSpent)} of {fmt(totalBudget)} budgeted
                 {daysLeft > 0 && ` · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`}
               </p>
             </>
           ) : (
             <>
-              <p className="text-sm text-emerald-50/90">Spent this month</p>
+              <p className="text-sm text-[#d8e6fc]">Spent this month</p>
               <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(spent)}</p>
               <button onClick={() => switchTab('/budgets')} className="mt-4 rounded-xl bg-white/15 px-3 py-2 text-sm font-semibold hover:bg-white/25">
                 Set up monthly budgets →
@@ -72,7 +72,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
 
         <div className="grid grid-cols-3 gap-3">
           {[
-            ['Income', income, 'text-emerald-600 dark:text-emerald-400'],
+            ['Income', income, 'text-positive'],
             ['Spent', spent, ''],
             ['Net', income - spent, income - spent < 0 ? 'text-rose-600 dark:text-rose-400' : ''],
           ].map(([label, value, cls]) => (
@@ -85,7 +85,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
 
         {watch.length > 0 && (
           <div>
-            <SectionTitle action={<button onClick={() => switchTab('/budgets')} className="text-sm font-medium text-emerald-600 dark:text-emerald-400">See all</button>}>
+            <SectionTitle action={<button onClick={() => switchTab('/budgets')} className="text-sm font-medium text-accent">See all</button>}>
               Budgets
             </SectionTitle>
             <Card className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -117,7 +117,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
               <span className="font-medium">{hasUnsyncedChanges() ? 'You have changes to sync.' : 'Get the latest from your other devices.'}</span>{' '}
               <span className="text-slate-500 dark:text-slate-400">{syncAgeLabel(lastSyncAt())}</span>
             </p>
-            <button onClick={() => signInAgain('/')} className="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+            <button onClick={() => signInAgain('/')} className="rounded-xl bg-primary px-3 py-2 text-sm font-semibold text-white hover:bg-primary-hover">
               Sync
             </button>
           </Card>
@@ -128,7 +128,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
             <DatabaseBackup size={20} className="shrink-0 text-amber-600 dark:text-amber-400" />
             <button onClick={() => navigate('/settings/data')} className="flex-1 text-left text-sm">
               <span className="font-medium">{lastBackupAt() ? "It's been a while since your last backup." : "You haven't backed up yet."}</span>{' '}
-              <span className="font-semibold text-emerald-600 dark:text-emerald-400">Back up now</span>
+              <span className="font-semibold text-accent">Back up now</span>
             </button>
             <button
               aria-label="Hide for now"
@@ -145,7 +145,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
 
         {month === currentMonth() && upcoming && upcoming.length > 0 && (
           <div>
-            <SectionTitle action={<button onClick={() => navigate('/settings/recurring')} className="text-sm font-medium text-emerald-600 dark:text-emerald-400">Manage</button>}>
+            <SectionTitle action={<button onClick={() => navigate('/settings/recurring')} className="text-sm font-medium text-accent">Manage</button>}>
               Upcoming · next 7 days
             </SectionTitle>
             <Card className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -167,7 +167,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
         )}
 
         <div>
-          <SectionTitle action={recent.length > 0 && <button onClick={() => switchTab('/transactions')} className="text-sm font-medium text-emerald-600 dark:text-emerald-400">See all</button>}>
+          <SectionTitle action={recent.length > 0 && <button onClick={() => switchTab('/transactions')} className="text-sm font-medium text-accent">See all</button>}>
             Recent
           </SectionTitle>
           <Card className="overflow-hidden">

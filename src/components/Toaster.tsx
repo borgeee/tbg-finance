@@ -4,7 +4,7 @@ import { dismissToast, useToasts } from '../lib/toast'
 const ICON = { info: Info, success: CircleCheck, warning: TriangleAlert, error: CircleAlert }
 const TONE = {
   info: 'text-slate-500',
-  success: 'text-emerald-600 dark:text-emerald-400',
+  success: 'text-positive',
   warning: 'text-amber-600 dark:text-amber-400',
   error: 'text-rose-600 dark:text-rose-400',
 }

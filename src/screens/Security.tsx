@@ -25,7 +25,7 @@ export default function Security() {
       <div className="space-y-5 px-4">
         <Card className="p-4">
           <div className="flex items-start gap-3">
-            <ShieldCheck size={22} className={`mt-0.5 shrink-0 ${lock ? 'text-emerald-600' : 'text-slate-400'}`} />
+            <ShieldCheck size={22} className={`mt-0.5 shrink-0 ${lock ? 'text-accent' : 'text-slate-400'}`} />
             <div className="text-sm">
               <p className="font-semibold">{lock ? 'PIN lock is on' : 'PIN lock is off'}</p>
               <p className="mt-1 text-slate-500 dark:text-slate-400">
@@ -105,7 +105,7 @@ function PinFlow({ step, length, setStep }: { step: Step; length: number; setSte
         maxLength={max}
         error={error}
         onSubmit={(v) => submit(v)}
-        extraKey={step.kind === 'new' && <button onClick={() => submit()} disabled={pin.length < 4} className="text-sm font-semibold text-emerald-600 disabled:opacity-40 dark:text-emerald-400">Next</button>}
+        extraKey={step.kind === 'new' && <button onClick={() => submit()} disabled={pin.length < 4} className="text-sm font-semibold text-accent disabled:opacity-40">Next</button>}
       />
       {getLock() === null && step.kind === 'new' && <p className="mt-4 text-center text-xs text-slate-500 dark:text-slate-400">Pick something you won't forget. It can't be recovered.</p>}
     </div>

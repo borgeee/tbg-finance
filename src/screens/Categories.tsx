@@ -24,7 +24,7 @@ export default function Categories() {
         title="Categories"
         back="/settings"
         right={
-          <button aria-label="Add category" onClick={() => setDraft({ kind, icon: '🏷️', color: COLORS[list.length % COLORS.length], name: '' })} className="rounded-full p-2 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40">
+          <button aria-label="Add category" onClick={() => setDraft({ kind, icon: '🏷️', color: COLORS[list.length % COLORS.length], name: '' })} className="rounded-full p-2 text-accent hover:bg-soft">
             <Plus size={22} />
           </button>
         }

@@ -15,7 +15,7 @@ export function BottomNav({ route }: { route: string }) {
       <button
         aria-label="Add transaction"
         onClick={() => navigate('/add')}
-        className="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] right-[max(1rem,calc(50vw-15rem))] z-30 grid size-14 place-items-center rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-900/25 hover:bg-emerald-700 active:scale-95"
+        className="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] right-[max(1rem,calc(50vw-15rem))] z-30 grid size-14 place-items-center rounded-2xl bg-primary text-white shadow-lg shadow-slate-900/25 hover:bg-primary-hover active:scale-95"
       >
         <Plus size={28} />
       </button>
@@ -28,7 +28,7 @@ export function BottomNav({ route }: { route: string }) {
                 <button
                   onClick={() => switchTab(path)}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex w-full flex-col items-center gap-0.5 py-2.5 text-xs font-medium ${active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}`}
+                  className={`flex w-full flex-col items-center gap-0.5 py-2.5 text-xs font-medium ${active ? 'text-accent' : 'text-slate-500 dark:text-slate-400'}`}
                 >
                   <Icon size={22} strokeWidth={active ? 2.4 : 2} />
                   {label}

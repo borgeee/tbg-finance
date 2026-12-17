@@ -1,5 +1,43 @@
 @import "tailwindcss";
 
+/* "Modern Secure Digital Banking" palette: #0F1B48 #162B67 #4D6BBF #D8E6FC #F1F5F8 */
+@theme {
+  /* Neutrals tinted towards the palette's navy. */
+  --color-slate-50: #f1f5f8;
+  --color-slate-100: #e4eaf3;
+  --color-slate-200: #cfd8e8;
+  --color-slate-300: #abb7cf;
+  --color-slate-400: #8794b2;
+  --color-slate-500: #5f6c8f;
+  --color-slate-600: #465479;
+  --color-slate-700: #2e3c66;
+  --color-slate-800: #1b2a5c;
+  --color-slate-900: #0f1b48;
+  --color-slate-950: #0a1236;
+
+  /* Roles (switched for dark mode below). */
+  --color-primary: #162b67; /* buttons, toggles, icon tiles */
+  --color-primary-hover: #0f1b48;
+  --color-accent: #4d6bbf; /* links, icons, active tab */
+  --color-soft: #d8e6fc; /* selected chips, highlights */
+  --color-on-soft: #0f1b48;
+  --color-positive: #047857; /* income, "all good" states */
+  --color-positive-bar: #10b981;
+}
+
+@layer base {
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-primary: #4d6bbf;
+      --color-primary-hover: #5f7dd0;
+      --color-accent: #9db3ef;
+      --color-soft: rgb(77 107 191 / 0.28);
+      --color-on-soft: #d8e6fc;
+      --color-positive: #34d399;
+    }
+  }
+}
+
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;

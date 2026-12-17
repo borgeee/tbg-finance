@@ -83,7 +83,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
                     <CategoryIcon icon={c.icon} color={c.color} size={36} />
                     <span className="flex-1 truncate font-medium">{c.name}</span>
                     {s > 0 && <span className="text-sm tabular-nums text-slate-500 dark:text-slate-400">{fmt(s)} spent</span>}
-                    <span className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">Set</span>
+                    <span className="text-sm font-semibold text-accent">Set</span>
                   </button>
                 )
               })}

@@ -43,7 +43,7 @@ export function PinPad({ value, onChange, maxLength, onSubmit, disabled, extraKe
     <div className="flex flex-col items-center">
       <div className={`flex h-6 items-center gap-3 ${error ? 'animate-[shake_.3s]' : ''}`} aria-label={`${value.length} of ${maxLength} digits entered`}>
         {Array.from({ length: maxLength }, (_, i) => (
-          <span key={i} className={`size-3.5 rounded-full border-2 ${i < value.length ? 'border-emerald-600 bg-emerald-600 dark:border-emerald-400 dark:bg-emerald-400' : 'border-slate-300 dark:border-slate-600'}`} />
+          <span key={i} className={`size-3.5 rounded-full border-2 ${i < value.length ? 'border-accent bg-accent' : 'border-slate-300 dark:border-slate-600'}`} />
         ))}
       </div>
       <p role="alert" className="mt-3 h-5 text-sm font-medium text-rose-600 dark:text-rose-400">{error}</p>

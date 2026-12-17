@@ -42,7 +42,7 @@ export function LockScreen({ length, onUnlock }: { length: number; onUnlock: () 
 
   return (
     <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-slate-50 px-6 dark:bg-slate-950">
-      <span className="mb-4 grid size-14 place-items-center rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-900/20">
+      <span className="mb-4 grid size-14 place-items-center rounded-2xl bg-primary text-white shadow-lg shadow-slate-900/25">
         <Lock size={26} />
       </span>
       <h1 className="text-xl font-semibold">TBG Finance is locked</h1>
@@ -54,7 +54,7 @@ export function LockScreen({ length, onUnlock }: { length: number; onUnlock: () 
           maxLength={length}
           disabled={checking || wait > 0}
           error={error}
-          extraKey={<button onClick={() => setForgot(true)} className="text-sm font-medium text-emerald-600 dark:text-emerald-400">Forgot?</button>}
+          extraKey={<button onClick={() => setForgot(true)} className="text-sm font-medium text-accent">Forgot?</button>}
         />
       </div>
       <Sheet open={forgot} onClose={() => setForgot(false)} title="Forgot your PIN?">

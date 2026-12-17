@@ -131,7 +131,7 @@ function Form({ existing }: { existing?: Transaction }) {
                 setError('')
               }}
               placeholder="0.00"
-              className={`w-full max-w-[14rem] bg-transparent text-center text-5xl font-bold tracking-tight tabular-nums outline-none placeholder:text-slate-300 dark:placeholder:text-slate-700 ${type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : ''}`}
+              className={`w-full max-w-[14rem] bg-transparent text-center text-5xl font-bold tracking-tight tabular-nums outline-none placeholder:text-slate-300 dark:placeholder:text-slate-700 ${type === 'income' ? 'text-positive' : ''}`}
             />
           </div>
         </label>
@@ -157,7 +157,7 @@ function Form({ existing }: { existing?: Transaction }) {
                     setError('')
                   }}
                   aria-pressed={selected}
-                  className={`flex flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-center text-xs font-medium ring-2 transition ${selected ? 'bg-white ring-emerald-500 dark:bg-slate-900' : 'bg-white/60 ring-transparent hover:bg-white dark:bg-slate-900/60 dark:hover:bg-slate-900'}`}
+                  className={`flex flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-center text-xs font-medium ring-2 transition ${selected ? 'bg-white ring-accent dark:bg-slate-900' : 'bg-white/60 ring-transparent hover:bg-white dark:bg-slate-900/60 dark:hover:bg-slate-900'}`}
                 >
                   <span className="grid size-9 place-items-center rounded-full text-lg" style={{ backgroundColor: `${c.color}26` }}>
                     {c.icon}
@@ -167,7 +167,7 @@ function Form({ existing }: { existing?: Transaction }) {
               )
             })}
           </div>
-          <button type="button" onClick={() => navigate('/settings/categories')} className="mt-2 text-sm font-medium text-emerald-600 dark:text-emerald-400">
+          <button type="button" onClick={() => navigate('/settings/categories')} className="mt-2 text-sm font-medium text-accent">
             Edit categories
           </button>
         </fieldset>
@@ -182,7 +182,7 @@ function Form({ existing }: { existing?: Transaction }) {
                 key={a.id}
                 onClick={() => setAccountId(a.id)}
                 aria-pressed={a.id === accountId}
-                className={`rounded-full px-3.5 py-2 text-sm font-medium ring-2 ${a.id === accountId ? 'bg-emerald-50 text-emerald-800 ring-emerald-500 dark:bg-emerald-950/50 dark:text-emerald-200' : 'bg-white ring-transparent dark:bg-slate-900'}`}
+                className={`rounded-full px-3.5 py-2 text-sm font-medium ring-2 ${a.id === accountId ? 'bg-soft text-on-soft ring-accent' : 'bg-white ring-transparent dark:bg-slate-900'}`}
               >
                 {a.icon} {a.name}
               </button>
@@ -200,7 +200,7 @@ function Form({ existing }: { existing?: Transaction }) {
                   key={a.id}
                   onClick={() => setToAccountId(a.id)}
                   aria-pressed={a.id === toAccountId}
-                  className={`rounded-full px-3.5 py-2 text-sm font-medium ring-2 ${a.id === toAccountId ? 'bg-sky-50 text-sky-800 ring-sky-500 dark:bg-sky-950/50 dark:text-sky-200' : 'bg-white ring-transparent dark:bg-slate-900'}`}
+                  className={`rounded-full px-3.5 py-2 text-sm font-medium ring-2 ${a.id === toAccountId ? 'bg-soft text-on-soft ring-accent' : 'bg-white ring-transparent dark:bg-slate-900'}`}
                 >
                   {a.icon} {a.name}
                 </button>
@@ -211,7 +211,7 @@ function Form({ existing }: { existing?: Transaction }) {
         )}
 
         {rule && (
-          <button type="button" onClick={() => navigate('/settings/recurring')} className="flex w-full items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-left text-sm text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">
+          <button type="button" onClick={() => navigate('/settings/recurring')} className="flex w-full items-center gap-2 rounded-xl bg-soft px-3 py-2.5 text-left text-sm text-on-soft">
             <Repeat size={16} />
             <span className="flex-1">Created by a {FREQUENCY_LABEL[rule.frequency].toLowerCase()} repeat. Changes here only affect this one.</span>
             <span className="font-semibold">Manage</span>

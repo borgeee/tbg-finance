@@ -7,7 +7,7 @@ import { CategoryIcon } from './ui'
 
 type Entry = { type: EntryType; amount: number; note: string; accountId: number; toAccountId?: number }
 
-export const TRANSFER_LOOK = { icon: '↔️', color: '#0ea5e9' }
+export const TRANSFER_LOOK = { icon: '↔️', color: '#4d6bbf' }
 
 /** Icon, title, subtitle parts and amount styling shared by transactions and repeats. */
 export function entryLook(e: Entry, category?: Category, account?: Account, toAccount?: Account, forAccount?: number) {
@@ -23,9 +23,9 @@ export function entryLook(e: Entry, category?: Category, account?: Account, toAc
     amount,
     amountClass:
       transfer && forAccount === undefined
-        ? 'text-sky-700 dark:text-sky-400'
+        ? 'text-accent'
         : amount > 0
-          ? 'text-emerald-600 dark:text-emerald-400'
+          ? 'text-positive'
           : '',
     signDisplay: (transfer && forAccount === undefined ? 'auto' : 'always') as 'auto' | 'always',
   }

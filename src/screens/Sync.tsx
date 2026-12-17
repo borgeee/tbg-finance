@@ -54,7 +54,7 @@ export default function SyncScreen() {
         <div className="space-y-4 px-4">
           <Card className="space-y-4 p-5 text-sm">
             <div className="flex items-center gap-3">
-              <span className="grid size-11 place-items-center rounded-2xl bg-emerald-600 text-white">
+              <span className="grid size-11 place-items-center rounded-2xl bg-primary text-white">
                 <Cloud size={22} />
               </span>
               <p className="text-base font-semibold">Use TBG Finance on your phone and laptop</p>
@@ -95,7 +95,7 @@ export default function SyncScreen() {
       <div className="space-y-4 px-4">
         <Card className="space-y-4 p-5">
           <div className="flex items-start gap-3">
-            <span className={`grid size-11 shrink-0 place-items-center rounded-2xl text-white ${phase === 'error' ? 'bg-rose-600' : phase === 'signin' ? 'bg-amber-500' : 'bg-emerald-600'}`}>
+            <span className={`grid size-11 shrink-0 place-items-center rounded-2xl text-white ${phase === 'error' ? 'bg-rose-600' : phase === 'signin' ? 'bg-amber-500' : 'bg-primary'}`}>
               {phase === 'error' ? <AlertTriangle size={22} /> : phase === 'signin' ? <CloudOff size={22} /> : <Cloud size={22} />}
             </span>
             <div className="min-w-0">
@@ -166,7 +166,7 @@ export default function SyncScreen() {
 function Point({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
     <div className="flex gap-3">
-      <span className="mt-0.5 shrink-0 text-emerald-600">{icon}</span>
+      <span className="mt-0.5 shrink-0 text-accent">{icon}</span>
       <p className="text-slate-600 dark:text-slate-300">{children}</p>
     </div>
   )

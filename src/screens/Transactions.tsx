@@ -23,7 +23,7 @@ const EMPTY: Filters = { query: '', type: 'all', categoryId: 0, accountId: 0, al
 let remembered: Filters = EMPTY
 
 const chip = (on: boolean) =>
-  `shrink-0 rounded-full px-3 py-1.5 text-sm font-medium ring-1 ${on ? 'bg-emerald-50 text-emerald-800 ring-emerald-500 dark:bg-emerald-950/50 dark:text-emerald-200' : 'bg-white text-slate-700 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700'}`
+  `shrink-0 rounded-full px-3 py-1.5 text-sm font-medium ring-1 ${on ? 'bg-soft text-on-soft ring-accent' : 'bg-white text-slate-700 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700'}`
 
 export default function Transactions({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
   const currency = useCurrency()
@@ -73,7 +73,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
             onChange={(e) => set({ query: e.target.value })}
             placeholder="Search notes, categories, amounts"
             aria-label="Search transactions"
-            className="w-full rounded-xl bg-white py-2.5 pl-10 pr-10 text-base shadow-sm outline-none ring-1 ring-slate-900/5 placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500 dark:bg-slate-900 dark:ring-white/10 [&::-webkit-search-cancel-button]:hidden"
+            className="w-full rounded-xl bg-white py-2.5 pl-10 pr-10 text-base shadow-sm outline-none ring-1 ring-slate-900/5 placeholder:text-slate-400 focus:ring-2 focus:ring-accent dark:bg-slate-900 dark:ring-white/10 [&::-webkit-search-cancel-button]:hidden"
           />
           {f.query && (
             <button aria-label="Clear search" onClick={() => set({ query: '' })} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
@@ -109,7 +109,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
               {sumOf(filtered, 'expense') > 0 && ` · spent ${formatMoney(sumOf(filtered, 'expense'), currency)}`}
               {sumOf(filtered, 'income') > 0 && ` · income ${formatMoney(sumOf(filtered, 'income'), currency)}`}
             </span>
-            {active && <button onClick={() => setF({ ...EMPTY, allTime: f.allTime })} className="shrink-0 font-medium text-emerald-600 dark:text-emerald-400">Clear</button>}
+            {active && <button onClick={() => setF({ ...EMPTY, allTime: f.allTime })} className="shrink-0 font-medium text-accent">Clear</button>}
           </div>
         )}
 

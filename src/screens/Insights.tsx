@@ -84,7 +84,7 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
                         </span>
                       </div>
                       <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800">
-                        <div className="h-full rounded-[4px] bg-[#059669] dark:bg-[#10b981]" style={{ width: `${(amount / maxRow) * 100}%` }} />
+                        <div className="h-full rounded-[4px] bg-accent" style={{ width: `${(amount / maxRow) * 100}%` }} />
                       </div>
                     </div>
                   </li>

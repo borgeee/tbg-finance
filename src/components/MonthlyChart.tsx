@@ -90,7 +90,7 @@ export function MonthlyChart({ data, currency }: { data: MonthTotals[]; currency
       </div>
 
       <details className="mt-3 text-sm">
-        <summary className="cursor-pointer font-medium text-emerald-600 dark:text-emerald-400">Show as table</summary>
+        <summary className="cursor-pointer font-medium text-accent">Show as table</summary>
         <table className="mt-2 w-full tabular-nums">
           <thead className="text-left text-xs text-slate-500 dark:text-slate-400">
             <tr><th className="py-1 font-medium">Month</th><th className="text-right font-medium">Income</th><th className="text-right font-medium">Spent</th><th className="text-right font-medium">Net</th></tr>

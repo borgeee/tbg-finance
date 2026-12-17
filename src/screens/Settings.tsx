@@ -66,17 +66,17 @@ export default function Settings() {
           <SectionTitle>Manage</SectionTitle>
           <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
             <button className={row} onClick={() => navigate('/settings/categories')}>
-              <Tags size={20} className="text-emerald-600" />
+              <Tags size={20} className="text-accent" />
               <span className="flex-1 font-medium">Categories</span>
               <ChevronRight size={18} className="text-slate-400" />
             </button>
             <button className={row} onClick={() => navigate('/settings/recurring')}>
-              <Repeat size={20} className="text-emerald-600" />
+              <Repeat size={20} className="text-accent" />
               <span className="flex-1 font-medium">Recurring</span>
               <ChevronRight size={18} className="text-slate-400" />
             </button>
             <button className={row} onClick={() => navigate('/settings/accounts')}>
-              <Wallet size={20} className="text-emerald-600" />
+              <Wallet size={20} className="text-accent" />
               <span className="flex-1 font-medium">Accounts</span>
               <ChevronRight size={18} className="text-slate-400" />
             </button>
@@ -87,7 +87,7 @@ export default function Settings() {
           <SectionTitle>Your data</SectionTitle>
           <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
             <button className={row} onClick={() => navigate('/settings/sync')}>
-              <Cloud size={20} className="text-emerald-600" />
+              <Cloud size={20} className="text-accent" />
               <span className="flex-1">
                 <span className="block font-medium">Google Drive sync</span>
                 <span className={`block text-sm ${synced && (sync.phase === 'signin' || sync.phase === 'error') ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}>{syncLabel}</span>
@@ -95,7 +95,7 @@ export default function Settings() {
               <ChevronRight size={18} className="text-slate-400" />
             </button>
             <button className={row} onClick={() => navigate('/settings/data')}>
-              <DatabaseBackup size={20} className="text-emerald-600" />
+              <DatabaseBackup size={20} className="text-accent" />
               <span className="flex-1">
                 <span className="block font-medium">Backup &amp; import</span>
                 <span className={`block text-sm ${backupStale ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}>{backupAgeLabel(backupAge)}</span>
@@ -103,7 +103,7 @@ export default function Settings() {
               <ChevronRight size={18} className="text-slate-400" />
             </button>
             <div className="flex items-start gap-3 px-4 py-3.5 text-sm">
-              <HardDrive size={20} className="mt-0.5 shrink-0 text-emerald-600" />
+              <HardDrive size={20} className="mt-0.5 shrink-0 text-accent" />
               <div>
                 <p className="font-medium">{synced ? 'Stored on this device and in your Google Drive' : 'Stored only on this device'}</p>
                 <p className="mt-1 text-slate-500 dark:text-slate-400">
@@ -115,7 +115,7 @@ export default function Settings() {
                   <p className="mt-2 text-slate-500 dark:text-slate-400">
                     Protected storage:{' '}
                     {storage.persisted ? (
-                      <span className="font-medium text-emerald-600 dark:text-emerald-400">On</span>
+                      <span className="font-medium text-accent">On</span>
                     ) : (
                       <button onClick={askPersist} className="font-medium text-amber-600 underline dark:text-amber-400">Off, turn on</button>
                     )}
@@ -131,13 +131,13 @@ export default function Settings() {
           <SectionTitle>Privacy &amp; alerts</SectionTitle>
           <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
             <button className={row} onClick={() => navigate('/settings/security')}>
-              <Lock size={20} className="text-emerald-600" />
+              <Lock size={20} className="text-accent" />
               <span className="flex-1 font-medium">App lock</span>
               <span className="text-sm text-slate-500 dark:text-slate-400">{getLock() ? 'On' : 'Off'}</span>
               <ChevronRight size={18} className="text-slate-400" />
             </button>
             <div className="flex items-center gap-3 px-4 py-3.5">
-              <Bell size={20} className="shrink-0 text-emerald-600" />
+              <Bell size={20} className="shrink-0 text-accent" />
               <span className="flex-1">
                 <span className="block font-medium">Budget alerts</span>
                 <span className="block text-sm text-slate-500 dark:text-slate-400">When a category reaches 80% and 100%</span>
@@ -178,7 +178,7 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (on: boolean) 
       aria-checked={on}
       aria-label={label}
       onClick={() => onChange(!on)}
-      className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-700'}`}
+      className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-primary' : 'bg-slate-300 dark:bg-slate-700'}`}
     >
       <span className={`absolute top-0.5 size-6 rounded-full bg-white shadow transition-all ${on ? 'left-[1.375rem]' : 'left-0.5'}`} />
     </button>

@@ -83,7 +83,7 @@ export default function Data() {
               Your data only lives on this phone. A backup file holds everything: transactions, budgets, categories, accounts and repeats.
               Keep it somewhere safe, such as Google Drive. You can also use it to copy your data to another device.
             </p>
-            <p className={`mt-3 text-sm font-medium ${last && Date.now() - last < 30 * 86_400_000 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+            <p className={`mt-3 text-sm font-medium ${last && Date.now() - last < 30 * 86_400_000 ? 'text-positive' : 'text-amber-600 dark:text-amber-400'}`}>
               {backupAgeLabel(last)}
               {count !== undefined && <span className="font-normal text-slate-500 dark:text-slate-400"> · {count} transactions</span>}
             </p>
@@ -109,21 +109,21 @@ export default function Data() {
           <SectionTitle>More</SectionTitle>
           <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
             <button className={row} onClick={() => fileInput.current?.click()}>
-              <Upload size={20} className="text-emerald-600" />
+              <Upload size={20} className="text-accent" />
               <span className="flex-1">
                 <span className="block font-medium">Restore from backup</span>
                 <span className="block text-sm text-slate-500 dark:text-slate-400">Replaces the data on this device</span>
               </span>
             </button>
             <button className={row} onClick={exportCsv}>
-              <FileSpreadsheet size={20} className="text-emerald-600" />
+              <FileSpreadsheet size={20} className="text-accent" />
               <span className="flex-1">
                 <span className="block font-medium">Export to spreadsheet</span>
                 <span className="block text-sm text-slate-500 dark:text-slate-400">Transactions as a CSV file</span>
               </span>
             </button>
             <button className={row} onClick={() => navigate('/settings/import')}>
-              <FileUp size={20} className="text-emerald-600" />
+              <FileUp size={20} className="text-accent" />
               <span className="flex-1">
                 <span className="block font-medium">Import bank statement</span>
                 <span className="block text-sm text-slate-500 dark:text-slate-400">Add transactions from your bank's CSV</span>

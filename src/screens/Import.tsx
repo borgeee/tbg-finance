@@ -222,7 +222,7 @@ export default function Import() {
             <SectionTitle>Columns</SectionTitle>
             <Card className="space-y-3 p-4">
               <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={map.hasHeader} onChange={(e) => setM({ hasHeader: e.target.checked })} className="size-4 accent-emerald-600" />
+                <input type="checkbox" checked={map.hasHeader} onChange={(e) => setM({ hasHeader: e.target.checked })} className="size-4 accent-[#4d6bbf]" />
                 First row is column names
               </label>
               <div className="grid grid-cols-2 gap-3">
@@ -289,11 +289,11 @@ export default function Import() {
                 const pickedTransfer = choice?.startsWith('t:') && !r.duplicate ? matchingTransfer(r, Number(choice.slice(2))) : undefined
                 return (
                   <div key={r.index} className={`flex items-start gap-3 px-4 py-3 ${on ? '' : 'opacity-50'}`}>
-                    <input type="checkbox" checked={on} onChange={() => toggle(r)} aria-label={`Import ${r.note || 'row'}`} className="mt-1 size-4 shrink-0 accent-emerald-600" />
+                    <input type="checkbox" checked={on} onChange={() => toggle(r)} aria-label={`Import ${r.note || 'row'}`} className="mt-1 size-4 shrink-0 accent-[#4d6bbf]" />
                     <div className="min-w-0 flex-1">
                       <div className="flex justify-between gap-2">
                         <span className="truncate text-sm font-medium">{r.note || '(no description)'}</span>
-                        <span className={`shrink-0 text-sm font-semibold tabular-nums ${r.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : ''}`}>
+                        <span className={`shrink-0 text-sm font-semibold tabular-nums ${r.type === 'income' ? 'text-positive' : ''}`}>
                           {formatMoney(r.type === 'income' ? r.amount : -r.amount, currency, 'always')}
                         </span>
                       </div>
