@@ -1,3 +1,4 @@
+import { withFullNames } from '../lib/categories'
 import { TransactionRow, entryLook } from '../components/TransactionRow'
 import { Card, CategoryIcon, EmptyState, Header, MonthPicker, ProgressBar, SectionTitle, btnPrimary } from '../components/ui'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -26,13 +27,13 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const upcoming = useLiveQuery(() => db.recurring.where('nextDate').between(today(), addDays(today(), 7), true, true).filter((r) => r.active).toArray(), [])
   if (!txs || !categories || !accounts || !bal) return <Header title="TBG Finance" />
 
-  const catMap = byId(categories)
+  const catMap = byId(withFullNames(categories))
   const accMap = byId(accounts)
   const income = sumOf(txs, 'income')
   const spent = sumOf(txs, 'expense')
   const spentBy = spendByCategory(txs)
   // Categories paid from a fund count what's in the fund as what's left (it rolls over).
-  const lines = budgetLines(categories, spentBy, bal.accounts, bal.balances)
+  const lines = budgetLines(withFullNames(categories), spentBy, bal.accounts, bal.balances)
   const totalBudget = lines.reduce((s, l) => s + l.budget, 0)
   const budgetSpent = lines.reduce((s, l) => s + l.spent, 0)
   const left = totalBudget - budgetSpent

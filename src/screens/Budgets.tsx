@@ -1,3 +1,4 @@
+import { inPickingOrder, withFullNames } from '../lib/categories'
 import { useState } from 'react'
 import { Card, CategoryIcon, Header, MonthPicker, ProgressBar, SectionTitle, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import { db, type Category } from '../lib/db'
@@ -21,8 +22,8 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
   if (!txs || !categories || !bal) return <Header title="Budgets" />
 
   const spentBy = spendByCategory(txs)
-  const expenseCats = categories.filter((c) => c.kind === 'expense' && !c.archived)
-  const lines = budgetLines(categories, spentBy, bal.accounts, bal.balances)
+  const expenseCats = inPickingOrder(categories).filter((c) => c.kind === 'expense' && !c.archived)
+  const lines = budgetLines(withFullNames(categories), spentBy, bal.accounts, bal.balances)
   const lineOf = new Map(lines.map((l) => [l.c.id, l]))
   const budgeted = lines.map((l) => l.c)
   const unbudgeted = expenseCats.filter((c) => !lineOf.has(c.id))

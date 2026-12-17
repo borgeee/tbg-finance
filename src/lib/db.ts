@@ -23,6 +23,8 @@ export interface Category extends Synced {
   budget?: number
   archived?: boolean
   order: number
+  /** Set for a subcategory (e.g. Mortgage inside Housing). Only one level deep; same kind as its parent. */
+  parentId?: number
 }
 
 export interface Account extends Synced {

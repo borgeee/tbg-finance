@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Repeat, Trash2 } from 'lucide-react'
-import { Header, Segmented, btnPrimary, inputCls } from '../components/ui'
-import { db, type EntryType, type Frequency, type Transaction, removeRecord } from '../lib/db'
+import { Check, ChevronDown, Repeat, Trash2 } from 'lucide-react'
+import { CategoryIcon, Header, Segmented, Sheet, btnPrimary, inputCls } from '../components/ui'
+import { db, type Category, type EntryType, type Frequency, type Transaction, removeRecord } from '../lib/db'
 import { today } from '../lib/dates'
 import { useAccounts, useCategories } from '../lib/hooks'
 import { centsToInput, currencySymbol, parseAmount } from '../lib/money'
@@ -12,6 +12,7 @@ import { FREQUENCY_LABEL, runRecurring } from '../lib/recurring'
 import { checkBudgetAlerts } from '../lib/alerts'
 import { fundFor, postable } from '../lib/funds'
 import { AccountPicker } from '../components/AccountPicker'
+import { groupCategories } from '../lib/categories'
 
 export default function TransactionForm({ id }: { id?: number }) {
   // undefined = loading, null = not found / new
@@ -58,6 +59,16 @@ function Form({ existing }: { existing?: Transaction }) {
   }, [isTransfer, toAccountId, accountId, toChoices])
 
   const visibleCats = categories?.filter((c) => c.kind === type && (!c.archived || c.id === existing?.categoryId)) ?? []
+  const catGroups = groupCategories(visibleCats)
+  /** The main category whose subcategories are being chosen in the popup. */
+  const [choosingCat, setChoosingCat] = useState<Category | null>(null)
+  const pickCategory = (c: Category) => {
+    setCategoryId(c.id)
+    setError('')
+    // A subcategory's own fund first, then its main category's.
+    const fund = fundFor(accounts, c.id) ?? (c.parentId !== undefined ? fundFor(accounts, c.parentId) : undefined)
+    if (fund && !accountPicked && activeAccounts.some((a) => a.id === fund.id)) setAccountId(fund.id)
+  }
 
   const changeType = (t: EntryType) => {
     setType(t)
@@ -151,25 +162,25 @@ function Form({ existing }: { existing?: Transaction }) {
         <fieldset>
           <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">Category</legend>
           <div className="grid grid-cols-4 gap-2">
-            {visibleCats.map((c) => {
-              const selected = c.id === categoryId
+            {catGroups.map(({ category: c, subs }) => {
+              const sub = subs.find((s) => s.id === categoryId)
+              const selected = c.id === categoryId || !!sub
+              const shown = sub ?? c
               return (
                 <button
                   type="button"
                   key={c.id}
-                  onClick={() => {
-                    setCategoryId(c.id)
-                    setError('')
-                    const fund = fundFor(accounts, c.id)
-                    if (fund && !accountPicked && activeAccounts.some((a) => a.id === fund.id)) setAccountId(fund.id)
-                  }}
+                  onClick={() => (subs.length ? setChoosingCat(c) : pickCategory(c))}
                   aria-pressed={selected}
-                  className={`flex flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-center text-xs font-medium ring-2 transition ${selected ? 'bg-white ring-accent dark:bg-slate-900' : 'bg-white/60 ring-transparent hover:bg-white dark:bg-slate-900/60 dark:hover:bg-slate-900'}`}
+                  aria-haspopup={subs.length ? 'dialog' : undefined}
+                  className={`relative flex flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-center text-xs font-medium ring-2 transition ${selected ? 'bg-white ring-accent dark:bg-slate-900' : 'bg-white/60 ring-transparent hover:bg-white dark:bg-slate-900/60 dark:hover:bg-slate-900'}`}
                 >
-                  <span className="grid size-9 place-items-center rounded-full text-lg" style={{ backgroundColor: `${c.color}26` }}>
-                    {c.icon}
+                  <span className="grid size-9 place-items-center rounded-full text-lg" style={{ backgroundColor: `${shown.color}26` }}>
+                    {shown.icon}
                   </span>
-                  <span className="line-clamp-2 leading-tight">{c.name}</span>
+                  <span className="line-clamp-2 leading-tight">{shown.name}</span>
+                  {sub && <span className="-mt-0.5 truncate text-[10px] leading-tight text-slate-500 dark:text-slate-400">{c.name}</span>}
+                  {subs.length > 0 && <ChevronDown size={12} className="absolute right-1.5 top-1.5 text-slate-400" />}
                 </button>
               )
             })}
@@ -177,6 +188,26 @@ function Form({ existing }: { existing?: Transaction }) {
           <button type="button" onClick={() => navigate('/settings/categories')} className="mt-2 text-sm font-medium text-accent">
             Edit categories
           </button>
+          <Sheet open={!!choosingCat} onClose={() => setChoosingCat(null)} title={choosingCat ? `${choosingCat.icon} ${choosingCat.name}: choose one` : ''}>
+            <div className="-mx-2 divide-y divide-slate-100 dark:divide-slate-800">
+              {choosingCat &&
+                [choosingCat, ...(catGroups.find((g) => g.category.id === choosingCat.id)?.subs ?? [])].map((s) => (
+                  <button
+                    type="button"
+                    key={s.id}
+                    onClick={() => {
+                      pickCategory(s)
+                      setChoosingCat(null)
+                    }}
+                    className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                  >
+                    <CategoryIcon icon={s.icon} color={s.color} size={34} />
+                    <span className="min-w-0 flex-1 truncate font-medium">{s.id === choosingCat.id ? `${s.name} (general)` : s.name}</span>
+                    <Check size={18} className={`shrink-0 text-accent ${s.id === categoryId ? '' : 'invisible'}`} />
+                  </button>
+                ))}
+            </div>
+          </Sheet>
         </fieldset>
         )}
 

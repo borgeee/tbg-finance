@@ -7,6 +7,7 @@ import { byId, spendByCategory, sumOf, useCategories } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
 import { useCurrency } from '../lib/settings'
 import { AccountsCard } from '../components/AccountsCard'
+import { topLevel } from '../lib/categories'
 
 const MONTHS = 6
 
@@ -27,7 +28,25 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
   const spent = sumOf(txs, 'expense')
   const prevSpent = totals[MONTHS - 2].spent
   const change = prevSpent > 0 ? (spent - prevSpent) / prevSpent : null
-  const rows = [...spendByCategory(txs)].map(([id, amount]) => ({ c: catMap.get(id), amount })).sort((a, b) => b.amount - a.amount)
+  // Spending per main category, with its subcategories (and anything put on the main category itself) beneath.
+  const mainOf = topLevel(categories)
+  const grouped = new Map<number, { amount: number; parts: Map<number, number> }>()
+  for (const [id, amount] of spendByCategory(txs)) {
+    const g = grouped.get(mainOf(id)) ?? { amount: 0, parts: new Map<number, number>() }
+    g.amount += amount
+    g.parts.set(id, (g.parts.get(id) ?? 0) + amount)
+    grouped.set(mainOf(id), g)
+  }
+  const rows = [...grouped]
+    .map(([id, g]) => ({
+      c: catMap.get(id),
+      amount: g.amount,
+      // Only list the breakdown when some of it went to a subcategory.
+      parts: [...g.parts].some(([pid]) => pid !== id)
+        ? [...g.parts].map(([pid, amount]) => ({ c: catMap.get(pid), general: pid === id, amount })).sort((a, b) => b.amount - a.amount)
+        : [],
+    }))
+    .sort((a, b) => b.amount - a.amount)
   const maxRow = rows[0]?.amount ?? 0
 
   const [y, m] = month.split('-').map(Number)
@@ -72,8 +91,9 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
               <EmptyState icon="🧭" title="No spending this month" text="Add expenses to see where your money goes." />
             ) : (
               <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-                {rows.map(({ c, amount }, i) => (
-                  <li key={c?.id ?? i} className="flex items-center gap-3 px-4 py-3">
+                {rows.map(({ c, amount, parts }, i) => (
+                  <li key={c?.id ?? i} className="px-4 py-3">
+                    <div className="flex items-center gap-3">
                     <CategoryIcon icon={c?.icon ?? '❔'} color={c?.color ?? '#64748b'} size={32} />
                     <div className="min-w-0 flex-1">
                       <div className="mb-1.5 flex justify-between gap-2 text-sm">
@@ -87,6 +107,17 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
                         <div className="h-full rounded-[4px] bg-accent" style={{ width: `${(amount / maxRow) * 100}%` }} />
                       </div>
                     </div>
+                    </div>
+                    {parts.length > 0 && (
+                      <ul className="mt-2 space-y-1 pl-11 text-sm text-slate-600 dark:text-slate-300">
+                        {parts.map((p, j) => (
+                          <li key={p.c?.id ?? j} className="flex justify-between gap-2">
+                            <span className="truncate">{p.general ? `${p.c?.name ?? ''} (general)` : `${p.c?.icon ?? ''} ${p.c?.name ?? 'Uncategorised'}`}</span>
+                            <span className="shrink-0 tabular-nums">{fmt(p.amount)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </li>
                 ))}
               </ul>

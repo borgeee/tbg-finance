@@ -1,3 +1,4 @@
+import { inPickingOrder } from '../lib/categories'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronDown, Pencil, Plus } from 'lucide-react'
@@ -220,7 +221,7 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
     onClose()
   }
 
-  const expenseCats = categories.filter((c) => c.kind === 'expense' && (!c.archived || c.id === draft.categoryId))
+  const expenseCats = inPickingOrder(categories).filter((c) => c.kind === 'expense' && (!c.archived || c.id === draft.categoryId))
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); save() }} className="space-y-4">

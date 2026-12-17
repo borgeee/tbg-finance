@@ -1,3 +1,4 @@
+import { inPickingOrder } from '../lib/categories'
 import { useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { FileUp } from 'lucide-react'
@@ -312,7 +313,7 @@ export default function Import() {
                           className="ml-auto min-w-0 max-w-[55%] truncate rounded-lg bg-slate-100 px-2 py-1 text-xs dark:bg-slate-800"
                         >
                           <optgroup label={r.type === 'expense' ? 'Spending' : 'Income'}>
-                            {categories.filter((c) => c.kind === r.type && !c.archived).map((c) => <option key={c.id} value={`c:${c.id}`}>{c.icon} {c.name}</option>)}
+                            {inPickingOrder(categories).filter((c) => c.kind === r.type && !c.archived).map((c) => <option key={c.id} value={`c:${c.id}`}>{c.icon} {c.name}</option>)}
                           </optgroup>
                           {activeAccounts.some((a) => a.id !== account) && (
                             <optgroup label="Transfer between your accounts">

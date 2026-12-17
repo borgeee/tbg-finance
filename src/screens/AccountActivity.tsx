@@ -1,3 +1,4 @@
+import { withFullNames } from '../lib/categories'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Plus } from 'lucide-react'
@@ -36,7 +37,7 @@ export default function AccountActivity({ id }: { id: number }) {
       </>
     )
 
-  const catMap = byId(categories)
+  const catMap = byId(withFullNames(categories))
   const accMap = byId(accounts)
   const now = today()
   const funds = accounts.filter((a) => a.parentId === id)

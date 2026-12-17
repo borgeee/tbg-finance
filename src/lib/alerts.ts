@@ -1,3 +1,4 @@
+import { withFullNames } from './categories'
 import { useSyncExternalStore } from 'react'
 import { db } from './db'
 import { currentMonth, monthRange } from './dates'
@@ -69,7 +70,7 @@ export async function checkBudgetAlerts() {
   const currency = getCurrency()
   const fmt = (c: number) => formatMoney(c, currency)
 
-  for (const c of categories) {
+  for (const c of withFullNames(categories)) {
     if (c.kind !== 'expense' || c.archived || !c.budget || linked.has(c.id)) continue
     const s = spent.get(c.id) ?? 0
     const level = s >= c.budget ? 100 : s >= c.budget * 0.8 ? 80 : 0

@@ -1,3 +1,4 @@
+import { withFullNames } from '../lib/categories'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Card, CategoryIcon, EmptyState, Header, SectionTitle, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
@@ -18,7 +19,7 @@ export default function RecurringScreen() {
   const [editing, setEditing] = useState<Recurring | null>(null)
   if (!rules || !categories || !accounts) return <Header title="Recurring" back="/settings" />
 
-  const catMap = byId(categories)
+  const catMap = byId(withFullNames(categories))
   const accMap = byId(accounts)
   const active = rules.filter((r) => r.active)
   const paused = rules.filter((r) => !r.active)

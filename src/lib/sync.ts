@@ -14,7 +14,7 @@ import { getCurrency, setCurrency } from './settings'
 import { showToast } from './toast'
 
 type Meta = { uid: string; updatedAt: number }
-type SCategory = Omit<Category, 'id'> & Meta
+type SCategory = Omit<Category, 'id' | 'parentId'> & Meta & { parentUid?: string }
 type SAccount = Omit<Account, 'id' | 'parentId' | 'categoryId'> & Meta & { parentUid?: string; categoryUid?: string }
 type SRecurring = Omit<Recurring, 'id' | 'categoryId' | 'accountId' | 'toAccountId'> & Meta & { categoryUid: string; accountUid: string; toAccountUid?: string }
 type STransaction = Omit<Transaction, 'id' | 'categoryId' | 'accountId' | 'toAccountId' | 'recurringId'> &
@@ -95,7 +95,11 @@ async function readLocal(): Promise<SyncData> {
   const meta = (r: { uid?: string; updatedAt?: number }) => ({ uid: r.uid!, updatedAt: r.updatedAt ?? 0 })
   const toUid = (id?: number) => (id !== undefined && accUid.has(id) ? { toAccountUid: accUid.get(id)! } : {})
   return {
-    categories: cats.map(({ id, ...c }) => ({ ...c, ...meta(c) })),
+    categories: cats.map(({ id, parentId, ...c }) => ({
+      ...c,
+      ...meta(c),
+      ...(parentId !== undefined && catUid.has(parentId) ? { parentUid: catUid.get(parentId)! } : {}),
+    })),
     accounts: accs.map(({ id, parentId, categoryId, ...a }) => ({
       ...a,
       ...meta(a),
@@ -181,6 +185,11 @@ async function applyToLocal(data: SyncData, replace: boolean) {
         ...(recurringId !== undefined ? { recurringId } : {}),
       }
     }
+    if (table === 'categories') {
+      const { parentUid, ...c } = rec as SCategory
+      const parentId = parentUid ? ids.categories.get(parentUid) : undefined
+      return { ...c, ...(parentId !== undefined ? { parentId } : {}) }
+    }
     if (table === 'accounts') {
       const { parentUid, categoryUid, ...a } = rec as SAccount
       const parentId = parentUid ? ids.accounts.get(parentUid) : undefined
@@ -200,8 +209,13 @@ async function applyToLocal(data: SyncData, replace: boolean) {
     if (gone.length) await t.bulkDelete(gone)
 
     const idMap = table === 'transactions' ? null : ids[table]
-    // Banks before their funds, so a fund can find its bank's local id.
-    const recs = table === 'accounts' ? [...data.accounts].sort((a, b) => Number(!!a.parentUid) - Number(!!b.parentUid)) : data[table]
+    // Banks before their funds and categories before their subcategories, so children can find their parent's local id.
+    const recs =
+      table === 'accounts'
+        ? [...data.accounts].sort((a, b) => Number(!!a.parentUid) - Number(!!b.parentUid))
+        : table === 'categories'
+          ? [...data.categories].sort((a, b) => Number(!!a.parentUid) - Number(!!b.parentUid))
+          : data[table]
     for (const rec of recs) {
       const cur = localByUid.get(rec.uid)
       const row = toRow(table, rec)
