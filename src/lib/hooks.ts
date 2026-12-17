@@ -1,9 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Account, type Transaction } from './db'
 import { monthRange, today } from './dates'
+import { sortAccounts } from './reorder'
 
 export const useCategories = () => useLiveQuery(() => db.categories.orderBy('order').toArray(), [])
-export const useAccounts = () => useLiveQuery(() => db.accounts.toArray(), [])
+export const useAccounts = () => useLiveQuery(async () => sortAccounts(await db.accounts.toArray()), [])
 
 export const useMonthTransactions = (month: string) =>
   useLiveQuery(() => {
@@ -42,7 +43,7 @@ export function computeBalances(accounts: Account[], txs: Transaction[], upTo = 
 export const useBalances = () =>
   useLiveQuery(async () => {
     const [accounts, txs] = await Promise.all([db.accounts.toArray(), db.transactions.toArray()])
-    return { accounts, balances: computeBalances(accounts, txs) }
+    return { accounts: sortAccounts(accounts), balances: computeBalances(accounts, txs) }
   }, [])
 
 /** Signed amount for display: income +, expense −, transfers neutral (or ± when viewed from one account). */

@@ -6,6 +6,8 @@ import { db, type Category, type TxType, removeRecord } from '../lib/db'
 import { useCategories } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
 import { useCurrency } from '../lib/settings'
+import { SortableList } from '../components/SortableList'
+import { nextOrder, reorderCategories } from '../lib/reorder'
 
 export const COLORS = ['#10b981', '#14b8a6', '#0ea5e9', '#6366f1', '#8b5cf6', '#d946ef', '#ec4899', '#f43f5e', '#ef4444', '#f97316', '#eab308', '#64748b']
 
@@ -31,19 +33,22 @@ export default function Categories() {
       />
       <div className="space-y-4 px-4">
         <Segmented value={kind} onChange={setKind} options={[{ value: 'expense', label: 'Expense' }, { value: 'income', label: 'Income' }]} />
+        <p className="px-1 text-sm text-slate-500 dark:text-slate-400">Drag the handle on the right to rearrange. This order is used everywhere you pick a category.</p>
         <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
-          {list.map((c) => (
-            <button key={c.id} onClick={() => setDraft(c)} className={`flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${c.archived ? 'opacity-50' : ''}`}>
+          <SortableList items={list} onReorder={reorderCategories} label={(c) => c.name}>
+          {(c) => (
+            <button onClick={() => setDraft(c)} className={`flex w-full items-center gap-3 py-3 pl-4 pr-1 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${c.archived ? 'opacity-50' : ''}`}>
               <CategoryIcon icon={c.icon} color={c.color} size={36} />
               <span className="flex-1 truncate font-medium">{c.name}</span>
               {c.archived && <span className="text-xs text-slate-500">Hidden</span>}
               {c.budget ? <span className="text-sm tabular-nums text-slate-500 dark:text-slate-400">{formatMoney(c.budget, currency)}/mo</span> : null}
             </button>
-          ))}
+          )}
+          </SortableList>
         </Card>
       </div>
       <Sheet open={!!draft} onClose={() => setDraft(null)} title={draft?.id ? 'Edit category' : 'New category'}>
-        {draft && <CategoryForm key={draft.id ?? 'new'} draft={draft} nextOrder={categories?.length ?? 0} onClose={() => setDraft(null)} />}
+        {draft && <CategoryForm key={draft.id ?? 'new'} draft={draft} nextOrder={nextOrder(categories)} onClose={() => setDraft(null)} />}
       </Sheet>
     </>
   )

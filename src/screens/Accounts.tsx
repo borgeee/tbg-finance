@@ -6,6 +6,8 @@ import { db, type Account, removeRecord } from '../lib/db'
 import { computeBalances, useAccounts, useBalances } from '../lib/hooks'
 import { currencySymbol, formatMoney, parseAmount } from '../lib/money'
 import { useCurrency } from '../lib/settings'
+import { SortableList } from '../components/SortableList'
+import { nextOrder, reorderAccounts } from '../lib/reorder'
 
 export default function Accounts() {
   const accounts = useAccounts()
@@ -24,10 +26,11 @@ export default function Accounts() {
         }
       />
       <div className="space-y-3 px-4">
-        <p className="px-1 text-sm text-slate-500 dark:text-slate-400">Your banks, cash and cards. Enter each one's current balance and the app keeps it up to date as you add income, spending and transfers.</p>
+        <p className="px-1 text-sm text-slate-500 dark:text-slate-400">Your banks, cash and cards. Enter each one's current balance and the app keeps it up to date as you add income, spending and transfers. Drag the handle on the right to rearrange.</p>
         <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
-          {accounts?.map((a) => (
-            <button key={a.id} onClick={() => setDraft(a)} className={`flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${a.archived ? 'opacity-50' : ''}`}>
+          <SortableList items={accounts ?? []} onReorder={reorderAccounts} label={(a) => a.name}>
+          {(a) => (
+            <button onClick={() => setDraft(a)} className={`flex w-full items-center gap-3 py-3.5 pl-4 pr-1 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${a.archived ? 'opacity-50' : ''}`}>
               <span className="text-xl">{a.icon}</span>
               <span className="flex-1 font-medium">{a.name}</span>
               {a.archived && <span className="text-xs text-slate-500">Hidden</span>}
@@ -37,11 +40,12 @@ export default function Accounts() {
                 </span>
               )}
             </button>
-          ))}
+          )}
+          </SortableList>
         </Card>
       </div>
       <Sheet open={!!draft} onClose={() => setDraft(null)} title={draft?.id ? 'Edit account' : 'New account'}>
-        {draft && <AccountForm key={draft.id ?? 'new'} draft={draft} currency={currency} onClose={() => setDraft(null)} />}
+        {draft && <AccountForm key={draft.id ?? 'new'} draft={draft} currency={currency} order={nextOrder(accounts)} onClose={() => setDraft(null)} />}
       </Sheet>
     </>
   )
@@ -55,7 +59,7 @@ function parseSigned(input: string) {
   return cents === null ? null : neg ? -cents : cents
 }
 
-function AccountForm({ draft, currency, onClose }: { draft: Partial<Account>; currency: string; onClose: () => void }) {
+function AccountForm({ draft, currency, order, onClose }: { draft: Partial<Account>; currency: string; order: number; onClose: () => void }) {
   const [name, setName] = useState(draft.name ?? '')
   const [icon, setIcon] = useState(draft.icon ?? '👛')
   const [error, setError] = useState('')
@@ -80,7 +84,7 @@ function AccountForm({ draft, currency, onClose }: { draft: Partial<Account>; cu
     } else openingBalance = undefined
     const data = { name: name.trim(), icon: icon.trim() || '👛', openingBalance }
     if (draft.id) await db.accounts.update(draft.id, data)
-    else await db.accounts.add(data)
+    else await db.accounts.add({ ...data, order })
     onClose()
   }
 

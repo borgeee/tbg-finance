@@ -4,6 +4,8 @@ import { db, type Category } from '../lib/db'
 import { spendByCategory, useCategories, useMonthTransactions } from '../lib/hooks'
 import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/money'
 import { useCurrency } from '../lib/settings'
+import { SortableList } from '../components/SortableList'
+import { reorderCategories } from '../lib/reorder'
 
 export default function Budgets({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
   const currency = useCurrency()
@@ -26,7 +28,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
       <div className="space-y-5 px-4">
         <MonthPicker month={month} onChange={setMonth} />
         <p className="px-1 text-sm text-slate-500 dark:text-slate-400">
-          Budgets repeat every month. Tap a category to set or change its monthly limit.
+          Budgets repeat every month. Tap a category to set or change its monthly limit, or drag the handle on the right to rearrange.
         </p>
 
         {budgeted.length > 0 && (
@@ -45,11 +47,12 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
           <div>
             <SectionTitle>Monthly budgets</SectionTitle>
             <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
-              {budgeted.map((c) => {
+              <SortableList items={budgeted} onReorder={reorderCategories} label={(c) => c.name}>
+              {(c) => {
                 const s = spentBy.get(c.id) ?? 0
                 const rem = c.budget! - s
                 return (
-                  <button key={c.id} onClick={() => setEditing(c)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                  <button onClick={() => setEditing(c)} className="flex w-full items-center gap-3 py-3 pl-4 pr-1 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
                     <CategoryIcon icon={c.icon} color={c.color} />
                     <div className="min-w-0 flex-1">
                       <div className="flex justify-between gap-2">
@@ -67,7 +70,8 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
                     </div>
                   </button>
                 )
-              })}
+              }}
+              </SortableList>
             </Card>
           </div>
         )}

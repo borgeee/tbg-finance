@@ -29,6 +29,8 @@ export interface Account extends Synced {
   id: number
   name: string
   icon: string
+  /** Position in lists (set when you rearrange accounts). */
+  order?: number
   /** Balance before any transaction in the app, in cents (can be negative, e.g. a credit card). */
   openingBalance?: number
   archived?: boolean
