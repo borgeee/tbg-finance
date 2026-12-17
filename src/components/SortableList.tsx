@@ -9,7 +9,7 @@ interface Drag {
 }
 
 /**
- * A list you can rearrange by dragging the grip on the right of each row (mouse or finger).
+ * A list you can rearrange by dragging the grip on the left of each row (mouse or finger).
  * Tapping the row itself still works as normal. `onReorder` gets the ids in their new order.
  */
 export function SortableList<T extends { id: number }>({ items, onReorder, children, label }: {
@@ -103,7 +103,6 @@ export function SortableList<T extends { id: number }>({ items, onReorder, child
             style={{ transform: `translateY(${dragging ? drag.dy : shift}px)` }}
             className={`relative flex items-center ${dragging ? 'z-10 bg-white shadow-lg ring-1 ring-slate-900/5 dark:bg-slate-800' : drag ? 'transition-transform duration-150' : ''}`}
           >
-            <div className="min-w-0 flex-1">{children(item)}</div>
             <button
               type="button"
               aria-label={`Move ${label(item)}. Drag, or use the arrow keys.`}
@@ -113,10 +112,11 @@ export function SortableList<T extends { id: number }>({ items, onReorder, child
               onPointerCancel={up}
               onKeyDown={(e) => key(e, i)}
               onClick={(e) => e.preventDefault()}
-              className={`shrink-0 touch-none self-stretch px-3 text-slate-400 ${dragging ? 'cursor-grabbing text-accent' : 'cursor-grab hover:text-slate-600 dark:hover:text-slate-300'}`}
+              className={`shrink-0 touch-none self-stretch pl-3 pr-2 text-slate-400 ${dragging ? 'cursor-grabbing text-accent' : 'cursor-grab hover:text-slate-600 dark:hover:text-slate-300'}`}
             >
               <GripVertical size={20} />
             </button>
+            <div className="min-w-0 flex-1">{children(item)}</div>
           </div>
         )
       })}

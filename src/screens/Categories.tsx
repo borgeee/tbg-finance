@@ -33,11 +33,11 @@ export default function Categories() {
       />
       <div className="space-y-4 px-4">
         <Segmented value={kind} onChange={setKind} options={[{ value: 'expense', label: 'Expense' }, { value: 'income', label: 'Income' }]} />
-        <p className="px-1 text-sm text-slate-500 dark:text-slate-400">Drag the handle on the right to rearrange. This order is used everywhere you pick a category.</p>
+        <p className="px-1 text-sm text-slate-500 dark:text-slate-400">Drag the handle on the left to rearrange. This order is used everywhere you pick a category.</p>
         <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
           <SortableList items={list} onReorder={reorderCategories} label={(c) => c.name}>
           {(c) => (
-            <button onClick={() => setDraft(c)} className={`flex w-full items-center gap-3 py-3 pl-4 pr-1 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${c.archived ? 'opacity-50' : ''}`}>
+            <button onClick={() => setDraft(c)} className={`flex w-full items-center gap-3 py-3 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${c.archived ? 'opacity-50' : ''}`}>
               <CategoryIcon icon={c.icon} color={c.color} size={36} />
               <span className="flex-1 truncate font-medium">{c.name}</span>
               {c.archived && <span className="text-xs text-slate-500">Hidden</span>}
