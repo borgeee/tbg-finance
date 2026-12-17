@@ -4,7 +4,7 @@ import { ChevronDown, Pencil, Plus } from 'lucide-react'
 import { Card, CategoryIcon, Header, Segmented, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import { db, type Category, type TxType, removeRecord } from '../lib/db'
 import { useCategories } from '../lib/hooks'
-import { formatMoney } from '../lib/money'
+import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/money'
 import { useCurrency } from '../lib/settings'
 import { SortableList } from '../components/SortableList'
 import { nextOrder, reorderCategories } from '../lib/reorder'
@@ -30,7 +30,11 @@ export default function Categories() {
   const list = categories?.filter((c) => c.kind === kind) ?? []
   const groups = groupCategories(list)
   const addSub = (p: Category) => setDraft({ kind: p.kind, parentId: p.id, icon: p.icon, color: p.color, name: '' })
-  const budgetTag = (c: Category) => (c.budget ? <span className="shrink-0 text-sm tabular-nums text-slate-500 dark:text-slate-400">{formatMoney(c.budget, currency)}/mo</span> : null)
+  const budgetTag = (c: Category, subs: Category[] = []) => {
+    // A category with subcategories shows their total (plus any budget of its own for general spending).
+    const amount = (c.budget ?? 0) + subs.reduce((s, x) => s + (x.archived ? 0 : (x.budget ?? 0)), 0)
+    return amount ? <span className="shrink-0 text-sm tabular-nums text-slate-500 dark:text-slate-400">{formatMoney(amount, currency)}/mo</span> : null
+  }
 
   return (
     <>
@@ -63,7 +67,7 @@ export default function Categories() {
                       {subs.length > 0 && <span className="block text-xs text-slate-500 dark:text-slate-400">{subs.length} {subs.length === 1 ? 'subcategory' : 'subcategories'}</span>}
                     </span>
                     {c.archived && <span className="text-xs text-slate-500">Hidden</span>}
-                    {budgetTag(c)}
+                    {budgetTag(c, subs)}
                     {subs.length > 0 && <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />}
                   </button>
                   {subs.length > 0 && isOpen && (
@@ -104,6 +108,7 @@ export default function Categories() {
             key={`${draft.id ?? 'new'}-${draft.parentId ?? ''}`}
             draft={draft}
             categories={categories}
+            currency={currency}
             nextOrder={nextOrder(categories)}
             onAddSub={addSub}
             onClose={() => setDraft(null)}
@@ -114,9 +119,10 @@ export default function Categories() {
   )
 }
 
-function CategoryForm({ draft, categories, nextOrder, onAddSub, onClose }: {
+function CategoryForm({ draft, categories, currency, nextOrder, onAddSub, onClose }: {
   draft: Draft
   categories: Category[]
+  currency: string
   nextOrder: number
   onAddSub: (parent: Category) => void
   onClose: () => void
@@ -126,12 +132,21 @@ function CategoryForm({ draft, categories, nextOrder, onAddSub, onClose }: {
   const [name, setName] = useState(draft.name ?? '')
   const [icon, setIcon] = useState(draft.icon ?? '🏷️')
   const [color, setColor] = useState(draft.color ?? COLORS[0])
+  const [budget, setBudget] = useState(draft.budget ? centsToInput(draft.budget) : '')
   const [error, setError] = useState('')
+  // Expense categories get a monthly amount; one with subcategories totals theirs instead.
+  const showBudget = draft.kind === 'expense' && !hasSubs
   const used = useLiveQuery(() => (draft.id ? db.transactions.where('categoryId').equals(draft.id).count() : 0), [draft.id]) ?? 0
 
   const save = async () => {
     if (!name.trim()) return setError('Give it a name.')
-    const data = { name: name.trim(), icon: icon.trim() || '🏷️', color }
+    let cents: number | undefined
+    if (showBudget && budget.trim()) {
+      const v = parseAmount(budget)
+      if (v === null) return setError('Enter the monthly amount as a number, or leave it empty.')
+      cents = v || undefined
+    }
+    const data = { name: name.trim(), icon: icon.trim() || '🏷️', color, ...(showBudget ? { budget: cents } : {}) }
     if (draft.id) await db.categories.update(draft.id, data)
     else await db.categories.add({ ...data, kind: draft.kind, order: nextOrder, ...(parent ? { parentId: parent.id } : {}) })
     onClose()
@@ -160,6 +175,42 @@ function CategoryForm({ draft, categories, nextOrder, onAddSub, onClose }: {
           <input autoFocus={!draft.id} value={name} onChange={(e) => { setName(e.target.value); setError('') }} maxLength={30} className={inputCls} />
         </label>
       </div>
+      {showBudget && (
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300">Monthly budget</span>
+          <div className="relative">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500">{currencySymbol(currency)}</span>
+            <input
+              inputMode="decimal"
+              value={budget}
+              onChange={(e) => { setBudget(e.target.value); setError('') }}
+              placeholder="No budget"
+              className={`${inputCls} pl-8 tabular-nums`}
+            />
+          </div>
+        </label>
+      )}
+      {hasSubs && draft.kind === 'expense' && (
+        <p className="text-sm text-slate-500 dark:text-slate-400">
+          The monthly amount is the total of its subcategories. Set each one by tapping it.
+          {draft.budget ? (
+            <>
+              {' '}
+              {draft.name} also has its own {formatMoney(draft.budget, currency)} for general spending, included in the total.{' '}
+              <button
+                type="button"
+                onClick={async () => {
+                  await db.categories.update(draft.id!, { budget: undefined })
+                  onClose()
+                }}
+                className="font-medium text-accent underline"
+              >
+                Remove it
+              </button>
+            </>
+          ) : null}
+        </p>
+      )}
       <fieldset>
         <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">Colour</legend>
         <div className="flex flex-wrap gap-2">
