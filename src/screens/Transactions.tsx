@@ -1,23 +1,61 @@
+import { useEffect, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Search, X } from 'lucide-react'
 import { TransactionRow } from '../components/TransactionRow'
 import { Card, EmptyState, Header, MonthPicker, btnPrimary } from '../components/ui'
-import type { Transaction } from '../lib/db'
+import { db, type Transaction, type TxType } from '../lib/db'
 import { dayLabel } from '../lib/dates'
-import { byId, sortTransactions, useAccounts, useCategories, useMonthTransactions } from '../lib/hooks'
+import { byId, sortTransactions, sumOf, useAccounts, useCategories, useMonthTransactions } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
 import { navigate } from '../lib/router'
 import { useCurrency } from '../lib/settings'
 
+interface Filters {
+  query: string
+  type: TxType | 'all'
+  categoryId: number | 0
+  accountId: number | 0
+  allTime: boolean
+}
+
+const EMPTY: Filters = { query: '', type: 'all', categoryId: 0, accountId: 0, allTime: false }
+// Kept outside the component so filters survive opening a transaction and coming back.
+let remembered: Filters = EMPTY
+
+const chip = (on: boolean) =>
+  `shrink-0 rounded-full px-3 py-1.5 text-sm font-medium ring-1 ${on ? 'bg-emerald-50 text-emerald-800 ring-emerald-500 dark:bg-emerald-950/50 dark:text-emerald-200' : 'bg-white text-slate-700 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700'}`
+
 export default function Transactions({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
   const currency = useCurrency()
-  const txs = useMonthTransactions(month)
+  const [f, setF] = useState<Filters>(remembered)
+  useEffect(() => {
+    remembered = f
+  }, [f])
+  const set = (patch: Partial<Filters>) => setF((prev) => ({ ...prev, ...patch }))
+
+  const monthTxs = useMonthTransactions(month)
+  const allTxs = useLiveQuery(() => (f.allTime ? db.transactions.toArray() : []), [f.allTime])
   const categories = useCategories()
   const accounts = useAccounts()
-  if (!txs || !categories || !accounts) return <Header title="Activity" />
+  const source = f.allTime ? allTxs : monthTxs
+  if (!source || !categories || !accounts) return <Header title="Activity" />
 
   const catMap = byId(categories)
   const accMap = byId(accounts)
+  const q = f.query.trim().toLowerCase()
+  const filtered = source.filter((t) => {
+    if (f.type !== 'all' && t.type !== f.type) return false
+    if (f.categoryId && t.categoryId !== f.categoryId) return false
+    if (f.accountId && t.accountId !== f.accountId) return false
+    if (!q) return true
+    const hay = [t.note, catMap.get(t.categoryId)?.name, accMap.get(t.accountId)?.name, (t.amount / 100).toFixed(2)].join(' ').toLowerCase()
+    return hay.includes(q)
+  })
+  const active = f.query || f.type !== 'all' || f.categoryId || f.accountId
+  const filterable = categories.filter((c) => (f.type === 'all' || c.kind === f.type) && (!c.archived || c.id === f.categoryId))
+
   const groups: { date: string; items: Transaction[] }[] = []
-  for (const t of sortTransactions(txs)) {
+  for (const t of sortTransactions(filtered)) {
     const last = groups.at(-1)
     if (last?.date === t.date) last.items.push(t)
     else groups.push({ date: t.date, items: [t] })
@@ -26,16 +64,61 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
   return (
     <>
       <Header title="Activity" />
-      <div className="space-y-5 px-4">
-        <MonthPicker month={month} onChange={setMonth} />
+      <div className="space-y-4 px-4">
+        <div className="relative">
+          <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            value={f.query}
+            onChange={(e) => set({ query: e.target.value })}
+            placeholder="Search notes, categories, amounts"
+            aria-label="Search transactions"
+            className="w-full rounded-xl bg-white py-2.5 pl-10 pr-10 text-base shadow-sm outline-none ring-1 ring-slate-900/5 placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500 dark:bg-slate-900 dark:ring-white/10 [&::-webkit-search-cancel-button]:hidden"
+          />
+          {f.query && (
+            <button aria-label="Clear search" onClick={() => set({ query: '' })} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <X size={16} />
+            </button>
+          )}
+        </div>
+
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+          <button className={chip(f.allTime)} aria-pressed={f.allTime} onClick={() => set({ allTime: !f.allTime })}>All time</button>
+          <select aria-label="Type" className={chip(f.type !== 'all')} value={f.type} onChange={(e) => set({ type: e.target.value as Filters['type'], categoryId: 0 })}>
+            <option value="all">All types</option>
+            <option value="expense">Expenses</option>
+            <option value="income">Income</option>
+          </select>
+          <select aria-label="Category" className={chip(!!f.categoryId)} value={f.categoryId} onChange={(e) => set({ categoryId: Number(e.target.value) })}>
+            <option value={0}>All categories</option>
+            {filterable.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+          </select>
+          <select aria-label="Account" className={chip(!!f.accountId)} value={f.accountId} onChange={(e) => set({ accountId: Number(e.target.value) })}>
+            <option value={0}>All accounts</option>
+            {accounts.map((a) => <option key={a.id} value={a.id}>{a.icon} {a.name}</option>)}
+          </select>
+        </div>
+
+        {!f.allTime && <MonthPicker month={month} onChange={setMonth} />}
+
+        {(active || f.allTime) && filtered.length > 0 && (
+          <div className="flex items-center justify-between gap-2 px-1 text-sm text-slate-500 dark:text-slate-400">
+            <span className="tabular-nums">
+              {filtered.length} {filtered.length === 1 ? 'result' : 'results'}
+              {sumOf(filtered, 'expense') > 0 && ` · spent ${formatMoney(sumOf(filtered, 'expense'), currency)}`}
+              {sumOf(filtered, 'income') > 0 && ` · income ${formatMoney(sumOf(filtered, 'income'), currency)}`}
+            </span>
+            {active && <button onClick={() => setF({ ...EMPTY, allTime: f.allTime })} className="shrink-0 font-medium text-emerald-600 dark:text-emerald-400">Clear</button>}
+          </div>
+        )}
+
         {groups.length === 0 ? (
           <Card>
-            <EmptyState
-              icon="📭"
-              title="Nothing here yet"
-              text="Transactions you add for this month will show up here."
-              action={<button className={btnPrimary} onClick={() => navigate('/add')}>Add transaction</button>}
-            />
+            {active ? (
+              <EmptyState icon="🔍" title="No matches" text={f.allTime ? 'Nothing matches these filters.' : 'Nothing matches in this month. Try “All time”.'} action={<button className={btnPrimary} onClick={() => setF({ ...EMPTY, allTime: f.allTime })}>Clear filters</button>} />
+            ) : (
+              <EmptyState icon="📭" title="Nothing here yet" text="Transactions you add will show up here." action={<button className={btnPrimary} onClick={() => navigate('/add')}>Add transaction</button>} />
+            )}
           </Card>
         ) : (
           groups.map(({ date, items }) => {

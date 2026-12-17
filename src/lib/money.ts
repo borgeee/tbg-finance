@@ -30,3 +30,15 @@ export function parseAmount(input: string): number | null {
 }
 
 export const centsToInput = (cents: number) => String(cents / 100)
+
+const compactFormatters = new Map<string, Intl.NumberFormat>()
+
+/** Short axis labels such as "$1.2K". */
+export function formatCompact(cents: number, currency: string) {
+  let f = compactFormatters.get(currency)
+  if (!f) {
+    f = new Intl.NumberFormat(undefined, { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 })
+    compactFormatters.set(currency, f)
+  }
+  return f.format(cents / 100)
+}

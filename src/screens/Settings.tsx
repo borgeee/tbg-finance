@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronRight, HardDrive, Tags, Wallet } from 'lucide-react'
+import { ChevronRight, HardDrive, Repeat, Tags, Wallet } from 'lucide-react'
 import { Card, Header, SectionTitle, inputCls } from '../components/ui'
 import { navigate } from '../lib/router'
 import { currencyOptions, setCurrency, useCurrency } from '../lib/settings'
@@ -47,6 +47,11 @@ export default function Settings() {
             <button className={row} onClick={() => navigate('/settings/categories')}>
               <Tags size={20} className="text-emerald-600" />
               <span className="flex-1 font-medium">Categories</span>
+              <ChevronRight size={18} className="text-slate-400" />
+            </button>
+            <button className={row} onClick={() => navigate('/settings/recurring')}>
+              <Repeat size={20} className="text-emerald-600" />
+              <span className="flex-1 font-medium">Recurring</span>
               <ChevronRight size={18} className="text-slate-400" />
             </button>
             <button className={row} onClick={() => navigate('/settings/accounts')}>

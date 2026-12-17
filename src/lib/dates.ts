@@ -34,5 +34,21 @@ export function dayLabel(iso: string) {
   const y = new Date()
   y.setDate(y.getDate() - 1)
   if (iso === toISODate(y)) return 'Yesterday'
-  return parseISODate(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+  const d = parseISODate(iso)
+  const sameYear = d.getFullYear() === new Date().getFullYear()
+  return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: sameYear ? undefined : 'numeric' })
+}
+
+export function shortDate(iso: string) {
+  return parseISODate(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+}
+
+export function shortMonthLabel(month: string) {
+  return parseISODate(`${month}-01`).toLocaleDateString(undefined, { month: 'short' })
+}
+
+export function addDays(iso: string, days: number) {
+  const d = parseISODate(iso)
+  d.setDate(d.getDate() + days)
+  return toISODate(d)
 }

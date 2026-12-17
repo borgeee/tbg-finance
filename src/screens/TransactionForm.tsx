@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Trash2 } from 'lucide-react'
+import { Repeat, Trash2 } from 'lucide-react'
 import { Header, Segmented, btnPrimary, inputCls } from '../components/ui'
-import { db, type Transaction, type TxType } from '../lib/db'
+import { db, type Frequency, type Transaction, type TxType } from '../lib/db'
 import { today } from '../lib/dates'
 import { useAccounts, useCategories } from '../lib/hooks'
 import { centsToInput, currencySymbol, parseAmount } from '../lib/money'
 import { goBack, navigate } from '../lib/router'
 import { useCurrency } from '../lib/settings'
+import { FREQUENCY_LABEL, runRecurring } from '../lib/recurring'
 
 export default function TransactionForm({ id }: { id?: number }) {
   // undefined = loading, null = not found / new
@@ -33,6 +34,8 @@ function Form({ existing }: { existing?: Transaction }) {
   const [accountId, setAccountId] = useState<number | undefined>(existing?.accountId)
   const [date, setDate] = useState(existing?.date ?? today())
   const [note, setNote] = useState(existing?.note ?? '')
+  const [repeat, setRepeat] = useState<Frequency | 'never'>('never')
+  const rule = useLiveQuery(async () => (existing?.recurringId ? ((await db.recurring.get(existing.recurringId)) ?? null) : null), [existing?.recurringId])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -57,7 +60,11 @@ function Form({ existing }: { existing?: Transaction }) {
     setSaving(true)
     const data = { type, amount: cents, categoryId, accountId, date, note: note.trim() }
     if (existing) await db.transactions.update(existing.id, data)
-    else await db.transactions.add({ ...data, createdAt: Date.now() })
+    else if (repeat !== 'never') {
+      // The rule creates this first transaction itself (if the date isn't in the future).
+      await db.recurring.add({ ...data, frequency: repeat, startDate: date, nextDate: date, active: true })
+      await runRecurring()
+    } else await db.transactions.add({ ...data, createdAt: Date.now() })
     goBack('/')
   }
 
@@ -161,18 +168,37 @@ function Form({ existing }: { existing?: Transaction }) {
           </div>
         </fieldset>
 
+        {rule && (
+          <button type="button" onClick={() => navigate('/settings/recurring')} className="flex w-full items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-left text-sm text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">
+            <Repeat size={16} />
+            <span className="flex-1">Created by a {FREQUENCY_LABEL[rule.frequency].toLowerCase()} repeat. Changes here only affect this one.</span>
+            <span className="font-semibold">Manage</span>
+          </button>
+        )}
+
         <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-3">
           <label htmlFor="tx-date" className="text-sm font-medium text-slate-600 dark:text-slate-300">Date</label>
           <input id="tx-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
           <label htmlFor="tx-note" className="text-sm font-medium text-slate-600 dark:text-slate-300">Note</label>
           <input id="tx-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Weekly shop" maxLength={80} className={inputCls} />
+          {!existing && (
+            <>
+              <label htmlFor="tx-repeat" className="text-sm font-medium text-slate-600 dark:text-slate-300">Repeat</label>
+              <select id="tx-repeat" value={repeat} onChange={(e) => setRepeat(e.target.value as Frequency | 'never')} className={inputCls}>
+                <option value="never">Never</option>
+                {(Object.keys(FREQUENCY_LABEL) as Frequency[]).map((f) => (
+                  <option key={f} value={f}>{FREQUENCY_LABEL[f]}</option>
+                ))}
+              </select>
+            </>
+          )}
         </div>
 
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-slate-50/95 px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-3 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
           <div className="mx-auto max-w-[30rem]">
             {error && <p role="alert" className="mb-2 text-center text-sm font-medium text-rose-600 dark:text-rose-400">{error}</p>}
             <button type="submit" disabled={saving} className={`${btnPrimary} w-full`}>
-              {existing ? 'Save changes' : `Add ${type}`}
+              {existing ? 'Save changes' : repeat !== 'never' ? `Add ${FREQUENCY_LABEL[repeat].toLowerCase()} ${type}` : `Add ${type}`}
             </button>
           </div>
         </div>

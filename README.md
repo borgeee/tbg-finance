@@ -20,11 +20,12 @@ React 19 + TypeScript + Vite, Tailwind CSS v4, Dexie (IndexedDB), vite-plugin-pw
 - `src/lib/db.ts` – database schema and default categories/accounts
 - `src/lib/` – dates, money formatting/parsing, currency setting, hash router, data hooks
 - `src/components/` – shared UI, bottom nav, transaction row
-- `src/screens/` – Home, Activity, Budgets, Add/Edit transaction, Settings, Categories, Accounts
+- `src/lib/recurring.ts` – recurring rules: schedule maths and the engine that creates due transactions
+- `src/screens/` – Home, Activity (search/filters), Insights (charts), Budgets, Add/Edit transaction, Settings, Categories, Accounts, Recurring
 
 Amounts are stored as integer cents. Budgets are a monthly limit stored on each expense category.
 
 ## Roadmap
 - **Phase 1 (done):** transactions, categories, accounts, monthly budgets, dashboard
-- **Phase 2:** charts, search and filters, recurring transactions
+- **Phase 2 (done):** Insights charts, search and filters, recurring transactions
 - **Phase 3:** JSON/CSV backup and restore, bank CSV import, PIN lock, budget reminders

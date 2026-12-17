@@ -1,6 +1,8 @@
 import { TransactionRow } from '../components/TransactionRow'
 import { Card, CategoryIcon, EmptyState, Header, MonthPicker, ProgressBar, SectionTitle, btnPrimary } from '../components/ui'
-import { daysLeftInMonth } from '../lib/dates'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../lib/db'
+import { addDays, currentMonth, daysLeftInMonth, dayLabel, today } from '../lib/dates'
 import { byId, sortTransactions, spendByCategory, sumOf, useAccounts, useCategories, useMonthTransactions } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
 import { navigate, switchTab } from '../lib/router'
@@ -11,6 +13,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const txs = useMonthTransactions(month)
   const categories = useCategories()
   const accounts = useAccounts()
+  const upcoming = useLiveQuery(() => db.recurring.where('nextDate').between(today(), addDays(today(), 7), true, true).filter((r) => r.active).toArray(), [])
   if (!txs || !categories || !accounts) return <Header title="TBG Finance" />
 
   const catMap = byId(categories)
@@ -93,6 +96,31 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
                       </div>
                       <ProgressBar value={s} max={c.budget!} />
                     </div>
+                  </div>
+                )
+              })}
+            </Card>
+          </div>
+        )}
+
+        {month === currentMonth() && upcoming && upcoming.length > 0 && (
+          <div>
+            <SectionTitle action={<button onClick={() => navigate('/settings/recurring')} className="text-sm font-medium text-emerald-600 dark:text-emerald-400">Manage</button>}>
+              Upcoming · next 7 days
+            </SectionTitle>
+            <Card className="divide-y divide-slate-100 dark:divide-slate-800">
+              {upcoming.map((r) => {
+                const c = catMap.get(r.categoryId)
+                return (
+                  <div key={r.id} className="flex items-center gap-3 px-4 py-3">
+                    <CategoryIcon icon={c?.icon ?? '❔'} color={c?.color ?? '#64748b'} size={36} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{r.note || c?.name}</p>
+                      <p className="text-sm text-slate-500 dark:text-slate-400">{dayLabel(r.nextDate)}</p>
+                    </div>
+                    <span className={`shrink-0 font-semibold tabular-nums ${r.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : ''}`}>
+                      {formatMoney(r.type === 'income' ? r.amount : -r.amount, currency, 'always')}
+                    </span>
                   </div>
                 )
               })}

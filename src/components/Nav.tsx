@@ -1,9 +1,10 @@
-import { House, PiggyBank, Plus, ReceiptText, Settings } from 'lucide-react'
+import { ChartColumn, House, PiggyBank, Plus, ReceiptText, Settings } from 'lucide-react'
 import { navigate, switchTab } from '../lib/router'
 
 const TABS = [
   { path: '/', label: 'Home', Icon: House },
   { path: '/transactions', label: 'Activity', Icon: ReceiptText },
+  { path: '/insights', label: 'Insights', Icon: ChartColumn },
   { path: '/budgets', label: 'Budgets', Icon: PiggyBank },
   { path: '/settings', label: 'Settings', Icon: Settings },
 ]
@@ -19,7 +20,7 @@ export function BottomNav({ route }: { route: string }) {
         <Plus size={28} />
       </button>
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
-        <ul className="mx-auto grid max-w-lg grid-cols-4">
+        <ul className="mx-auto grid max-w-lg grid-cols-5">
           {TABS.map(({ path, label, Icon }) => {
             const active = route === path
             return (
