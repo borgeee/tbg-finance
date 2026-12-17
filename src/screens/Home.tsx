@@ -7,7 +7,8 @@ import { CloudOff, DatabaseBackup, X } from 'lucide-react'
 import { hasUnsyncedChanges, isConnected, lastSyncAt, signInAgain, syncAgeLabel, useSyncStatus } from '../lib/sync'
 import { useState } from 'react'
 import { addDays, currentMonth, daysLeftInMonth, dayLabel, today } from '../lib/dates'
-import { byId, sortTransactions, spendByCategory, sumOf, useAccounts, useCategories, useMonthTransactions } from '../lib/hooks'
+import { byId, sortTransactions, spendByCategory, sumOf, useAccounts, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
+import { budgetLines } from '../lib/funds'
 import { formatMoney } from '../lib/money'
 import { navigate, switchTab } from '../lib/router'
 import { useCurrency } from '../lib/settings'
@@ -17,26 +18,27 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const txs = useMonthTransactions(month)
   const categories = useCategories()
   const accounts = useAccounts()
+  const monthEnd = `${month}-31`
+  const bal = useBalances(monthEnd < today() ? monthEnd : today())
   const txCount = useLiveQuery(() => db.transactions.count(), [])
   const sync = useSyncStatus()
   const [hideBackup, setHideBackup] = useState(() => Number(sessionStorage.getItem('tbg.hideBackupNudge')) > 0)
   const upcoming = useLiveQuery(() => db.recurring.where('nextDate').between(today(), addDays(today(), 7), true, true).filter((r) => r.active).toArray(), [])
-  if (!txs || !categories || !accounts) return <Header title="TBG Finance" />
+  if (!txs || !categories || !accounts || !bal) return <Header title="TBG Finance" />
 
   const catMap = byId(categories)
   const accMap = byId(accounts)
   const income = sumOf(txs, 'income')
   const spent = sumOf(txs, 'expense')
   const spentBy = spendByCategory(txs)
-  const budgeted = categories.filter((c) => c.kind === 'expense' && !c.archived && c.budget)
-  const totalBudget = budgeted.reduce((s, c) => s + (c.budget ?? 0), 0)
-  const budgetSpent = budgeted.reduce((s, c) => s + (spentBy.get(c.id) ?? 0), 0)
+  // Categories paid from a fund count what's in the fund as what's left (it rolls over).
+  const lines = budgetLines(categories, spentBy, bal.accounts, bal.balances)
+  const totalBudget = lines.reduce((s, l) => s + l.budget, 0)
+  const budgetSpent = lines.reduce((s, l) => s + l.spent, 0)
   const left = totalBudget - budgetSpent
   const daysLeft = daysLeftInMonth(month)
-  const watch = budgeted
-    .map((c) => ({ c, s: spentBy.get(c.id) ?? 0 }))
-    .sort((a, b) => b.s / b.c.budget! - a.s / a.c.budget!)
-    .slice(0, 4)
+  const ratio = (l: (typeof lines)[number]) => (l.budget > 0 ? l.spent / l.budget : l.spent > 0 ? Infinity : 0)
+  const watch = [...lines].sort((a, b) => ratio(b) - ratio(a)).slice(0, 4)
   const recent = sortTransactions(txs).slice(0, 6)
   const fmt = (c: number) => formatMoney(c, currency)
 
@@ -89,8 +91,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
               Budgets
             </SectionTitle>
             <Card className="divide-y divide-slate-100 dark:divide-slate-800">
-              {watch.map(({ c, s }) => {
-                const rem = c.budget! - s
+              {watch.map(({ c, spent: s, budget, left: rem, fund }) => {
                 return (
                   <div key={c.id} className="flex items-center gap-3 px-4 py-3">
                     <CategoryIcon icon={c.icon} color={c.color} size={36} />
@@ -98,10 +99,10 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
                       <div className="mb-1.5 flex justify-between gap-2 text-sm">
                         <span className="truncate font-medium">{c.name}</span>
                         <span className={`shrink-0 tabular-nums ${rem < 0 ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
-                          {rem < 0 ? `${fmt(-rem)} over` : `${fmt(rem)} left`}
+                          {rem < 0 ? `${fmt(-rem)} ${fund ? 'short' : 'over'}` : `${fmt(rem)} left`}
                         </span>
                       </div>
-                      <ProgressBar value={s} max={c.budget!} />
+                      <ProgressBar value={s} max={budget} />
                     </div>
                   </div>
                 )

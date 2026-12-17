@@ -1,32 +1,50 @@
 import { ChevronRight } from 'lucide-react'
 import { useBalances } from '../lib/hooks'
+import { grouped } from '../lib/funds'
 import { formatMoney } from '../lib/money'
 import { navigate } from '../lib/router'
 import { Card, SectionTitle } from './ui'
 
-/** Home: what's in each account right now, and the total. */
+/** What's in each account right now (banks with their funds), and the total. */
 export function AccountsCard({ currency }: { currency: string }) {
   const data = useBalances()
   if (!data) return null
-  const list = data.accounts.filter((a) => !a.archived || (data.balances.get(a.id) ?? 0) !== 0)
-  if (list.length === 0) return null
-  const total = list.reduce((s, a) => s + (data.balances.get(a.id) ?? 0), 0)
-  const noneSet = list.every((a) => a.openingBalance === undefined)
+  const { balances, totals } = data
+  const shown = (id: number, archived?: boolean) => !archived || (totals.get(id) ?? 0) !== 0
+  const groups = grouped(data.accounts)
+    .filter((g) => shown(g.account.id, g.account.archived))
+    .map((g) => ({ ...g, funds: g.funds.filter((f) => shown(f.id, f.archived)) }))
+  if (groups.length === 0) return null
+  const total = groups.reduce((s, g) => s + (totals.get(g.account.id) ?? 0), 0)
+  const noneSet = data.accounts.every((a) => a.openingBalance === undefined)
   const neg = (v: number) => (v < 0 ? 'text-rose-600 dark:text-rose-400' : '')
 
   return (
     <div>
       <SectionTitle action={<span className={`text-sm font-semibold tabular-nums ${neg(total)}`}>Total {formatMoney(total, currency)}</span>}>Accounts</SectionTitle>
       <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
-        {list.map((a) => {
-          const bal = data.balances.get(a.id) ?? 0
+        {groups.map(({ account: a, funds }) => {
+          const bal = totals.get(a.id) ?? 0
           return (
-            <button key={a.id} onClick={() => navigate(`/accounts/${a.id}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
-              <span className="text-xl">{a.icon}</span>
-              <span className="min-w-0 flex-1 truncate font-medium">{a.name}</span>
-              <span className={`shrink-0 font-semibold tabular-nums ${neg(bal)}`}>{formatMoney(bal, currency)}</span>
-              <ChevronRight size={16} className="shrink-0 text-slate-400" />
-            </button>
+            <div key={a.id}>
+              <button onClick={() => navigate(`/accounts/${a.id}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                <span className="text-xl">{a.icon}</span>
+                <span className="min-w-0 flex-1 truncate font-medium">{a.name}</span>
+                <span className={`shrink-0 font-semibold tabular-nums ${neg(bal)}`}>{formatMoney(bal, currency)}</span>
+                <ChevronRight size={16} className="shrink-0 text-slate-400" />
+              </button>
+              {funds.map((f) => {
+                const v = balances.get(f.id) ?? 0
+                return (
+                  <button key={f.id} onClick={() => navigate(`/accounts/${f.id}`)} className="flex w-full items-center gap-3 py-2 pl-12 pr-4 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                    <span>{f.icon}</span>
+                    <span className="min-w-0 flex-1 truncate text-slate-600 dark:text-slate-300">{f.name}</span>
+                    <span className={`shrink-0 tabular-nums ${v < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600 dark:text-slate-300'}`}>{formatMoney(v, currency)}</span>
+                    <ChevronRight size={14} className="shrink-0 text-slate-400" />
+                  </button>
+                )
+              })}
+            </div>
           )
         })}
         {noneSet && (

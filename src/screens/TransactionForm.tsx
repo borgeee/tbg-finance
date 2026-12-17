@@ -10,6 +10,7 @@ import { goBack, navigate } from '../lib/router'
 import { useCurrency } from '../lib/settings'
 import { FREQUENCY_LABEL, runRecurring } from '../lib/recurring'
 import { checkBudgetAlerts } from '../lib/alerts'
+import { fundFor, postable } from '../lib/funds'
 
 export default function TransactionForm({ id }: { id?: number }) {
   // undefined = loading, null = not found / new
@@ -34,6 +35,8 @@ function Form({ existing }: { existing?: Transaction }) {
   const [categoryId, setCategoryId] = useState<number | undefined>(existing?.categoryId)
   const [accountId, setAccountId] = useState<number | undefined>(existing?.accountId)
   const [toAccountId, setToAccountId] = useState<number | undefined>(existing?.toAccountId)
+  /** Once you pick an account yourself, choosing a category no longer switches it to that category's fund. */
+  const [accountPicked, setAccountPicked] = useState(!!existing)
   const [date, setDate] = useState(existing?.date ?? today())
   const [note, setNote] = useState(existing?.note ?? '')
   const [repeat, setRepeat] = useState<Frequency | 'never'>('never')
@@ -41,7 +44,8 @@ function Form({ existing }: { existing?: Transaction }) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
-  const activeAccounts = accounts?.filter((a) => !a.archived || a.id === existing?.accountId || a.id === existing?.toAccountId) ?? []
+  // Banks that have funds aren't offered: their money lives in the funds.
+  const activeAccounts = accounts ? postable(accounts, [existing?.accountId, existing?.toAccountId]) : []
   useEffect(() => {
     if (accountId === undefined && activeAccounts.length) setAccountId(activeAccounts[0].id)
   }, [accountId, activeAccounts])
@@ -155,6 +159,8 @@ function Form({ existing }: { existing?: Transaction }) {
                   onClick={() => {
                     setCategoryId(c.id)
                     setError('')
+                    const fund = fundFor(accounts, c.id)
+                    if (fund && !accountPicked && activeAccounts.some((a) => a.id === fund.id)) setAccountId(fund.id)
                   }}
                   aria-pressed={selected}
                   className={`flex flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-center text-xs font-medium ring-2 transition ${selected ? 'bg-white ring-accent dark:bg-slate-900' : 'bg-white/60 ring-transparent hover:bg-white dark:bg-slate-900/60 dark:hover:bg-slate-900'}`}
@@ -180,7 +186,10 @@ function Form({ existing }: { existing?: Transaction }) {
               <button
                 type="button"
                 key={a.id}
-                onClick={() => setAccountId(a.id)}
+                onClick={() => {
+                  setAccountId(a.id)
+                  setAccountPicked(true)
+                }}
                 aria-pressed={a.id === accountId}
                 className={`rounded-full px-3.5 py-2 text-sm font-medium ring-2 ${a.id === accountId ? 'bg-soft text-on-soft ring-accent' : 'bg-white ring-transparent dark:bg-slate-900'}`}
               >

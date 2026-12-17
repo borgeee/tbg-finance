@@ -15,7 +15,7 @@ import { showToast } from './toast'
 
 type Meta = { uid: string; updatedAt: number }
 type SCategory = Omit<Category, 'id'> & Meta
-type SAccount = Omit<Account, 'id'> & Meta
+type SAccount = Omit<Account, 'id' | 'parentId' | 'categoryId'> & Meta & { parentUid?: string; categoryUid?: string }
 type SRecurring = Omit<Recurring, 'id' | 'categoryId' | 'accountId' | 'toAccountId'> & Meta & { categoryUid: string; accountUid: string; toAccountUid?: string }
 type STransaction = Omit<Transaction, 'id' | 'categoryId' | 'accountId' | 'toAccountId' | 'recurringId'> &
   Meta & { categoryUid: string; accountUid: string; toAccountUid?: string; recurringUid?: string }
@@ -96,7 +96,12 @@ async function readLocal(): Promise<SyncData> {
   const toUid = (id?: number) => (id !== undefined && accUid.has(id) ? { toAccountUid: accUid.get(id)! } : {})
   return {
     categories: cats.map(({ id, ...c }) => ({ ...c, ...meta(c) })),
-    accounts: accs.map(({ id, ...a }) => ({ ...a, ...meta(a) })),
+    accounts: accs.map(({ id, parentId, categoryId, ...a }) => ({
+      ...a,
+      ...meta(a),
+      ...(parentId !== undefined && accUid.has(parentId) ? { parentUid: accUid.get(parentId)! } : {}),
+      ...(categoryId !== undefined && catUid.has(categoryId) ? { categoryUid: catUid.get(categoryId)! } : {}),
+    })),
     recurring: recs.map(({ id, categoryId, accountId, toAccountId, ...r }) => ({
       ...r,
       ...meta(r),
@@ -176,6 +181,12 @@ async function applyToLocal(data: SyncData, replace: boolean) {
         ...(recurringId !== undefined ? { recurringId } : {}),
       }
     }
+    if (table === 'accounts') {
+      const { parentUid, categoryUid, ...a } = rec as SAccount
+      const parentId = parentUid ? ids.accounts.get(parentUid) : undefined
+      const categoryId = categoryUid ? ids.categories.get(categoryUid) : undefined
+      return { ...a, ...(parentId !== undefined ? { parentId } : {}), ...(categoryId !== undefined ? { categoryId } : {}) }
+    }
     return { ...rec }
   }
 
@@ -189,7 +200,9 @@ async function applyToLocal(data: SyncData, replace: boolean) {
     if (gone.length) await t.bulkDelete(gone)
 
     const idMap = table === 'transactions' ? null : ids[table]
-    for (const rec of data[table]) {
+    // Banks before their funds, so a fund can find its bank's local id.
+    const recs = table === 'accounts' ? [...data.accounts].sort((a, b) => Number(!!a.parentUid) - Number(!!b.parentUid)) : data[table]
+    for (const rec of recs) {
       const cur = localByUid.get(rec.uid)
       const row = toRow(table, rec)
       if (!cur) {

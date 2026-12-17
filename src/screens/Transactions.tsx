@@ -9,6 +9,7 @@ import { byId, sortTransactions, sumOf, useAccounts, useCategories, useMonthTran
 import { formatMoney } from '../lib/money'
 import { navigate } from '../lib/router'
 import { useCurrency } from '../lib/settings'
+import { grouped } from '../lib/funds'
 
 interface Filters {
   query: string
@@ -43,10 +44,12 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
   const catMap = byId(categories)
   const accMap = byId(accounts)
   const q = f.query.trim().toLowerCase()
+  // Filtering by a bank includes its funds.
+  const accSet = f.accountId ? new Set([f.accountId, ...accounts.filter((a) => a.parentId === f.accountId).map((a) => a.id)]) : undefined
   const filtered = source.filter((t) => {
     if (f.type !== 'all' && t.type !== f.type) return false
     if (f.categoryId && t.categoryId !== f.categoryId) return false
-    if (f.accountId && t.accountId !== f.accountId && t.toAccountId !== f.accountId) return false
+    if (accSet && !accSet.has(t.accountId) && !(t.toAccountId !== undefined && accSet.has(t.toAccountId))) return false
     if (!q) return true
     const hay = [t.note, t.type === 'transfer' ? 'transfer' : catMap.get(t.categoryId)?.name, accMap.get(t.accountId)?.name, t.toAccountId !== undefined ? accMap.get(t.toAccountId)?.name : '', (t.amount / 100).toFixed(2)].join(' ').toLowerCase()
     return hay.includes(q)
@@ -96,7 +99,10 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
           </select>
           <select aria-label="Account" className={chip(!!f.accountId)} value={f.accountId} onChange={(e) => set({ accountId: Number(e.target.value) })}>
             <option value={0}>All accounts</option>
-            {accounts.map((a) => <option key={a.id} value={a.id}>{a.icon} {a.name}</option>)}
+            {grouped(accounts).map(({ account: a, funds }) => [
+              <option key={a.id} value={a.id}>{a.icon} {a.name}</option>,
+              ...funds.map((x) => <option key={x.id} value={x.id}>{'\u00a0\u00a0\u00a0'}{x.icon} {x.name}</option>),
+            ])}
           </select>
         </div>
 
@@ -133,7 +139,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
                 </div>
                 <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
                   {items.map((t) => (
-                    <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} account={accMap.get(t.accountId)} toAccount={t.toAccountId !== undefined ? accMap.get(t.toAccountId) : undefined} currency={currency} forAccount={f.accountId || undefined} />
+                    <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} account={accMap.get(t.accountId)} toAccount={t.toAccountId !== undefined ? accMap.get(t.toAccountId) : undefined} currency={currency} forAccount={accSet} />
                   ))}
                 </Card>
               </div>

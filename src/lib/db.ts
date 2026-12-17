@@ -31,6 +31,10 @@ export interface Account extends Synced {
   icon: string
   /** Position in lists (set when you rearrange accounts). */
   order?: number
+  /** Set for a fund inside a bank (e.g. "BPI Auto" inside "BPI"). A bank with funds holds all its money in them. */
+  parentId?: number
+  /** Funds only: the spending category this fund pays for. What's in the fund is what's left to spend there. */
+  categoryId?: number
   /** Balance before any transaction in the app, in cents (can be negative, e.g. a credit card). */
   openingBalance?: number
   archived?: boolean

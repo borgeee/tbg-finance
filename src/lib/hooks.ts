@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Account, type Transaction } from './db'
 import { monthRange, today } from './dates'
 import { sortAccounts } from './reorder'
+import { rollUp } from './funds'
 
 export const useCategories = () => useLiveQuery(() => db.categories.orderBy('order').toArray(), [])
 export const useAccounts = () => useLiveQuery(async () => sortAccounts(await db.accounts.toArray()), [])
@@ -20,11 +21,15 @@ export const byId = <T extends { id: number }>(items: T[]) => new Map(items.map(
 export const sumOf = (txs: Transaction[], type: Transaction['type']) =>
   txs.reduce((s, t) => (t.type === type ? s + t.amount : s), 0)
 
-/** How a transaction changes one account's balance (transfers take from one account and add to the other). */
-export function accountDelta(t: Pick<Transaction, 'type' | 'amount' | 'accountId' | 'toAccountId'>, accountId: number) {
+/**
+ * How a transaction changes the balance of one account, or of a group of accounts (a bank and its funds).
+ * Transfers take from one account and add to the other, so a transfer inside the group nets to zero.
+ */
+export function accountDelta(t: Pick<Transaction, 'type' | 'amount' | 'accountId' | 'toAccountId'>, account: number | Set<number>) {
+  const has = (id?: number) => id !== undefined && (typeof account === 'number' ? id === account : account.has(id))
   let d = 0
-  if (t.accountId === accountId) d += t.type === 'income' ? t.amount : -t.amount
-  if (t.type === 'transfer' && t.toAccountId === accountId) d += t.amount
+  if (has(t.accountId)) d += t.type === 'income' ? t.amount : -t.amount
+  if (t.type === 'transfer' && has(t.toAccountId)) d += t.amount
   return d
 }
 
@@ -40,14 +45,18 @@ export function computeBalances(accounts: Account[], txs: Transaction[], upTo = 
   return m
 }
 
-export const useBalances = () =>
+/**
+ * Balances as of `upTo` (default today). `balances` is each account's own money; `totals` adds a bank's funds to it.
+ */
+export const useBalances = (upTo?: string) =>
   useLiveQuery(async () => {
     const [accounts, txs] = await Promise.all([db.accounts.toArray(), db.transactions.toArray()])
-    return { accounts: sortAccounts(accounts), balances: computeBalances(accounts, txs) }
-  }, [])
+    const balances = computeBalances(accounts, txs, upTo)
+    return { accounts: sortAccounts(accounts), balances, totals: rollUp(accounts, balances) }
+  }, [upTo])
 
 /** Signed amount for display: income +, expense −, transfers neutral (or ± when viewed from one account). */
-export function displayAmount(t: Pick<Transaction, 'type' | 'amount' | 'accountId' | 'toAccountId'>, fromAccount?: number) {
+export function displayAmount(t: Pick<Transaction, 'type' | 'amount' | 'accountId' | 'toAccountId'>, fromAccount?: number | Set<number>) {
   if (t.type === 'transfer') return fromAccount !== undefined ? accountDelta(t, fromAccount) : t.amount
   return t.type === 'income' ? t.amount : -t.amount
 }

@@ -10,9 +10,12 @@ type Entry = { type: EntryType; amount: number; note: string; accountId: number;
 export const TRANSFER_LOOK = { icon: '↔️', color: '#4d6bbf' }
 
 /** Icon, title, subtitle parts and amount styling shared by transactions and repeats. */
-export function entryLook(e: Entry, category?: Category, account?: Account, toAccount?: Account, forAccount?: number) {
+export function entryLook(e: Entry, category?: Category, account?: Account, toAccount?: Account, forAccount?: number | Set<number>) {
   const transfer = e.type === 'transfer'
-  const amount = displayAmount(e, forAccount)
+  const delta = displayAmount(e, forAccount)
+  // Neutral: a transfer in a plain list, or one between two funds of the bank being viewed.
+  const neutral = transfer && (forAccount === undefined || delta === 0)
+  const amount = neutral ? e.amount : delta
   const route = transfer ? `${account?.name ?? '?'} → ${toAccount?.name ?? '?'}` : null
   return {
     icon: transfer ? TRANSFER_LOOK.icon : (category?.icon ?? '❔'),
@@ -22,12 +25,12 @@ export function entryLook(e: Entry, category?: Category, account?: Account, toAc
     detail: transfer ? route : [e.note ? category?.name : null, account?.name].filter(Boolean).join(' · '),
     amount,
     amountClass:
-      transfer && forAccount === undefined
+      neutral
         ? 'text-accent'
         : amount > 0
           ? 'text-positive'
           : '',
-    signDisplay: (transfer && forAccount === undefined ? 'auto' : 'always') as 'auto' | 'always',
+    signDisplay: (neutral ? 'auto' : 'always') as 'auto' | 'always',
   }
 }
 
@@ -39,7 +42,7 @@ export function TransactionRow({ tx, category, account, toAccount, currency, sho
   currency: string
   showDate?: boolean
   /** Viewing one account's activity: transfers show as + or − for that account. */
-  forAccount?: number
+  forAccount?: number | Set<number>
   /** Running balance after this transaction (account activity view). */
   balanceAfter?: number
 }) {

@@ -10,6 +10,7 @@ import { DATE_FORMAT_LABEL, guessColumns, guessDateFormat, parseBankAmount, pars
 import { formatMoney } from '../lib/money'
 import { goBack } from '../lib/router'
 import { useCurrency } from '../lib/settings'
+import { postable } from '../lib/funds'
 import { showToast } from '../lib/toast'
 
 interface Mapping {
@@ -101,7 +102,7 @@ export default function Import() {
     return m
   }, [existing])
 
-  const activeAccounts = accounts?.filter((a) => !a.archived) ?? []
+  const activeAccounts = accounts ? postable(accounts) : []
   const account = accountId ?? activeAccounts[0]?.id
 
   /** An existing transfer that this bank row is the other side of (same amount, within 3 days). */

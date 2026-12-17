@@ -17,8 +17,10 @@ export default function AccountActivity({ id }: { id: number }) {
   const currency = useCurrency()
   const accounts = useAccounts()
   const categories = useCategories()
+  // A bank's statement covers its funds too.
   const txs = useLiveQuery(async () => {
-    const [from, to] = await Promise.all([db.transactions.where('accountId').equals(id).toArray(), db.transactions.where('toAccountId').equals(id).toArray()])
+    const ids = [id, ...(await db.accounts.toArray()).filter((a) => a.parentId === id).map((a) => a.id)]
+    const [from, to] = await Promise.all([db.transactions.where('accountId').anyOf(ids).toArray(), db.transactions.where('toAccountId').anyOf(ids).toArray()])
     const seen = new Set<number>()
     return [...from, ...to].filter((t) => !seen.has(t.id) && seen.add(t.id))
   }, [id])
@@ -37,7 +39,13 @@ export default function AccountActivity({ id }: { id: number }) {
   const catMap = byId(categories)
   const accMap = byId(accounts)
   const now = today()
-  const balance = computeBalances([account], txs).get(id) ?? 0
+  const funds = accounts.filter((a) => a.parentId === id)
+  const members = [account, ...funds]
+  const memberIds = new Set(members.map((a) => a.id))
+  const own = computeBalances(members, txs)
+  const balance = members.reduce((s, a) => s + (own.get(a.id) ?? 0), 0)
+  const opening = members.some((a) => a.openingBalance !== undefined) ? members.reduce((s, a) => s + (a.openingBalance ?? 0), 0) : undefined
+  const bank = account.parentId !== undefined ? accounts.find((a) => a.id === account.parentId) : undefined
   const sorted = sortTransactions(txs)
   const upcoming = sorted.filter((t) => t.date > now).reverse()
   const past = sorted.filter((t) => t.date <= now)
@@ -46,7 +54,7 @@ export default function AccountActivity({ id }: { id: number }) {
   let running = balance
   const rows = past.map((t) => {
     const after = running
-    running -= accountDelta(t, id)
+    running -= accountDelta(t, memberIds)
     return { t, after }
   })
   const visible = rows.slice(0, shown)
@@ -56,7 +64,7 @@ export default function AccountActivity({ id }: { id: number }) {
     let g = groups.at(-1)
     if (g?.month !== month) groups.push((g = { month, items: [], inn: 0, out: 0 }))
     g.items.push(r)
-    const d = accountDelta(r.t, id)
+    const d = accountDelta(r.t, memberIds)
     if (d > 0) g.inn += d
     else g.out -= d
   }
@@ -70,7 +78,7 @@ export default function AccountActivity({ id }: { id: number }) {
       toAccount={t.toAccountId !== undefined ? accMap.get(t.toAccountId) : undefined}
       currency={currency}
       showDate
-      forAccount={id}
+      forAccount={memberIds}
       balanceAfter={after}
     />
   )
@@ -88,9 +96,11 @@ export default function AccountActivity({ id }: { id: number }) {
       />
       <div className="space-y-5 px-4">
         <Card className="p-5">
-          <p className="text-sm text-slate-500 dark:text-slate-400">Balance today</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{bank ? `Fund in ${bank.icon} ${bank.name} · ` : ''}Balance today</p>
           <p className={`mt-1 text-4xl font-bold tracking-tight tabular-nums ${balance < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>{formatMoney(balance, currency)}</p>
-          {account.openingBalance === undefined ? (
+          {funds.length > 0 ? (
+            <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">The total of its {funds.length} {funds.length === 1 ? 'fund' : 'funds'}.</p>
+          ) : account.openingBalance === undefined ? (
             <button onClick={() => navigate('/settings/accounts')} className="mt-3 text-left text-sm">
               <span className="text-slate-500 dark:text-slate-400">Doesn't match your bank? </span>
               <span className="font-semibold text-accent">Set the current balance →</span>
@@ -101,6 +111,28 @@ export default function AccountActivity({ id }: { id: number }) {
             </button>
           )}
         </Card>
+
+        {funds.length > 0 && (
+          <div>
+            <SectionTitle>Funds</SectionTitle>
+            <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
+              {funds.map((f) => {
+                const v = own.get(f.id) ?? 0
+                const c = f.categoryId !== undefined ? catMap.get(f.categoryId) : undefined
+                return (
+                  <button key={f.id} onClick={() => navigate(`/accounts/${f.id}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                    <span className="text-lg">{f.icon}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{f.name}</span>
+                      {c && <span className="block truncate text-xs text-slate-500 dark:text-slate-400">Pays for {c.icon} {c.name}</span>}
+                    </span>
+                    <span className={`shrink-0 font-semibold tabular-nums ${v < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>{formatMoney(v, currency)}</span>
+                  </button>
+                )
+              })}
+            </Card>
+          </div>
+        )}
 
         {upcoming.length > 0 && (
           <div>
@@ -135,8 +167,8 @@ export default function AccountActivity({ id }: { id: number }) {
             Show older
           </button>
         )}
-        {account.openingBalance !== undefined && rows.length > 0 && rows.length <= shown && (
-          <p className="pb-4 text-center text-xs text-slate-500 dark:text-slate-400">Starting balance {formatMoney(account.openingBalance, currency)}</p>
+        {opening !== undefined && rows.length > 0 && rows.length <= shown && (
+          <p className="pb-4 text-center text-xs text-slate-500 dark:text-slate-400">Starting balance {formatMoney(opening, currency)}</p>
         )}
       </div>
     </>
