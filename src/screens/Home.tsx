@@ -1,0 +1,127 @@
+import { TransactionRow } from '../components/TransactionRow'
+import { Card, CategoryIcon, EmptyState, Header, MonthPicker, ProgressBar, SectionTitle, btnPrimary } from '../components/ui'
+import { daysLeftInMonth } from '../lib/dates'
+import { byId, sortTransactions, spendByCategory, sumOf, useAccounts, useCategories, useMonthTransactions } from '../lib/hooks'
+import { formatMoney } from '../lib/money'
+import { navigate, switchTab } from '../lib/router'
+import { useCurrency } from '../lib/settings'
+
+export default function Home({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
+  const currency = useCurrency()
+  const txs = useMonthTransactions(month)
+  const categories = useCategories()
+  const accounts = useAccounts()
+  if (!txs || !categories || !accounts) return <Header title="TBG Finance" />
+
+  const catMap = byId(categories)
+  const accMap = byId(accounts)
+  const income = sumOf(txs, 'income')
+  const spent = sumOf(txs, 'expense')
+  const spentBy = spendByCategory(txs)
+  const budgeted = categories.filter((c) => c.kind === 'expense' && !c.archived && c.budget)
+  const totalBudget = budgeted.reduce((s, c) => s + (c.budget ?? 0), 0)
+  const budgetSpent = budgeted.reduce((s, c) => s + (spentBy.get(c.id) ?? 0), 0)
+  const left = totalBudget - budgetSpent
+  const daysLeft = daysLeftInMonth(month)
+  const watch = budgeted
+    .map((c) => ({ c, s: spentBy.get(c.id) ?? 0 }))
+    .sort((a, b) => b.s / b.c.budget! - a.s / a.c.budget!)
+    .slice(0, 4)
+  const recent = sortTransactions(txs).slice(0, 6)
+  const fmt = (c: number) => formatMoney(c, currency)
+
+  return (
+    <>
+      <Header title="TBG Finance" />
+      <div className="space-y-5 px-4">
+        <MonthPicker month={month} onChange={setMonth} />
+
+        <section className="rounded-3xl bg-linear-to-br from-emerald-600 to-teal-700 p-5 text-white shadow-lg shadow-emerald-900/20">
+          {totalBudget > 0 ? (
+            <>
+              <p className="text-sm text-emerald-50/90">{left >= 0 ? 'Left to spend' : 'Over budget by'}</p>
+              <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(Math.abs(left))}</p>
+              <div className="mt-4">
+                <ProgressBar value={budgetSpent} max={totalBudget} onDark />
+              </div>
+              <p className="mt-2 text-sm text-emerald-50/90">
+                {fmt(budgetSpent)} of {fmt(totalBudget)} budgeted
+                {daysLeft > 0 && ` · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-emerald-50/90">Spent this month</p>
+              <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(spent)}</p>
+              <button onClick={() => switchTab('/budgets')} className="mt-4 rounded-xl bg-white/15 px-3 py-2 text-sm font-semibold hover:bg-white/25">
+                Set up monthly budgets →
+              </button>
+            </>
+          )}
+        </section>
+
+        <div className="grid grid-cols-3 gap-3">
+          {[
+            ['Income', income, 'text-emerald-600 dark:text-emerald-400'],
+            ['Spent', spent, ''],
+            ['Net', income - spent, income - spent < 0 ? 'text-rose-600 dark:text-rose-400' : ''],
+          ].map(([label, value, cls]) => (
+            <Card key={label as string} className="p-3">
+              <p className="text-xs text-slate-500 dark:text-slate-400">{label}</p>
+              <p className={`mt-0.5 truncate font-semibold tabular-nums ${cls}`}>{fmt(value as number)}</p>
+            </Card>
+          ))}
+        </div>
+
+        {watch.length > 0 && (
+          <div>
+            <SectionTitle action={<button onClick={() => switchTab('/budgets')} className="text-sm font-medium text-emerald-600 dark:text-emerald-400">See all</button>}>
+              Budgets
+            </SectionTitle>
+            <Card className="divide-y divide-slate-100 dark:divide-slate-800">
+              {watch.map(({ c, s }) => {
+                const rem = c.budget! - s
+                return (
+                  <div key={c.id} className="flex items-center gap-3 px-4 py-3">
+                    <CategoryIcon icon={c.icon} color={c.color} size={36} />
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-1.5 flex justify-between gap-2 text-sm">
+                        <span className="truncate font-medium">{c.name}</span>
+                        <span className={`shrink-0 tabular-nums ${rem < 0 ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
+                          {rem < 0 ? `${fmt(-rem)} over` : `${fmt(rem)} left`}
+                        </span>
+                      </div>
+                      <ProgressBar value={s} max={c.budget!} />
+                    </div>
+                  </div>
+                )
+              })}
+            </Card>
+          </div>
+        )}
+
+        <div>
+          <SectionTitle action={recent.length > 0 && <button onClick={() => switchTab('/transactions')} className="text-sm font-medium text-emerald-600 dark:text-emerald-400">See all</button>}>
+            Recent
+          </SectionTitle>
+          <Card className="overflow-hidden">
+            {recent.length === 0 ? (
+              <EmptyState
+                icon="🧾"
+                title="No transactions this month"
+                text="Log your first expense or income to get started."
+                action={<button className={btnPrimary} onClick={() => navigate('/add')}>Add transaction</button>}
+              />
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {recent.map((t) => (
+                  <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} account={accMap.get(t.accountId)} currency={currency} showDate />
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+      </div>
+    </>
+  )
+}

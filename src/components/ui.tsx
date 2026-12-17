@@ -1,0 +1,137 @@
+import { useEffect, type ReactNode } from 'react'
+import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
+import { currentMonth, monthLabel, shiftMonth } from '../lib/dates'
+import { goBack } from '../lib/router'
+
+export const inputCls =
+  'w-full rounded-xl bg-slate-100 px-3 py-2.5 text-base outline-none ring-emerald-500 placeholder:text-slate-400 focus:ring-2 dark:bg-slate-800'
+export const btnPrimary =
+  'inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 font-semibold text-white shadow-sm hover:bg-emerald-700 active:scale-[.98] disabled:opacity-50'
+export const btnSecondary =
+  'inline-flex items-center justify-center gap-2 rounded-xl bg-slate-100 px-4 py-3 font-medium hover:bg-slate-200 active:scale-[.98] dark:bg-slate-800 dark:hover:bg-slate-700'
+export const btnDanger =
+  'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 font-medium text-rose-600 hover:bg-rose-50 active:scale-[.98] dark:text-rose-400 dark:hover:bg-rose-950/40'
+
+export function Header({ title, back, right }: { title: string; back?: string; right?: ReactNode }) {
+  return (
+    <header className="sticky top-0 z-20 flex items-center gap-1 bg-slate-50/90 px-4 pb-3 pt-[max(env(safe-area-inset-top),1rem)] backdrop-blur dark:bg-slate-950/90">
+      {back !== undefined && (
+        <button aria-label="Back" onClick={() => goBack(back)} className="-ml-2 rounded-full p-2 hover:bg-slate-200 dark:hover:bg-slate-800">
+          <ArrowLeft size={22} />
+        </button>
+      )}
+      <h1 className="flex-1 text-xl font-semibold tracking-tight">{title}</h1>
+      {right}
+    </header>
+  )
+}
+
+export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return (
+    <section className={`rounded-2xl bg-white shadow-sm ring-1 ring-slate-900/5 dark:bg-slate-900 dark:ring-white/10 ${className}`}>
+      {children}
+    </section>
+  )
+}
+
+export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between px-1 pb-2">
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{children}</h2>
+      {action}
+    </div>
+  )
+}
+
+export function MonthPicker({ month, onChange }: { month: string; onChange: (m: string) => void }) {
+  const isCurrent = month === currentMonth()
+  return (
+    <div className="flex items-center justify-between">
+      <button aria-label="Previous month" onClick={() => onChange(shiftMonth(month, -1))} className="rounded-full p-2 hover:bg-slate-200 dark:hover:bg-slate-800">
+        <ChevronLeft size={20} />
+      </button>
+      <button onClick={() => onChange(currentMonth())} className="rounded-full px-3 py-1 font-medium" title={isCurrent ? undefined : 'Back to this month'}>
+        {monthLabel(month)}
+        {!isCurrent && <span className="ml-2 text-xs text-emerald-600 dark:text-emerald-400">Today</span>}
+      </button>
+      <button aria-label="Next month" onClick={() => onChange(shiftMonth(month, 1))} className="rounded-full p-2 hover:bg-slate-200 dark:hover:bg-slate-800">
+        <ChevronRight size={20} />
+      </button>
+    </div>
+  )
+}
+
+export function ProgressBar({ value, max, onDark }: { value: number; max: number; onDark?: boolean }) {
+  const pct = max > 0 ? value / max : 0
+  const fill = onDark ? 'bg-white' : pct > 1 ? 'bg-rose-500' : pct >= 0.8 ? 'bg-amber-500' : 'bg-emerald-500'
+  return (
+    <div className={`h-2 overflow-hidden rounded-full ${onDark ? 'bg-white/25' : 'bg-slate-100 dark:bg-slate-800'}`}>
+      <div className={`h-full rounded-full transition-[width] duration-500 ${fill}`} style={{ width: `${Math.min(pct, 1) * 100}%` }} />
+    </div>
+  )
+}
+
+export function CategoryIcon({ icon, color, size = 40 }: { icon: string; color: string; size?: number }) {
+  return (
+    <span
+      aria-hidden
+      className="grid shrink-0 place-items-center rounded-full"
+      style={{ width: size, height: size, backgroundColor: `${color}26`, fontSize: size * 0.48 }}
+    >
+      {icon}
+    </span>
+  )
+}
+
+export function EmptyState({ icon, title, text, action }: { icon: string; title: string; text: string; action?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center px-6 py-10 text-center">
+      <div className="mb-3 text-4xl">{icon}</div>
+      <p className="font-semibold">{title}</p>
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{text}</p>
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  )
+}
+
+export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+  if (!open) return null
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-xl dark:bg-slate-900 sm:rounded-3xl"
+      >
+        <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700 sm:hidden" />
+        <h2 className="mb-4 text-lg font-semibold">{title}</h2>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <div className="grid grid-flow-col gap-1 rounded-xl bg-slate-200/70 p-1 dark:bg-slate-800">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          onClick={() => onChange(o.value)}
+          aria-pressed={value === o.value}
+          className={`rounded-lg py-2 text-sm font-semibold transition ${value === o.value ? 'bg-white shadow-sm dark:bg-slate-950' : 'text-slate-500 dark:text-slate-400'}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
