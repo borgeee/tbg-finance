@@ -11,6 +11,7 @@ import { useCurrency } from '../lib/settings'
 import { FREQUENCY_LABEL, runRecurring } from '../lib/recurring'
 import { checkBudgetAlerts } from '../lib/alerts'
 import { fundFor, postable } from '../lib/funds'
+import { AccountPicker } from '../components/AccountPicker'
 
 export default function TransactionForm({ id }: { id?: number }) {
   // undefined = loading, null = not found / new
@@ -181,40 +182,24 @@ function Form({ existing }: { existing?: Transaction }) {
 
         <fieldset>
           <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">{isTransfer ? 'From' : 'Account'}</legend>
-          <div className="flex flex-wrap gap-2">
-            {activeAccounts.map((a) => (
-              <button
-                type="button"
-                key={a.id}
-                onClick={() => {
-                  setAccountId(a.id)
-                  setAccountPicked(true)
-                }}
-                aria-pressed={a.id === accountId}
-                className={`rounded-full px-3.5 py-2 text-sm font-medium ring-2 ${a.id === accountId ? 'bg-soft text-on-soft ring-accent' : 'bg-white ring-transparent dark:bg-slate-900'}`}
-              >
-                {a.icon} {a.name}
-              </button>
-            ))}
-          </div>
+          {accounts && (
+            <AccountPicker
+              accounts={accounts}
+              options={activeAccounts}
+              value={accountId}
+              currency={currency}
+              onChange={(id) => {
+                setAccountId(id)
+                setAccountPicked(true)
+              }}
+            />
+          )}
         </fieldset>
 
         {isTransfer && (
           <fieldset>
             <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">To</legend>
-            <div className="flex flex-wrap gap-2">
-              {toChoices.map((a) => (
-                <button
-                  type="button"
-                  key={a.id}
-                  onClick={() => setToAccountId(a.id)}
-                  aria-pressed={a.id === toAccountId}
-                  className={`rounded-full px-3.5 py-2 text-sm font-medium ring-2 ${a.id === toAccountId ? 'bg-soft text-on-soft ring-accent' : 'bg-white ring-transparent dark:bg-slate-900'}`}
-                >
-                  {a.icon} {a.name}
-                </button>
-              ))}
-            </div>
+            {accounts && <AccountPicker accounts={accounts} options={toChoices} value={toAccountId} currency={currency} onChange={setToAccountId} />}
             <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Transfers move money between your own accounts. They don't count as income or spending.</p>
           </fieldset>
         )}
