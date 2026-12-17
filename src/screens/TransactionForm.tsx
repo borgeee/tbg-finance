@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Repeat, Trash2 } from 'lucide-react'
 import { Header, Segmented, btnPrimary, inputCls } from '../components/ui'
-import { db, type Frequency, type Transaction, type TxType, removeRecord } from '../lib/db'
+import { db, type EntryType, type Frequency, type Transaction, removeRecord } from '../lib/db'
 import { today } from '../lib/dates'
 import { useAccounts, useCategories } from '../lib/hooks'
 import { centsToInput, currencySymbol, parseAmount } from '../lib/money'
@@ -29,10 +29,11 @@ function Form({ existing }: { existing?: Transaction }) {
   const currency = useCurrency()
   const categories = useCategories()
   const accounts = useAccounts()
-  const [type, setType] = useState<TxType>(existing?.type ?? 'expense')
+  const [type, setType] = useState<EntryType>(existing?.type ?? 'expense')
   const [amount, setAmount] = useState(existing ? centsToInput(existing.amount) : '')
   const [categoryId, setCategoryId] = useState<number | undefined>(existing?.categoryId)
   const [accountId, setAccountId] = useState<number | undefined>(existing?.accountId)
+  const [toAccountId, setToAccountId] = useState<number | undefined>(existing?.toAccountId)
   const [date, setDate] = useState(existing?.date ?? today())
   const [note, setNote] = useState(existing?.note ?? '')
   const [repeat, setRepeat] = useState<Frequency | 'never'>('never')
@@ -40,26 +41,36 @@ function Form({ existing }: { existing?: Transaction }) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
-  const activeAccounts = accounts?.filter((a) => !a.archived || a.id === existing?.accountId) ?? []
+  const activeAccounts = accounts?.filter((a) => !a.archived || a.id === existing?.accountId || a.id === existing?.toAccountId) ?? []
   useEffect(() => {
     if (accountId === undefined && activeAccounts.length) setAccountId(activeAccounts[0].id)
   }, [accountId, activeAccounts])
+  const isTransfer = type === 'transfer'
+  const toChoices = activeAccounts.filter((a) => a.id !== accountId)
+  useEffect(() => {
+    // Keep a valid destination selected for transfers.
+    if (isTransfer && (toAccountId === undefined || toAccountId === accountId) && toChoices.length) setToAccountId(toChoices[0].id)
+  }, [isTransfer, toAccountId, accountId, toChoices])
 
   const visibleCats = categories?.filter((c) => c.kind === type && (!c.archived || c.id === existing?.categoryId)) ?? []
 
-  const changeType = (t: TxType) => {
+  const changeType = (t: EntryType) => {
     setType(t)
+    setError('')
     if (categories?.find((c) => c.id === categoryId)?.kind !== t) setCategoryId(undefined)
   }
 
   const save = async () => {
     const cents = parseAmount(amount)
     if (!cents || cents <= 0) return setError('Enter an amount greater than zero.')
-    if (!categoryId) return setError('Pick a category.')
+    if (!isTransfer && !categoryId) return setError('Pick a category.')
     if (!accountId) return setError('Pick an account.')
+    if (isTransfer && (!toAccountId || toAccountId === accountId)) return setError('Pick two different accounts.')
     if (!date) return setError('Pick a date.')
     setSaving(true)
-    const data = { type, amount: cents, categoryId, accountId, date, note: note.trim() }
+    const data = isTransfer
+      ? { type, amount: cents, categoryId: 0, accountId, toAccountId, date, note: note.trim() }
+      : { type, amount: cents, categoryId: categoryId!, accountId, toAccountId: undefined, date, note: note.trim() }
     if (existing) await db.transactions.update(existing.id, data)
     else if (repeat !== 'never') {
       // The rule creates this first transaction itself (if the date isn't in the future).
@@ -102,6 +113,7 @@ function Form({ existing }: { existing?: Transaction }) {
           options={[
             { value: 'expense', label: 'Expense' },
             { value: 'income', label: 'Income' },
+            { value: 'transfer', label: 'Transfer' },
           ]}
         />
 
@@ -124,6 +136,13 @@ function Form({ existing }: { existing?: Transaction }) {
           </div>
         </label>
 
+        {isTransfer && activeAccounts.length < 2 && (
+          <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            Transfers move money between two of your accounts. <button type="button" onClick={() => navigate('/settings/accounts')} className="font-semibold underline">Add another account</button> first.
+          </p>
+        )}
+
+        {!isTransfer && (
         <fieldset>
           <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">Category</legend>
           <div className="grid grid-cols-4 gap-2">
@@ -152,9 +171,10 @@ function Form({ existing }: { existing?: Transaction }) {
             Edit categories
           </button>
         </fieldset>
+        )}
 
         <fieldset>
-          <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">Account</legend>
+          <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">{isTransfer ? 'From' : 'Account'}</legend>
           <div className="flex flex-wrap gap-2">
             {activeAccounts.map((a) => (
               <button
@@ -170,6 +190,26 @@ function Form({ existing }: { existing?: Transaction }) {
           </div>
         </fieldset>
 
+        {isTransfer && (
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">To</legend>
+            <div className="flex flex-wrap gap-2">
+              {toChoices.map((a) => (
+                <button
+                  type="button"
+                  key={a.id}
+                  onClick={() => setToAccountId(a.id)}
+                  aria-pressed={a.id === toAccountId}
+                  className={`rounded-full px-3.5 py-2 text-sm font-medium ring-2 ${a.id === toAccountId ? 'bg-sky-50 text-sky-800 ring-sky-500 dark:bg-sky-950/50 dark:text-sky-200' : 'bg-white ring-transparent dark:bg-slate-900'}`}
+                >
+                  {a.icon} {a.name}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Transfers move money between your own accounts. They don't count as income or spending.</p>
+          </fieldset>
+        )}
+
         {rule && (
           <button type="button" onClick={() => navigate('/settings/recurring')} className="flex w-full items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-left text-sm text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">
             <Repeat size={16} />
@@ -182,7 +222,7 @@ function Form({ existing }: { existing?: Transaction }) {
           <label htmlFor="tx-date" className="text-sm font-medium text-slate-600 dark:text-slate-300">Date</label>
           <input id="tx-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
           <label htmlFor="tx-note" className="text-sm font-medium text-slate-600 dark:text-slate-300">Note</label>
-          <input id="tx-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Weekly shop" maxLength={80} className={inputCls} />
+          <input id="tx-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={isTransfer ? 'e.g. Bills money' : 'e.g. Weekly shop'} maxLength={80} className={inputCls} />
           {!existing && (
             <>
               <label htmlFor="tx-repeat" className="text-sm font-medium text-slate-600 dark:text-slate-300">Repeat</label>

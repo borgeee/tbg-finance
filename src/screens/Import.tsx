@@ -33,9 +33,15 @@ interface Row {
   note: string
   amount: number
   type: TxType
-  categoryId?: number
+  /** Suggested choice: "c:<categoryId>" or "t:<other account id>" (a transfer to/from another of your accounts). */
+  choice?: string
   duplicate: boolean
+  /** Why it's flagged: same transaction, or a transfer already recorded from the other account. */
+  duplicateOf?: 'transaction' | 'transfer'
 }
+
+const DAY = 86_400_000
+const daysApart = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / DAY
 
 const label = 'mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300'
 
@@ -50,8 +56,8 @@ export default function Import() {
   const [map, setMap] = useState<Mapping | null>(null)
   const [accountId, setAccountId] = useState<number | undefined>()
   const [excluded, setExcluded] = useState<Set<number>>(new Set())
-  /** Category picked by hand, by row index. */
-  const [overrides, setOverrides] = useState<Map<number, number>>(new Map())
+  /** Category or transfer picked by hand, by row index. */
+  const [overrides, setOverrides] = useState<Map<number, string>>(new Map())
   /** Possible duplicates the user chose to import anyway (they start unticked). */
   const [forced, setForced] = useState<Set<number>>(new Set())
   const [busy, setBusy] = useState(false)
@@ -90,12 +96,27 @@ export default function Import() {
   // Learn categories from notes you've already categorised ("TESCO STORES" → Groceries).
   const learned = useMemo(() => {
     const m = new Map<string, number>()
-    for (const t of [...(existing ?? [])].sort((a, b) => a.createdAt - b.createdAt)) if (t.note) m.set(`${t.type}|${t.note.trim().toLowerCase()}`, t.categoryId)
+    for (const t of [...(existing ?? [])].sort((a, b) => a.createdAt - b.createdAt))
+      if (t.note && t.type !== 'transfer') m.set(`${t.type}|${t.note.trim().toLowerCase()}`, t.categoryId)
     return m
   }, [existing])
 
+  const activeAccounts = accounts?.filter((a) => !a.archived) ?? []
+  const account = accountId ?? activeAccounts[0]?.id
+
+  /** An existing transfer that this bank row is the other side of (same amount, within 3 days). */
+  const matchingTransfer = (r: { type: TxType; amount: number; date: string }, other?: number) =>
+    existing?.find(
+      (t) =>
+        t.type === 'transfer' &&
+        t.amount === r.amount &&
+        daysApart(t.date, r.date) <= 3 &&
+        (r.type === 'expense' ? t.accountId === account && (other === undefined || t.toAccountId === other) : t.toAccountId === account && (other === undefined || t.accountId === other)),
+    )
+
   const parsed = useMemo(() => {
     if (!raw || !map || !categories || !existing) return null
+    const transfers = existing.filter((t) => t.type === 'transfer')
     const body = map.hasHeader ? raw.slice(1) : raw
     const fallback = {
       expense: categories.find((c) => c.kind === 'expense' && c.name === 'Other')?.id ?? categories.find((c) => c.kind === 'expense')?.id,
@@ -122,14 +143,25 @@ export default function Import() {
       const note = (r[map.description] ?? '').trim().replace(/\s+/g, ' ').slice(0, 80)
       const amount = Math.abs(signed)
       const fromFile = map.category >= 0 ? byName.get(`${type}|${(r[map.category] ?? '').trim().toLowerCase()}`) : undefined
-      const duplicate = seen.has(`${date}|${type}|${amount}|${note.toLowerCase()}`)
-      rows.push({ index, date, note, amount, type, duplicate, categoryId: fromFile ?? learned.get(`${type}|${note.toLowerCase()}`) ?? fallback[type] })
+      const row = { date, amount, type }
+      // Money moved between your own accounts: already recorded from the other account's side?
+      const known = matchingTransfer(row)
+      if (known) {
+        const other = type === 'expense' ? known.toAccountId! : known.accountId
+        return void rows.push({ index, date, note, amount, type, duplicate: true, duplicateOf: 'transfer', choice: `t:${other}` })
+      }
+      // Same description as an earlier transfer from/to this account? Suggest a transfer again.
+      const lower = note.toLowerCase()
+      const prev = transfers.find((t) => t.note.trim().toLowerCase() === lower && (type === 'expense' ? t.accountId === account : t.toAccountId === account))
+      const duplicate = seen.has(`${date}|${type}|${amount}|${lower}`)
+      const choice = prev
+        ? `t:${type === 'expense' ? prev.toAccountId : prev.accountId}`
+        : `c:${fromFile ?? learned.get(`${type}|${lower}`) ?? fallback[type]}`
+      rows.push({ index, date, note, amount, type, duplicate, duplicateOf: duplicate ? 'transaction' : undefined, choice })
     })
     return { rows, skipped }
-  }, [raw, map, categories, existing, learned])
+  }, [raw, map, categories, existing, learned, account]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const activeAccounts = accounts?.filter((a) => !a.archived) ?? []
-  const account = accountId ?? activeAccounts[0]?.id
   const isIncluded = (r: Row) => (r.duplicate ? forced.has(r.index) : !excluded.has(r.index))
   const chosen = parsed?.rows.filter(isIncluded) ?? []
   const toggle = (r: Row) => {
@@ -138,14 +170,24 @@ export default function Import() {
     next.has(r.index) ? next.delete(r.index) : next.add(r.index)
     update(next)
   }
-  const categoryFor = (r: Row) => overrides.get(r.index) ?? r.categoryId
+  const choiceFor = (r: Row) => overrides.get(r.index) ?? r.choice
 
   const doImport = async () => {
     if (!account || chosen.length === 0) return
     setBusy(true)
     const now = Date.now()
     await db.transactions.bulkAdd(
-      chosen.map((r, i) => ({ type: r.type, amount: r.amount, date: r.date, note: r.note, categoryId: categoryFor(r)!, accountId: account, createdAt: now + i })),
+      chosen.map((r, i) => {
+        const [kind, value] = (choiceFor(r) ?? '').split(':')
+        const id = Number(value)
+        const base = { amount: r.amount, date: r.date, note: r.note, createdAt: now + i }
+        if (kind === 't')
+          // Money out goes from this account to the other; money in comes from the other.
+          return r.type === 'expense'
+            ? { ...base, type: 'transfer' as const, categoryId: 0, accountId: account, toAccountId: id }
+            : { ...base, type: 'transfer' as const, categoryId: 0, accountId: id, toAccountId: account }
+        return { ...base, type: r.type, categoryId: id, accountId: account }
+      }),
     )
     showToast(`Imported ${chosen.length} transactions.`, 'success')
     goBack('/settings/data')
@@ -234,7 +276,7 @@ export default function Import() {
             </SectionTitle>
             {(parsed.skipped > 0 || parsed.rows.some((r) => r.duplicate)) && (
               <p className="mb-2 px-1 text-sm text-slate-500 dark:text-slate-400">
-                {parsed.rows.some((r) => r.duplicate) && `${parsed.rows.filter((r) => r.duplicate).length} look like transactions you already have and are unticked. `}
+                {parsed.rows.some((r) => r.duplicate) && `${parsed.rows.filter((r) => r.duplicate).length} look like transactions or transfers you already have and are unticked. `}
                 {parsed.skipped > 0 && `${parsed.skipped} rows were skipped because the date or amount couldn't be read. Check the columns above.`}
               </p>
             )}
@@ -242,6 +284,9 @@ export default function Import() {
               {parsed.rows.length === 0 && <p className="p-4 text-sm text-slate-500">No transactions could be read. Check the columns and date format above.</p>}
               {parsed.rows.map((r) => {
                 const on = isIncluded(r)
+                const choice = choiceFor(r)
+                // Picked "transfer" by hand and the other account's statement already added it?
+                const pickedTransfer = choice?.startsWith('t:') && !r.duplicate ? matchingTransfer(r, Number(choice.slice(2))) : undefined
                 return (
                   <div key={r.index} className={`flex items-start gap-3 px-4 py-3 ${on ? '' : 'opacity-50'}`}>
                     <input type="checkbox" checked={on} onChange={() => toggle(r)} aria-label={`Import ${r.note || 'row'}`} className="mt-1 size-4 shrink-0 accent-emerald-600" />
@@ -254,14 +299,27 @@ export default function Import() {
                       </div>
                       <div className="mt-1 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                         <span className="shrink-0">{dayLabel(r.date)}</span>
-                        {r.duplicate && <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300">Already added?</span>}
+                        {(r.duplicate || pickedTransfer) && (
+                          <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                            {r.duplicateOf === 'transfer' || pickedTransfer ? 'Transfer already added?' : 'Already added?'}
+                          </span>
+                        )}
                         <select
-                          aria-label="Category"
-                          value={categoryFor(r)}
-                          onChange={(e) => setOverrides(new Map(overrides).set(r.index, Number(e.target.value)))}
+                          aria-label="Category or transfer"
+                          value={choice}
+                          onChange={(e) => setOverrides(new Map(overrides).set(r.index, e.target.value))}
                           className="ml-auto min-w-0 max-w-[55%] truncate rounded-lg bg-slate-100 px-2 py-1 text-xs dark:bg-slate-800"
                         >
-                          {categories.filter((c) => c.kind === r.type && !c.archived).map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+                          <optgroup label={r.type === 'expense' ? 'Spending' : 'Income'}>
+                            {categories.filter((c) => c.kind === r.type && !c.archived).map((c) => <option key={c.id} value={`c:${c.id}`}>{c.icon} {c.name}</option>)}
+                          </optgroup>
+                          {activeAccounts.some((a) => a.id !== account) && (
+                            <optgroup label="Transfer between your accounts">
+                              {activeAccounts.filter((a) => a.id !== account).map((a) => (
+                                <option key={a.id} value={`t:${a.id}`}>↔️ {r.type === 'expense' ? 'To' : 'From'} {a.name}</option>
+                              ))}
+                            </optgroup>
+                          )}
                         </select>
                       </div>
                     </div>

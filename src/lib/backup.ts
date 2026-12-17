@@ -50,7 +50,14 @@ export async function createCsvFile() {
   const acc = new Map(accounts.map((a) => [a.id, a.name]))
   const rows: (string | number)[][] = [['Date', 'Type', 'Amount', 'Category', 'Account', 'Note']]
   for (const t of transactions)
-    rows.push([t.date, t.type, (t.amount / 100).toFixed(2), cat.get(t.categoryId) ?? '', acc.get(t.accountId) ?? '', t.note])
+    rows.push([
+      t.date,
+      t.type,
+      (t.amount / 100).toFixed(2),
+      t.type === 'transfer' ? '' : (cat.get(t.categoryId) ?? ''),
+      t.type === 'transfer' ? `${acc.get(t.accountId) ?? ''} → ${t.toAccountId !== undefined ? (acc.get(t.toAccountId) ?? '') : ''}` : (acc.get(t.accountId) ?? ''),
+      t.note,
+    ])
   return new File([toCsv(rows)], `tbg-finance-transactions-${today()}.csv`, { type: 'text/csv' })
 }
 
@@ -95,6 +102,10 @@ const isDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.te
 const isId = (v: unknown) => Number.isInteger(v) && (v as number) > 0
 const isCents = (v: unknown) => Number.isInteger(v) && (v as number) > 0
 const isType = (v: unknown) => v === 'expense' || v === 'income'
+const isEntryType = (v: unknown) => isType(v) || v === 'transfer'
+/** Transfers need a destination account and no category; other entries need a category. */
+const linksOk = (e: { type: unknown; categoryId: unknown; toAccountId?: unknown }) =>
+  e.type === 'transfer' ? isId(e.toAccountId) : isId(e.categoryId)
 
 /** Parses and checks a backup file. Throws an Error with a readable message if it isn't valid. */
 export function parseBackup(text: string): BackupFile {
@@ -111,8 +122,8 @@ export function parseBackup(text: string): BackupFile {
   const bad =
     data.categories.some((c) => !isId(c.id) || !c.name || !isType(c.kind)) ||
     data.accounts.some((a) => !isId(a.id) || !a.name) ||
-    data.transactions.some((t) => !isId(t.id) || !isType(t.type) || !isCents(t.amount) || !isDate(t.date) || !isId(t.categoryId) || !isId(t.accountId)) ||
-    data.recurring.some((r) => !isId(r.id) || !isType(r.type) || !isCents(r.amount) || !isDate(r.startDate) || !isDate(r.nextDate))
+    data.transactions.some((t) => !isId(t.id) || !isEntryType(t.type) || !isCents(t.amount) || !isDate(t.date) || !linksOk(t) || !isId(t.accountId)) ||
+    data.recurring.some((r) => !isId(r.id) || !isEntryType(r.type) || (r.type === 'transfer' && !isId(r.toAccountId)) || !isCents(r.amount) || !isDate(r.startDate) || !isDate(r.nextDate))
   if (bad) throw new Error('This backup is damaged: some records are invalid.')
   if (typeof data.currency !== 'string' || !/^[A-Z]{3}$/.test(data.currency)) data.currency = getCurrency()
   return data

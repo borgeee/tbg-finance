@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Search, X } from 'lucide-react'
 import { TransactionRow } from '../components/TransactionRow'
 import { Card, EmptyState, Header, MonthPicker, btnPrimary } from '../components/ui'
-import { db, type Transaction, type TxType } from '../lib/db'
+import { db, type EntryType, type Transaction } from '../lib/db'
 import { dayLabel } from '../lib/dates'
 import { byId, sortTransactions, sumOf, useAccounts, useCategories, useMonthTransactions } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
@@ -12,7 +12,7 @@ import { useCurrency } from '../lib/settings'
 
 interface Filters {
   query: string
-  type: TxType | 'all'
+  type: EntryType | 'all'
   categoryId: number | 0
   accountId: number | 0
   allTime: boolean
@@ -46,9 +46,9 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
   const filtered = source.filter((t) => {
     if (f.type !== 'all' && t.type !== f.type) return false
     if (f.categoryId && t.categoryId !== f.categoryId) return false
-    if (f.accountId && t.accountId !== f.accountId) return false
+    if (f.accountId && t.accountId !== f.accountId && t.toAccountId !== f.accountId) return false
     if (!q) return true
-    const hay = [t.note, catMap.get(t.categoryId)?.name, accMap.get(t.accountId)?.name, (t.amount / 100).toFixed(2)].join(' ').toLowerCase()
+    const hay = [t.note, t.type === 'transfer' ? 'transfer' : catMap.get(t.categoryId)?.name, accMap.get(t.accountId)?.name, t.toAccountId !== undefined ? accMap.get(t.toAccountId)?.name : '', (t.amount / 100).toFixed(2)].join(' ').toLowerCase()
     return hay.includes(q)
   })
   const active = f.query || f.type !== 'all' || f.categoryId || f.accountId
@@ -88,6 +88,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
             <option value="all">All types</option>
             <option value="expense">Expenses</option>
             <option value="income">Income</option>
+            <option value="transfer">Transfers</option>
           </select>
           <select aria-label="Category" className={chip(!!f.categoryId)} value={f.categoryId} onChange={(e) => set({ categoryId: Number(e.target.value) })}>
             <option value={0}>All categories</option>
@@ -122,7 +123,8 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
           </Card>
         ) : (
           groups.map(({ date, items }) => {
-            const net = items.reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0)
+            // Transfers move money between your accounts, so they don't change the day's net.
+            const net = items.reduce((s, t) => s + (t.type === 'income' ? t.amount : t.type === 'expense' ? -t.amount : 0), 0)
             return (
               <div key={date}>
                 <div className="flex justify-between px-1 pb-2 text-sm font-semibold text-slate-500 dark:text-slate-400">
@@ -131,7 +133,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
                 </div>
                 <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
                   {items.map((t) => (
-                    <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} account={accMap.get(t.accountId)} currency={currency} />
+                    <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} account={accMap.get(t.accountId)} toAccount={t.toAccountId !== undefined ? accMap.get(t.toAccountId) : undefined} currency={currency} forAccount={f.accountId || undefined} />
                   ))}
                 </Card>
               </div>

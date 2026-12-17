@@ -1,4 +1,5 @@
-import { TransactionRow } from '../components/TransactionRow'
+import { TransactionRow, entryLook } from '../components/TransactionRow'
+import { AccountsCard } from '../components/AccountsCard'
 import { Card, CategoryIcon, EmptyState, Header, MonthPicker, ProgressBar, SectionTitle, btnPrimary } from '../components/ui'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../lib/db'
@@ -83,6 +84,8 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
           ))}
         </div>
 
+        <AccountsCard currency={currency} />
+
         {watch.length > 0 && (
           <div>
             <SectionTitle action={<button onClick={() => switchTab('/budgets')} className="text-sm font-medium text-emerald-600 dark:text-emerald-400">See all</button>}>
@@ -150,17 +153,15 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
             </SectionTitle>
             <Card className="divide-y divide-slate-100 dark:divide-slate-800">
               {upcoming.map((r) => {
-                const c = catMap.get(r.categoryId)
+                const look = entryLook(r, catMap.get(r.categoryId), accMap.get(r.accountId), r.toAccountId !== undefined ? accMap.get(r.toAccountId) : undefined)
                 return (
                   <div key={r.id} className="flex items-center gap-3 px-4 py-3">
-                    <CategoryIcon icon={c?.icon ?? '❔'} color={c?.color ?? '#64748b'} size={36} />
+                    <CategoryIcon icon={look.icon} color={look.color} size={36} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">{r.note || c?.name}</p>
-                      <p className="text-sm text-slate-500 dark:text-slate-400">{dayLabel(r.nextDate)}</p>
+                      <p className="truncate font-medium">{look.title}</p>
+                      <p className="truncate text-sm text-slate-500 dark:text-slate-400">{[dayLabel(r.nextDate), r.type === 'transfer' ? look.detail : null].filter(Boolean).join(' · ')}</p>
                     </div>
-                    <span className={`shrink-0 font-semibold tabular-nums ${r.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : ''}`}>
-                      {formatMoney(r.type === 'income' ? r.amount : -r.amount, currency, 'always')}
-                    </span>
+                    <span className={`shrink-0 font-semibold tabular-nums ${look.amountClass}`}>{formatMoney(look.amount, currency, look.signDisplay)}</span>
                   </div>
                 )
               })}
@@ -183,7 +184,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {recent.map((t) => (
-                  <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} account={accMap.get(t.accountId)} currency={currency} showDate />
+                  <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} account={accMap.get(t.accountId)} toAccount={t.toAccountId !== undefined ? accMap.get(t.toAccountId) : undefined} currency={currency} showDate />
                 ))}
               </div>
             )}

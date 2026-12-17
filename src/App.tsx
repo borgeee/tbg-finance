@@ -18,6 +18,7 @@ import { runRecurring } from './lib/recurring'
 import { justSignedIn } from './lib/google'
 import { whenSynced } from './lib/sync'
 import SyncScreen from './screens/Sync'
+import AccountActivity from './screens/AccountActivity'
 import Home from './screens/Home'
 import Settings from './screens/Settings'
 import TransactionForm from './screens/TransactionForm'
@@ -67,10 +68,12 @@ export default function App() {
 
   const monthProps = { month, setMonth }
   const edit = route.match(/^\/edit\/(\d+)$/)
+  const accountView = route.match(/^\/accounts\/(\d+)$/)
   let screen
   let isTab = true
   if (route === '/add') (screen = <TransactionForm />), (isTab = false)
   else if (edit) (screen = <TransactionForm id={Number(edit[1])} />), (isTab = false)
+  else if (accountView) (screen = <AccountActivity id={Number(accountView[1])} />), (isTab = false)
   else if (route === '/settings/categories') (screen = <Categories />), (isTab = false)
   else if (route === '/settings/accounts') (screen = <Accounts />), (isTab = false)
   else if (route === '/settings/recurring') (screen = <RecurringScreen />), (isTab = false)

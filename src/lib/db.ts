@@ -1,6 +1,9 @@
 import Dexie, { type EntityTable } from 'dexie'
 
+/** Category kinds. */
 export type TxType = 'expense' | 'income'
+/** What a transaction or repeat does: spend, earn, or move money between two of your accounts. */
+export type EntryType = TxType | 'transfer'
 
 /** Fields every synced record carries. Filled in automatically by the hooks below. */
 export interface Synced {
@@ -26,16 +29,22 @@ export interface Account extends Synced {
   id: number
   name: string
   icon: string
+  /** Balance before any transaction in the app, in cents (can be negative, e.g. a credit card). */
+  openingBalance?: number
   archived?: boolean
 }
 
 export interface Transaction extends Synced {
   id: number
-  type: TxType
+  type: EntryType
   /** Always positive, in cents. */
   amount: number
+  /** 0 for transfers (they have no category). */
   categoryId: number
+  /** For transfers, the account the money leaves. */
   accountId: number
+  /** Transfers only: the account the money goes to. */
+  toAccountId?: number
   /** Local date, YYYY-MM-DD. */
   date: string
   note: string
@@ -48,10 +57,11 @@ export type Frequency = 'weekly' | 'monthly' | 'yearly'
 
 export interface Recurring extends Synced {
   id: number
-  type: TxType
+  type: EntryType
   amount: number
   categoryId: number
   accountId: number
+  toAccountId?: number
   note: string
   frequency: Frequency
   /** First occurrence; its day of month anchors monthly/yearly repeats. */
@@ -113,6 +123,10 @@ db.version(3)
       ),
     ),
   )
+
+db.version(4).stores({
+  transactions: '++id, date, categoryId, accountId, toAccountId, type, recurringId, &uid',
+})
 
 /** Sync listens here for local changes. Sync's own writes are excluded while `applyingSync` is set. */
 export const changeEvents = { onLocalChange: () => {}, applyingSync: false }

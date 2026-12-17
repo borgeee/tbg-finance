@@ -16,9 +16,9 @@ import { showToast } from './toast'
 type Meta = { uid: string; updatedAt: number }
 type SCategory = Omit<Category, 'id'> & Meta
 type SAccount = Omit<Account, 'id'> & Meta
-type SRecurring = Omit<Recurring, 'id' | 'categoryId' | 'accountId'> & Meta & { categoryUid: string; accountUid: string }
-type STransaction = Omit<Transaction, 'id' | 'categoryId' | 'accountId' | 'recurringId'> &
-  Meta & { categoryUid: string; accountUid: string; recurringUid?: string }
+type SRecurring = Omit<Recurring, 'id' | 'categoryId' | 'accountId' | 'toAccountId'> & Meta & { categoryUid: string; accountUid: string; toAccountUid?: string }
+type STransaction = Omit<Transaction, 'id' | 'categoryId' | 'accountId' | 'toAccountId' | 'recurringId'> &
+  Meta & { categoryUid: string; accountUid: string; toAccountUid?: string; recurringUid?: string }
 
 export interface SyncData {
   categories: SCategory[]
@@ -93,22 +93,25 @@ async function readLocal(): Promise<SyncData> {
   const accUid = new Map(accs.map((a) => [a.id, a.uid!]))
   const recUid = new Map(recs.map((r) => [r.id, r.uid!]))
   const meta = (r: { uid?: string; updatedAt?: number }) => ({ uid: r.uid!, updatedAt: r.updatedAt ?? 0 })
+  const toUid = (id?: number) => (id !== undefined && accUid.has(id) ? { toAccountUid: accUid.get(id)! } : {})
   return {
     categories: cats.map(({ id, ...c }) => ({ ...c, ...meta(c) })),
     accounts: accs.map(({ id, ...a }) => ({ ...a, ...meta(a) })),
-    recurring: recs.map(({ id, categoryId, accountId, ...r }) => ({
+    recurring: recs.map(({ id, categoryId, accountId, toAccountId, ...r }) => ({
       ...r,
       ...meta(r),
       categoryUid: catUid.get(categoryId) ?? '',
       accountUid: accUid.get(accountId) ?? '',
+      ...toUid(toAccountId),
     })),
-    transactions: txs.map(({ id, categoryId, accountId, recurringId, ...t }) => {
+    transactions: txs.map(({ id, categoryId, accountId, toAccountId, recurringId, ...t }) => {
       const recurringUid = recurringId !== undefined ? recUid.get(recurringId) : undefined
       return {
         ...t,
         ...meta(t),
         categoryUid: catUid.get(categoryId) ?? '',
         accountUid: accUid.get(accountId) ?? '',
+        ...toUid(toAccountId),
         ...(recurringUid ? { recurringUid } : {}),
       }
     }),
@@ -147,6 +150,7 @@ async function applyToLocal(data: SyncData, replace: boolean) {
   const ids = { categories: new Map<string, number>(), accounts: new Map<string, number>(), recurring: new Map<string, number>() }
 
   const categoryFor = (uid: string, kind: string) => {
+    if (kind === 'transfer') return 0 // transfers have no category
     const id = ids.categories.get(uid)
     if (id !== undefined) return id
     // The category is gone (deleted on another device): fall back to "Other" of the same kind.
@@ -158,16 +162,17 @@ async function applyToLocal(data: SyncData, replace: boolean) {
 
   const toRow = (table: (typeof LISTS)[number], rec: SyncData[(typeof LISTS)[number]][number]) => {
     if (table === 'recurring') {
-      const { categoryUid, accountUid, ...r } = rec as SRecurring
-      return { ...r, categoryId: categoryFor(categoryUid, r.type), accountId: accountFor(accountUid) }
+      const { categoryUid, accountUid, toAccountUid, ...r } = rec as SRecurring
+      return { ...r, categoryId: categoryFor(categoryUid, r.type), accountId: accountFor(accountUid), ...(toAccountUid ? { toAccountId: accountFor(toAccountUid) } : {}) }
     }
     if (table === 'transactions') {
-      const { categoryUid, accountUid, recurringUid, ...t } = rec as STransaction
+      const { categoryUid, accountUid, toAccountUid, recurringUid, ...t } = rec as STransaction
       const recurringId = recurringUid ? ids.recurring.get(recurringUid) : undefined
       return {
         ...t,
         categoryId: categoryFor(categoryUid, t.type),
         accountId: accountFor(accountUid),
+        ...(toAccountUid ? { toAccountId: accountFor(toAccountUid) } : {}),
         ...(recurringId !== undefined ? { recurringId } : {}),
       }
     }
