@@ -45,10 +45,6 @@ export default function Categories() {
       />
       <div className="space-y-4 px-4">
         <Segmented value={kind} onChange={setKind} options={[{ value: 'expense', label: 'Expense' }, { value: 'income', label: 'Income' }]} />
-        <p className="px-1 text-sm text-slate-500 dark:text-slate-400">
-          Drag the handle on the left to rearrange; this order is used everywhere you pick a category. A category can have <b>subcategories</b>, such as Housing → Mortgage: tap
-          it and choose <b>Add a subcategory</b>. Tap a category with subcategories to show them.
-        </p>
         <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
           <SortableList items={groups.map((g) => g.category)} onReorder={reorderCategories} label={(c) => c.name}>
             {(c) => {

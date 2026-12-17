@@ -36,9 +36,6 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
       <Header title="Budgets" />
       <div className="space-y-5 px-4">
         <MonthPicker month={month} onChange={setMonth} />
-        <p className="px-1 text-sm text-slate-500 dark:text-slate-400">
-          Budgets repeat every month. A category paid from a fund rolls over: what's in the fund is what's left. Tap a category to change it, or drag the handle on the left to rearrange.
-        </p>
 
         {budgeted.length > 0 && (
           <Card className="p-4">

@@ -50,10 +50,6 @@ export default function Accounts() {
         }
       />
       <div className="space-y-3 px-4">
-        <p className="px-1 text-sm text-slate-500 dark:text-slate-400">
-          Your banks, cash and cards. Enter each one's current balance and the app keeps it up to date. A bank can hold <b>funds</b>, such as BPI Auto and BPI
-          Utility: tap the bank and choose <b>Add a fund</b>. Tap a bank with funds to show them. Drag the handle on the left to rearrange.
-        </p>
         <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
           <SortableList items={groups.map((g) => g.account)} onReorder={reorderAccounts} label={(a) => a.name}>
             {(a) => {
