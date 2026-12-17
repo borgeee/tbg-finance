@@ -1,5 +1,6 @@
-import { inPickingOrder, withFullNames } from '../lib/categories'
+import { groupCategories, inPickingOrder, withFullNames } from '../lib/categories'
 import { useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { Card, CategoryIcon, Header, MonthPicker, ProgressBar, SectionTitle, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import { db, type Category } from '../lib/db'
 import { spendByCategory, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
@@ -19,13 +20,28 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
   const monthEnd = `${month}-31`
   const bal = useBalances(monthEnd < today() ? monthEnd : today())
   const [editing, setEditing] = useState<{ c: Category; line?: BudgetLine } | null>(null)
+  /** Main categories whose subcategory budgets are showing (all collapsed to start). */
+  const [open, setOpen] = useState<Set<number>>(new Set())
+  const toggle = (id: number) =>
+    setOpen((s) => {
+      const n = new Set(s)
+      n.has(id) ? n.delete(id) : n.add(id)
+      return n
+    })
   if (!txs || !categories || !bal) return <Header title="Budgets" />
 
   const spentBy = spendByCategory(txs)
   const expenseCats = inPickingOrder(categories).filter((c) => c.kind === 'expense' && !c.archived)
-  const lines = budgetLines(withFullNames(categories), spentBy, bal.accounts, bal.balances)
+  const lines = budgetLines(categories, spentBy, bal.accounts, bal.balances)
   const lineOf = new Map(lines.map((l) => [l.c.id, l]))
-  const budgeted = lines.map((l) => l.c)
+  const fullName = new Map(withFullNames(categories).map((c) => [c.id, c]))
+  // Each main category with a budget of its own or on any of its subcategories, subcategories beneath.
+  const groups = groupCategories(categories.filter((c) => c.kind === 'expense' && !c.archived))
+    .map((g) => ({ ...g, subLines: g.subs.map((s) => lineOf.get(s.id)).filter((l): l is BudgetLine => !!l), own: lineOf.get(g.category.id) }))
+    .filter((g) => g.own || g.subLines.length)
+  const budgeted = groups.map((g) => g.category)
+  const groupOf = new Map(groups.map((g) => [g.category.id, g]))
+  const edit = (line: BudgetLine) => setEditing({ c: fullName.get(line.c.id) ?? line.c, line })
   const unbudgeted = expenseCats.filter((c) => !lineOf.has(c.id))
   const total = lines.reduce((s, l) => s + l.budget, 0)
   const totalSpent = lines.reduce((s, l) => s + l.spent, 0)
@@ -55,32 +71,51 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
             <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
               <SortableList items={budgeted} onReorder={reorderCategories} label={(c) => c.name}>
               {(c) => {
-                const line = lineOf.get(c.id)!
-                const { spent: s, budget, left: rem, fund } = line
+                const g = groupOf.get(c.id)!
+                // A category without subcategories: one row, as before.
+                if (g.subs.length === 0) return <LineRow line={g.own!} name={c.name} fmt={fmt} onClick={() => edit(g.own!)} />
+                const all = [...(g.own ? [g.own] : []), ...g.subLines]
+                const s = all.reduce((a, l) => a + l.spent, 0)
+                const budget = all.reduce((a, l) => a + l.budget, 0)
+                const rem = all.reduce((a, l) => a + l.left, 0)
+                const isOpen = open.has(c.id)
                 return (
-                  <button onClick={() => setEditing({ c, line })} className="flex w-full items-center gap-3 py-3 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <CategoryIcon icon={c.icon} color={c.color} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex justify-between gap-2">
-                        <span className="truncate font-medium">{c.name}</span>
-                        <span className="shrink-0 text-sm tabular-nums text-slate-500 dark:text-slate-400">
-                          {fund ? `${fmt(s)} spent` : `${fmt(s)} / ${fmt(budget)}`}
-                        </span>
+                  <div>
+                    <button onClick={() => toggle(c.id)} aria-expanded={isOpen} className="flex w-full items-center gap-3 py-3 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <CategoryIcon icon={c.icon} color={c.color} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex justify-between gap-2">
+                          <span className="truncate font-medium">{c.name}</span>
+                          <span className="shrink-0 text-sm tabular-nums text-slate-500 dark:text-slate-400">
+                            {fmt(s)} / {fmt(budget)}
+                          </span>
+                        </div>
+                        <div className="my-1.5">
+                          <ProgressBar value={s} max={budget} />
+                        </div>
+                        <p className={`flex items-center justify-between gap-2 text-xs ${rem < 0 ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
+                          <span>
+                            {rem < 0 ? `${fmt(-rem)} over in all` : `${fmt(rem)} left in all`} · {all.length} {all.length === 1 ? 'budget' : 'budgets'}
+                          </span>
+                          <ChevronDown size={16} className={`shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                        </p>
                       </div>
-                      <div className="my-1.5">
-                        <ProgressBar value={s} max={budget} />
+                    </button>
+                    {isOpen && (
+                      <div className="border-t border-slate-100 dark:border-slate-800">
+                        {g.own && (
+                          <div className="pl-10">
+                            <LineRow line={g.own} name={`${c.name} (general)`} fmt={fmt} small onClick={() => edit(g.own!)} />
+                          </div>
+                        )}
+                        {g.subLines.length > 0 && (
+                          <SortableList items={g.subLines.map((l) => l.c)} onReorder={reorderCategories} label={(x) => x.name}>
+                            {(x) => <LineRow line={lineOf.get(x.id)!} name={x.name} fmt={fmt} small onClick={() => edit(lineOf.get(x.id)!)} />}
+                          </SortableList>
+                        )}
                       </div>
-                      <p className={`text-xs ${rem < 0 ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
-                        {fund
-                          ? rem < 0
-                            ? `${fund.icon} ${fund.name} is ${fmt(-rem)} short`
-                            : `${fmt(rem)} left in ${fund.icon} ${fund.name}`
-                          : rem < 0
-                            ? `${fmt(-rem)} over budget`
-                            : `${fmt(rem)} left`}
-                      </p>
-                    </div>
-                  </button>
+                    )}
+                  </div>
                 )
               }}
               </SortableList>
@@ -110,6 +145,34 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
 
       <BudgetSheet editing={editing} currency={currency} onClose={() => setEditing(null)} />
     </>
+  )
+}
+
+/** One budget: spent against its amount, or against what's in its fund. */
+function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: string; fmt: (c: number) => string; small?: boolean; onClick: () => void }) {
+  const { c, spent: s, budget, left: rem, fund } = line
+  return (
+    <button onClick={onClick} className={`flex w-full items-center gap-3 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${small ? 'py-2.5' : 'py-3'}`}>
+      <CategoryIcon icon={c.icon} color={c.color} size={small ? 32 : undefined} />
+      <div className="min-w-0 flex-1">
+        <div className="flex justify-between gap-2">
+          <span className={`truncate font-medium ${small ? 'text-sm' : ''}`}>{name}</span>
+          <span className="shrink-0 text-sm tabular-nums text-slate-500 dark:text-slate-400">{fund ? `${fmt(s)} spent` : `${fmt(s)} / ${fmt(budget)}`}</span>
+        </div>
+        <div className="my-1.5">
+          <ProgressBar value={s} max={budget} />
+        </div>
+        <p className={`text-xs ${rem < 0 ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
+          {fund
+            ? rem < 0
+              ? `${fund.icon} ${fund.name} is ${fmt(-rem)} short`
+              : `${fmt(rem)} left in ${fund.icon} ${fund.name}`
+            : rem < 0
+              ? `${fmt(-rem)} over budget`
+              : `${fmt(rem)} left`}
+        </p>
+      </div>
+    </button>
   )
 }
 
