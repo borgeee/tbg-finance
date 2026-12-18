@@ -165,8 +165,8 @@ function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: 
         <p className={`text-xs ${rem < 0 ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
           {fund
             ? rem < 0
-              ? `${fund.icon} ${fund.name} is ${fmt(-rem)} short`
-              : `${fmt(rem)} left in ${fund.icon} ${fund.name}`
+              ? `${fund.name} is ${fmt(-rem)} short`
+              : `${fmt(rem)} left in ${fund.name}`
             : rem < 0
               ? `${fmt(-rem)} over budget`
               : `${fmt(rem)} left`}
@@ -184,7 +184,7 @@ function BudgetSheet({ editing, currency, onClose }: { editing: { c: Category; l
       {c && fund ? (
         <div className="space-y-4 text-sm">
           <p>
-            Paid from {fund.icon} <b>{fund.name}</b>, which has <b className="tabular-nums">{formatMoney(editing!.line!.left, currency)}</b>.
+            Paid from <b>{fund.name}</b>, which has <b className="tabular-nums">{formatMoney(editing!.line!.left, currency)}</b>.
           </p>
           <p className="text-slate-500 dark:text-slate-400">
             What's in the fund is what's left to spend, and anything you don't spend stays for next month. To top it up, add a <b>Transfer</b> into {fund.name}.
