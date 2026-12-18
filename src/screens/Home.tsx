@@ -57,13 +57,27 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
         <MonthPicker month={month} onChange={setMonth} />
 
         <section className="rounded-3xl bg-linear-to-br from-[#162b67] to-[#0f1b48] dark:from-[#1e3a85] dark:to-[#162b67] p-5 text-white shadow-lg shadow-slate-900/25">
-          <p className="text-sm text-[#d8e6fc]">Guilt-free money</p>
-          <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(remaining)}</p>
-          <p className="mt-2 text-sm text-[#d8e6fc]">
-            {income > 0
-              ? `Left of ${fmt(income)} income after ${fmt(toFunds)} moved to funds${spentFromIncome > 0 ? ` and ${fmt(spentFromIncome)} spent` : ''}`
-              : 'No income yet this month'}
-          </p>
+          {totalBudget > 0 ? (
+            <>
+              <p className="text-sm text-[#d8e6fc]">{left >= 0 ? 'Left to spend' : 'Over budget by'}</p>
+              <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(Math.abs(left))}</p>
+              <div className="mt-4">
+                <ProgressBar value={budgetSpent} max={totalBudget} onDark />
+              </div>
+              <p className="mt-2 text-sm text-[#d8e6fc]">
+                {fmt(budgetSpent)} of {fmt(totalBudget)} budgeted
+                {daysLeft > 0 && ` · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-[#d8e6fc]">Spent this month</p>
+              <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(spent)}</p>
+              <button onClick={() => switchTab('/budgets')} className="mt-4 rounded-xl bg-white/15 px-3 py-2 text-sm font-semibold hover:bg-white/25">
+                Set up monthly budgets →
+              </button>
+            </>
+          )}
         </section>
 
         <div className="grid grid-cols-3 gap-3">
@@ -79,27 +93,17 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
           ))}
         </div>
 
-        {totalBudget > 0 ? (
-          <Card className="p-4">
-            <button onClick={() => switchTab('/budgets')} className="block w-full text-left">
-              <div className="flex items-baseline justify-between gap-3">
-                <p className="text-sm text-slate-500 dark:text-slate-400">{left >= 0 ? 'Left to spend in budgets' : 'Over budget by'}</p>
-                <p className={`font-semibold tabular-nums ${left < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>{fmt(Math.abs(left))}</p>
-              </div>
-              <div className="mt-3">
-                <ProgressBar value={budgetSpent} max={totalBudget} />
-              </div>
-              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                {fmt(budgetSpent)} of {fmt(totalBudget)} budgeted
-                {daysLeft > 0 && ` · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`}
-              </p>
-            </button>
-          </Card>
-        ) : (
-          <button onClick={() => switchTab('/budgets')} className="text-sm font-semibold text-accent">
-            Set up monthly budgets →
-          </button>
-        )}
+        <Card className="p-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-sm text-slate-500 dark:text-slate-400">Guilt-free money</p>
+            <p className={`font-semibold tabular-nums ${remaining < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>{fmt(remaining)}</p>
+          </div>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {income > 0
+              ? `Left of ${fmt(income)} income after ${fmt(toFunds)} moved to funds${spentFromIncome > 0 ? ` and ${fmt(spentFromIncome)} spent` : ''}`
+              : 'No income yet this month'}
+          </p>
+        </Card>
 
         {watch.length > 0 && (
           <div>
