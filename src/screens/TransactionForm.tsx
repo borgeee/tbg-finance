@@ -163,9 +163,9 @@ function Form({ existing }: { existing?: Transaction }) {
         )}
 
         {!isTransfer && (
-        <fieldset>
+        <fieldset className="min-w-0">
           <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">Category</legend>
-          <div ref={catBox} className="relative -mx-1 grid max-h-56 grid-cols-4 gap-2 overflow-y-auto overscroll-contain p-1">
+          <div ref={catBox} className="relative -mx-1 grid auto-cols-[calc((100%-2rem)/4.4)] grid-flow-col grid-rows-2 gap-2 overflow-x-auto overscroll-x-contain p-1">
             {catGroups.map(({ category: c, subs }) => {
               const sub = subs.find((s) => s.id === categoryId)
               const selected = c.id === categoryId || !!sub
@@ -215,7 +215,7 @@ function Form({ existing }: { existing?: Transaction }) {
         </fieldset>
         )}
 
-        <fieldset>
+        <fieldset className="min-w-0">
           <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">{isTransfer ? 'From' : 'Account'}</legend>
           {accounts && (
             <AccountPicker
@@ -232,7 +232,7 @@ function Form({ existing }: { existing?: Transaction }) {
         </fieldset>
 
         {isTransfer && (
-          <fieldset>
+          <fieldset className="min-w-0">
             <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">To</legend>
             {accounts && <AccountPicker accounts={accounts} options={toChoices} value={toAccountId} currency={currency} onChange={setToAccountId} />}
             <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Transfers move money between your own accounts. They don't count as income or spending.</p>

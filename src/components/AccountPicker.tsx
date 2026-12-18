@@ -33,17 +33,17 @@ export function AccountPicker({ accounts, options, value, onChange, currency }: 
 
   return (
     <>
-      <div ref={box} className="relative -mx-1 flex max-h-[6.75rem] flex-wrap gap-2 overflow-y-auto overscroll-contain p-1">
+      <div ref={box} className="relative -mx-1 flex gap-2 overflow-x-auto overscroll-x-contain p-1">
         {groups.map(({ bank, funds, direct }) => {
           if (direct)
             return (
-              <button type="button" key={bank.id} onClick={() => onChange(bank.id)} aria-pressed={bank.id === value} className={chip(bank.id === value)}>
+              <button type="button" key={bank.id} onClick={() => onChange(bank.id)} aria-pressed={bank.id === value} className={`${chip(bank.id === value)} shrink-0 whitespace-nowrap`}>
                 {bank.icon} {bank.name}
               </button>
             )
           const picked = funds.find((f) => f.id === value)
           return (
-            <button type="button" key={bank.id} onClick={() => setChoosing(bank)} aria-pressed={!!picked} aria-haspopup="dialog" className={chip(!!picked)}>
+            <button type="button" key={bank.id} onClick={() => setChoosing(bank)} aria-pressed={!!picked} aria-haspopup="dialog" className={`${chip(!!picked)} shrink-0 whitespace-nowrap`}>
               {picked ? `${picked.icon} ${picked.name}` : `${bank.icon} ${bank.name}`}
               <ChevronDown size={14} className="opacity-60" />
             </button>
@@ -83,5 +83,5 @@ export function AccountPicker({ accounts, options, value, onChange, currency }: 
 /** Scrolls a list box so its selected item (aria-pressed) is in view, without moving the page. */
 export function scrollToPicked(box: HTMLElement | null) {
   const picked = box?.querySelector<HTMLElement>('[aria-pressed="true"]')
-  if (box && picked) box.scrollTop = Math.max(0, picked.offsetTop - box.clientHeight / 2 + picked.offsetHeight / 2)
+  if (box && picked) box.scrollLeft = Math.max(0, picked.offsetLeft - box.clientWidth / 2 + picked.offsetWidth / 2)
 }
