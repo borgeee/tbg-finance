@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, ChevronDown, Repeat, Trash2 } from 'lucide-react'
 import { CategoryIcon, Header, Segmented, Sheet, btnPrimary, inputCls } from '../components/ui'
@@ -11,7 +11,7 @@ import { useCurrency } from '../lib/settings'
 import { FREQUENCY_LABEL, runRecurring } from '../lib/recurring'
 import { checkBudgetAlerts } from '../lib/alerts'
 import { fundFor, postable } from '../lib/funds'
-import { AccountPicker } from '../components/AccountPicker'
+import { AccountPicker, scrollToPicked } from '../components/AccountPicker'
 import { groupCategories } from '../lib/categories'
 
 export default function TransactionForm({ id }: { id?: number }) {
@@ -60,6 +60,10 @@ function Form({ existing }: { existing?: Transaction }) {
 
   const visibleCats = categories?.filter((c) => c.kind === type && (!c.archived || c.id === existing?.categoryId)) ?? []
   const catGroups = groupCategories(visibleCats)
+  const catBox = useRef<HTMLDivElement>(null)
+  const catsReady = catGroups.length > 0
+  // When editing, scroll the category list so the chosen one is in view.
+  useEffect(() => scrollToPicked(catBox.current), [catsReady])
   /** The main category whose subcategories are being chosen in the popup. */
   const [choosingCat, setChoosingCat] = useState<Category | null>(null)
   const pickCategory = (c: Category) => {
@@ -161,7 +165,7 @@ function Form({ existing }: { existing?: Transaction }) {
         {!isTransfer && (
         <fieldset>
           <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">Category</legend>
-          <div className="grid grid-cols-4 gap-2">
+          <div ref={catBox} className="relative -mx-1 grid max-h-56 grid-cols-4 gap-2 overflow-y-auto overscroll-contain p-1">
             {catGroups.map(({ category: c, subs }) => {
               const sub = subs.find((s) => s.id === categoryId)
               const selected = c.id === categoryId || !!sub

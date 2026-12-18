@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import type { Account } from '../lib/db'
 import { grouped } from '../lib/funds'
@@ -19,6 +19,9 @@ export function AccountPicker({ accounts, options, value, onChange, currency }: 
   currency: string
 }) {
   const [choosing, setChoosing] = useState<Account | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const hasValue = value !== undefined
+  useEffect(() => scrollToPicked(box.current), [hasValue])
   const balances = useBalances()?.balances
   const allowed = new Set(options.map((a) => a.id))
   const groups = grouped(accounts)
@@ -30,7 +33,7 @@ export function AccountPicker({ accounts, options, value, onChange, currency }: 
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
+      <div ref={box} className="relative -mx-1 flex max-h-[6.75rem] flex-wrap gap-2 overflow-y-auto overscroll-contain p-1">
         {groups.map(({ bank, funds, direct }) => {
           if (direct)
             return (
@@ -75,4 +78,10 @@ export function AccountPicker({ accounts, options, value, onChange, currency }: 
       </Sheet>
     </>
   )
+}
+
+/** Scrolls a list box so its selected item (aria-pressed) is in view, without moving the page. */
+export function scrollToPicked(box: HTMLElement | null) {
+  const picked = box?.querySelector<HTMLElement>('[aria-pressed="true"]')
+  if (box && picked) box.scrollTop = Math.max(0, picked.offsetTop - box.clientHeight / 2 + picked.offsetHeight / 2)
 }

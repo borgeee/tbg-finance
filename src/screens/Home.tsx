@@ -1,6 +1,6 @@
 import { withFullNames } from '../lib/categories'
 import { TransactionRow, entryLook } from '../components/TransactionRow'
-import { Card, CategoryIcon, EmptyState, Header, MonthPicker, ProgressBar, SectionTitle, btnPrimary } from '../components/ui'
+import { Card, CategoryIcon, Segmented, EmptyState, Header, MonthPicker, ProgressBar, SectionTitle, btnPrimary } from '../components/ui'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../lib/db'
 import { lastBackupAt } from '../lib/backup'
@@ -24,6 +24,11 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const txCount = useLiveQuery(() => db.transactions.count(), [])
   const sync = useSyncStatus()
   const [hideBackup, setHideBackup] = useState(() => Number(sessionStorage.getItem('tbg.hideBackupNudge')) > 0)
+  const [view, setView] = useState<HomeView>(() => (localStorage.getItem('tbg.homeView') as HomeView) || 'left')
+  const pickView = (v: HomeView) => {
+    setView(v)
+    localStorage.setItem('tbg.homeView', v)
+  }
   const upcoming = useLiveQuery(() => db.recurring.where('nextDate').between(today(), addDays(today(), 7), true, true).filter((r) => r.active).toArray(), [])
   if (!txs || !categories || !accounts || !bal) return <Header title="TBG Finance" />
 
@@ -39,6 +44,8 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const toFunds = fromIncome.filter((t) => t.type === 'transfer' && !incomeAccounts.has(t.toAccountId!)).reduce((s, t) => s + t.amount, 0)
   const spentFromIncome = fromIncome.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
   const remaining = income - toFunds - spentFromIncome
+  const incomeCount = txs.filter((t) => t.type === 'income').length
+  const expenseCount = txs.filter((t) => t.type === 'expense').length
   // Categories paid from a fund count what's in the fund as what's left (it rolls over).
   const lines = budgetLines(withFullNames(categories), spentBy, bal.accounts, bal.balances)
   const totalBudget = lines.reduce((s, l) => s + l.budget, 0)
@@ -56,10 +63,21 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
       <div className="space-y-5 px-4">
         <MonthPicker month={month} onChange={setMonth} />
 
-        <section className="rounded-3xl bg-linear-to-br from-[#162b67] to-[#0f1b48] dark:from-[#1e3a85] dark:to-[#162b67] p-5 text-white shadow-lg shadow-slate-900/25">
-          {totalBudget > 0 ? (
+        <Segmented
+          value={view}
+          onChange={pickView}
+          options={[
+            { value: 'left', label: 'Budget' },
+            { value: 'income', label: 'Income' },
+            { value: 'free', label: 'Guilt-free' },
+            { value: 'spent', label: 'Spent' },
+          ]}
+        />
+
+        <section className="-mt-2 rounded-3xl bg-linear-to-br from-[#162b67] to-[#0f1b48] dark:from-[#1e3a85] dark:to-[#162b67] p-5 text-white shadow-lg shadow-slate-900/25">
+          {view === 'left' && totalBudget > 0 && (
             <>
-              <p className="text-sm text-[#d8e6fc]">{left >= 0 ? 'Left to spend' : 'Over budget by'}</p>
+              <p className="text-sm text-[#d8e6fc]">{left >= 0 ? 'Budget' : 'Over budget by'}</p>
               <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(Math.abs(left))}</p>
               <div className="mt-4">
                 <ProgressBar value={budgetSpent} max={totalBudget} onDark />
@@ -69,41 +87,46 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
                 {daysLeft > 0 && ` · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`}
               </p>
             </>
-          ) : (
+          )}
+          {view === 'left' && totalBudget === 0 && (
             <>
-              <p className="text-sm text-[#d8e6fc]">Spent this month</p>
-              <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(spent)}</p>
+              <p className="text-sm text-[#d8e6fc]">Budget</p>
+              <p className="mt-1 text-lg font-semibold">No monthly budgets yet</p>
               <button onClick={() => switchTab('/budgets')} className="mt-4 rounded-xl bg-white/15 px-3 py-2 text-sm font-semibold hover:bg-white/25">
                 Set up monthly budgets →
               </button>
             </>
           )}
+          {view === 'income' && (
+            <>
+              <p className="text-sm text-[#d8e6fc]">Income this month</p>
+              <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(income)}</p>
+              <p className="mt-2 text-sm text-[#d8e6fc]">
+                {incomeCount === 0 ? 'No income yet this month' : `${incomeCount} ${incomeCount === 1 ? 'entry' : 'entries'} · ${fmt(toFunds)} moved to funds`}
+              </p>
+            </>
+          )}
+          {view === 'free' && (
+            <>
+              <p className="text-sm text-[#d8e6fc]">Guilt-free</p>
+              <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(remaining)}</p>
+              <p className="mt-2 text-sm text-[#d8e6fc]">
+                {income > 0
+                  ? `Left of ${fmt(income)} income after ${fmt(toFunds)} moved to funds${spentFromIncome > 0 ? ` and ${fmt(spentFromIncome)} spent` : ''}`
+                  : 'No income yet this month'}
+              </p>
+            </>
+          )}
+          {view === 'spent' && (
+            <>
+              <p className="text-sm text-[#d8e6fc]">Spent this month</p>
+              <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(spent)}</p>
+              <p className="mt-2 text-sm text-[#d8e6fc]">
+                {expenseCount === 0 ? 'Nothing spent yet this month' : `${expenseCount} ${expenseCount === 1 ? 'expense' : 'expenses'}`}
+              </p>
+            </>
+          )}
         </section>
-
-        <div className="grid grid-cols-3 gap-3">
-          {[
-            ['Income', income, 'text-positive'],
-            ['To funds', toFunds, ''],
-            ['Spent', spent, ''],
-          ].map(([label, value, cls]) => (
-            <Card key={label as string} className="p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400">{label}</p>
-              <p className={`mt-0.5 truncate font-semibold tabular-nums ${cls}`}>{fmt(value as number)}</p>
-            </Card>
-          ))}
-        </div>
-
-        <Card className="p-4">
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="text-sm text-slate-500 dark:text-slate-400">Guilt-free money</p>
-            <p className={`font-semibold tabular-nums ${remaining < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>{fmt(remaining)}</p>
-          </div>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {income > 0
-              ? `Left of ${fmt(income)} income after ${fmt(toFunds)} moved to funds${spentFromIncome > 0 ? ` and ${fmt(spentFromIncome)} spent` : ''}`
-              : 'No income yet this month'}
-          </p>
-        </Card>
 
         {watch.length > 0 && (
           <div>
@@ -212,3 +235,5 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
     </>
   )
 }
+
+type HomeView = 'left' | 'income' | 'free' | 'spent'
