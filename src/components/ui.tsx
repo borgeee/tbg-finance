@@ -141,3 +141,23 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
 
 /** Names on small tiles: at most 10 characters, then "…". */
 export const tileName = (name: string) => ([...name].length > 10 ? `${[...name].slice(0, 10).join('').trimEnd()}…` : name)
+
+/** A sideways-scrolling row of tiles, running edge to edge of the screen. */
+export const tileRow =
+  'relative -mx-4 grid snap-x auto-cols-[5.25rem] grid-flow-col gap-2.5 overflow-x-auto overscroll-x-contain px-4 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+
+/** One tile (a category or an account on the Add screen). */
+export const tileCls = (on: boolean) =>
+  `relative flex h-[5.5rem] snap-start scroll-ml-4 flex-col items-center justify-center gap-1.5 overflow-hidden rounded-2xl px-2 text-center transition active:scale-95 ${
+    on ? 'glass-tile-on shadow-md shadow-accent/20 ring-2 ring-accent' : 'glass-tile ring-1 ring-white/50 dark:ring-white/10'
+  }`
+
+export function TileFace({ icon, name, under }: { icon: string; name: string; under?: string }) {
+  return (
+    <>
+      <span className="text-[1.65rem] leading-none">{icon}</span>
+      <span className="w-full truncate text-[11px] font-medium leading-tight">{tileName(name)}</span>
+      {under && <span className="-mt-1 w-full truncate text-[10px] leading-tight text-slate-500 dark:text-slate-400">{under}</span>}
+    </>
+  )
+}

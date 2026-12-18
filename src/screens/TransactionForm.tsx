@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, ChevronDown, Repeat, Trash2 } from 'lucide-react'
-import { CategoryIcon, Header, Segmented, Sheet, btnPrimary, inputCls, tileName } from '../components/ui'
+import { CategoryIcon, Header, Segmented, Sheet, btnPrimary, inputCls, TileFace, tileCls, tileRow } from '../components/ui'
 import { db, type Category, type EntryType, type Frequency, type Transaction, removeRecord } from '../lib/db'
 import { today } from '../lib/dates'
 import { useAccounts, useCategories } from '../lib/hooks'
@@ -165,7 +165,7 @@ function Form({ existing, startType }: { existing?: Transaction; startType?: Ent
         {!isTransfer && (
         <fieldset className="min-w-0">
           <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">Category</legend>
-          <div ref={catBox} className="relative -mx-1 grid auto-cols-[calc((100%-2rem)/4.4)] grid-flow-col gap-2 overflow-x-auto overscroll-x-contain p-1">
+          <div ref={catBox} className={tileRow}>
             {catGroups.map(({ category: c, subs }) => {
               const sub = subs.find((s) => s.id === categoryId)
               const selected = c.id === categoryId || !!sub
@@ -177,11 +177,9 @@ function Form({ existing, startType }: { existing?: Transaction; startType?: Ent
                   onClick={() => (subs.length ? setChoosingCat(c) : pickCategory(c))}
                   aria-pressed={selected}
                   aria-haspopup={subs.length ? 'dialog' : undefined}
-                  className={`relative flex flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-center text-xs font-medium ring-2 transition ${selected ? 'glass-tile-on ring-accent' : 'glass-tile ring-transparent'}`}
+                  className={tileCls(selected)}
                 >
-                  <span className="text-2xl leading-none">{shown.icon}</span>
-                  <span className="w-full whitespace-nowrap leading-tight">{tileName(shown.name)}</span>
-                  {sub && <span className="-mt-0.5 truncate text-[10px] leading-tight text-slate-500 dark:text-slate-400">{c.name}</span>}
+                  <TileFace icon={shown.icon} name={shown.name} under={sub ? c.name : undefined} />
                   {subs.length > 0 && <ChevronDown size={12} className="absolute right-1.5 top-1.5 text-slate-400" />}
                 </button>
               )
