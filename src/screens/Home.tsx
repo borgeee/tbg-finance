@@ -63,21 +63,26 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
       <div className="space-y-5 px-4">
         <MonthPicker month={month} onChange={setMonth} />
 
-        <section className="rounded-3xl bg-linear-to-br from-[#4d6bbf]/80 via-[#2a4291]/70 to-[#162b67]/80 p-4 text-white shadow-xl shadow-[#162b67]/30 ring-1 ring-white/20 backdrop-blur-xl">
-          <div role="tablist" className="grid grid-cols-4 gap-1 rounded-xl bg-white/10 p-1">
-            {VIEWS.map(([v, label]) => (
+        <section className="overflow-hidden rounded-3xl bg-linear-to-r from-[#1f3a9a] via-[#3f62c9] to-[#6f95ea] text-white shadow-xl shadow-[#162b67]/30 ring-1 ring-white/20">
+          {/* Folder-style tabs: the chosen one is part of the card, the others sit lighter beside it. */}
+          <div role="tablist" className="grid grid-cols-4">
+            {VIEWS.map(([v, label], i) => (
               <button
                 key={v}
                 role="tab"
                 aria-selected={view === v}
                 onClick={() => pickView(v)}
-                className={`rounded-lg py-1.5 text-xs font-semibold transition ${view === v ? 'bg-white/25 text-white shadow-sm' : 'text-[#d8e6fc]/80 hover:text-white'}`}
+                className={`py-3 text-sm font-semibold transition-colors ${
+                  view === v
+                    ? 'text-white'
+                    : `bg-slate-50 text-[#2f55c4] hover:bg-white dark:bg-[#141f52] dark:text-[#9db3ef] dark:hover:bg-[#1a2760] ${i > 0 && VIEWS[i - 1][0] !== view ? 'border-l border-slate-200 dark:border-white/10' : ''}`
+                }`}
               >
                 {label}
               </button>
             ))}
           </div>
-          <div key={view} className="mt-4 px-1 pb-1 animate-[fade-in_0.2s_ease-out]">
+          <div key={view} className="px-5 pb-5 pt-4 animate-[fade-in_0.2s_ease-out]">
           {view === 'left' && totalBudget > 0 && (
             <>
               <p className="text-sm text-[#d8e6fc]">{left >= 0 ? 'Budget' : 'Over budget by'}</p>
