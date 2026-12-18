@@ -32,6 +32,16 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const income = sumOf(txs, 'income')
   const spent = sumOf(txs, 'expense')
   const spentBy = spendByCategory(txs)
+  // What's left of this month's income: take out what left the accounts it landed in
+  // (transfers to other accounts or funds, and spending paid from them).
+  const incomeAccounts = new Set(txs.filter((t) => t.type === 'income').map((t) => t.accountId))
+  const movedOut = txs.reduce((s, t) => {
+    if (!incomeAccounts.has(t.accountId)) return s
+    if (t.type === 'expense') return s + t.amount
+    if (t.type === 'transfer' && !incomeAccounts.has(t.toAccountId!)) return s + t.amount
+    return s
+  }, 0)
+  const remaining = income - movedOut
   // Categories paid from a fund count what's in the fund as what's left (it rolls over).
   const lines = budgetLines(withFullNames(categories), spentBy, bal.accounts, bal.balances)
   const totalBudget = lines.reduce((s, l) => s + l.budget, 0)
@@ -77,7 +87,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
           {[
             ['Income', income, 'text-positive'],
             ['Spent', spent, ''],
-            ['Net', income - spent, income - spent < 0 ? 'text-rose-600 dark:text-rose-400' : ''],
+            ['Remaining', remaining, remaining < 0 ? 'text-rose-600 dark:text-rose-400' : ''],
           ].map(([label, value, cls]) => (
             <Card key={label as string} className="p-3">
               <p className="text-xs text-slate-500 dark:text-slate-400">{label}</p>
