@@ -16,7 +16,7 @@ export function Toaster() {
       {toasts.map((t) => {
         const Icon = ICON[t.tone]
         return (
-          <div key={t.id} role="status" className="pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-2xl bg-white px-4 py-3 text-sm shadow-lg ring-1 ring-slate-900/10 dark:bg-slate-800 dark:ring-white/10">
+          <div key={t.id} role="status" className="pointer-events-auto flex w-full max-w-md items-start gap-3 glass-bar rounded-2xl px-4 py-3 text-sm shadow-lg ring-1 ring-white/60 dark:ring-white/10">
             <Icon size={18} className={`mt-0.5 shrink-0 ${TONE[t.tone]}`} />
             <p className="flex-1">{t.message}</p>
             <button aria-label="Dismiss" onClick={() => dismissToast(t.id)} className="-m-1 rounded-full p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700">

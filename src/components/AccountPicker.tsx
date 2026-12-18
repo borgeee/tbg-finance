@@ -28,24 +28,32 @@ export function AccountPicker({ accounts, options, value, onChange, currency }: 
     .map((g) => ({ bank: g.account, funds: g.funds.filter((f) => allowed.has(f.id)), direct: allowed.has(g.account.id) && g.funds.length === 0 }))
     .filter((g) => g.direct || g.funds.length > 0)
 
-  const chip = (on: boolean) =>
-    `inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-sm font-medium ring-2 ${on ? 'bg-soft text-on-soft ring-accent' : 'bg-white ring-transparent dark:bg-slate-900'}`
+  // Tiles look and size the same as the category tiles on the Add screen.
+  const tile = (on: boolean) =>
+    `relative flex flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-center text-xs font-medium ring-2 transition ${on ? 'glass-tile-on ring-accent' : 'glass-tile ring-transparent'}`
+  const face = (a: Account, under?: string) => (
+    <>
+      <span className="grid size-9 place-items-center rounded-full bg-slate-500/15 text-lg">{a.icon}</span>
+      <span className="line-clamp-2 leading-tight">{a.name}</span>
+      {under && <span className="-mt-0.5 w-full truncate text-[10px] leading-tight text-slate-500 dark:text-slate-400">{under}</span>}
+    </>
+  )
 
   return (
     <>
-      <div ref={box} className="relative -mx-1 flex gap-2 overflow-x-auto overscroll-x-contain p-1">
+      <div ref={box} className="relative -mx-1 grid auto-cols-[calc((100%-2rem)/4.4)] grid-flow-col gap-2 overflow-x-auto overscroll-x-contain p-1">
         {groups.map(({ bank, funds, direct }) => {
           if (direct)
             return (
-              <button type="button" key={bank.id} onClick={() => onChange(bank.id)} aria-pressed={bank.id === value} className={`${chip(bank.id === value)} shrink-0 whitespace-nowrap`}>
-                {bank.icon} {bank.name}
+              <button type="button" key={bank.id} onClick={() => onChange(bank.id)} aria-pressed={bank.id === value} className={tile(bank.id === value)}>
+                {face(bank)}
               </button>
             )
           const picked = funds.find((f) => f.id === value)
           return (
-            <button type="button" key={bank.id} onClick={() => setChoosing(bank)} aria-pressed={!!picked} aria-haspopup="dialog" className={`${chip(!!picked)} shrink-0 whitespace-nowrap`}>
-              {picked ? `${picked.icon} ${picked.name}` : `${bank.icon} ${bank.name}`}
-              <ChevronDown size={14} className="opacity-60" />
+            <button type="button" key={bank.id} onClick={() => setChoosing(bank)} aria-pressed={!!picked} aria-haspopup="dialog" className={tile(!!picked)}>
+              {picked ? face(picked, bank.name) : face(bank)}
+              <ChevronDown size={12} className="absolute right-1.5 top-1.5 text-slate-400" />
             </button>
           )
         })}

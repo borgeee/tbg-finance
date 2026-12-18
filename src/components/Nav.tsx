@@ -15,11 +15,11 @@ export function BottomNav({ route }: { route: string }) {
       <button
         aria-label="Add transaction"
         onClick={() => navigate('/add')}
-        className="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] right-[max(1rem,calc(50vw-15rem))] z-30 grid size-14 place-items-center rounded-2xl bg-primary text-white shadow-lg shadow-slate-900/25 hover:bg-primary-hover active:scale-95"
+        className="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] right-[max(1rem,calc(50vw-15rem))] z-30 grid size-14 place-items-center rounded-2xl bg-linear-to-br from-[#6d8be0] to-primary text-white shadow-lg shadow-primary/40 ring-1 ring-white/30 transition hover:brightness-110 active:scale-90"
       >
         <Plus size={28} />
       </button>
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+      <nav className="glass-bar fixed inset-x-0 bottom-0 z-30 border-t border-white/60 pb-[env(safe-area-inset-bottom)] dark:border-white/10">
         <ul className="mx-auto grid max-w-lg grid-cols-5">
           {TABS.map(({ path, label, Icon }) => {
             const active = route === path

@@ -46,6 +46,31 @@
     @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
+  /* Soft colour glows behind everything, so the frosted-glass surfaces have something to blur. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(40rem 30rem at 0% 0%, rgb(77 107 191 / 0.35), transparent 70%),
+      radial-gradient(34rem 28rem at 100% 25%, rgb(139 92 246 / 0.22), transparent 70%),
+      radial-gradient(36rem 30rem at 20% 100%, rgb(14 165 233 / 0.2), transparent 70%),
+      #eef2fb;
+  }
+  @media (prefers-color-scheme: dark) {
+    body::before {
+      background:
+        radial-gradient(40rem 30rem at 0% 0%, rgb(77 107 191 / 0.45), transparent 70%),
+        radial-gradient(34rem 28rem at 100% 25%, rgb(139 92 246 / 0.3), transparent 70%),
+        radial-gradient(36rem 30rem at 20% 100%, rgb(14 165 233 / 0.22), transparent 70%),
+        #0a1236;
+    }
+  }
+  body {
+    background: transparent;
+  }
   input[type="date"] {
     color-scheme: light dark;
   }
@@ -55,4 +80,59 @@
   0%, 100% { transform: translateX(0); }
   25% { transform: translateX(-8px); }
   75% { transform: translateX(8px); }
+}
+
+/* Frosted glass: see-through surface that blurs the glow behind it. */
+@utility glass {
+  background-color: rgb(255 255 255 / 0.55);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), 0 8px 24px -12px rgb(15 27 72 / 0.25);
+  @media (prefers-color-scheme: dark) {
+    background-color: rgb(255 255 255 / 0.07);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+  }
+}
+/* Thicker glass for bars and sheets that sit over content. */
+@utility glass-bar {
+  background-color: rgb(241 245 248 / 0.72);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  @media (prefers-color-scheme: dark) {
+    background-color: rgb(14 22 64 / 0.72);
+  }
+}
+/* A light tile on glass (category and account tiles, chips, keys). */
+@utility glass-tile {
+  background-color: rgb(255 255 255 / 0.5);
+  @media (prefers-color-scheme: dark) {
+    background-color: rgb(255 255 255 / 0.06);
+  }
+}
+@utility glass-tile-on {
+  background-color: rgb(255 255 255 / 0.85);
+  @media (prefers-color-scheme: dark) {
+    background-color: rgb(255 255 255 / 0.16);
+  }
+}
+
+/* New screens (like Add transaction) rise in gently. Moves with top, not transform, so fixed bars stay put. */
+@keyframes rise-in {
+  from { opacity: 0; top: 1.5rem; }
+  to { opacity: 1; top: 0; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Popups: frosted but solid enough that what's behind doesn't get in the way of reading. */
+@utility glass-sheet {
+  background-color: rgb(241 245 248 / 0.92);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  @media (prefers-color-scheme: dark) {
+    background-color: rgb(14 22 64 / 0.92);
+  }
 }

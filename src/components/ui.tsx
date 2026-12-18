@@ -1,10 +1,11 @@
+import { createPortal } from 'react-dom'
 import { useEffect, type ReactNode } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
 import { currentMonth, monthLabel, shiftMonth } from '../lib/dates'
 import { goBack } from '../lib/router'
 
 export const inputCls =
-  'w-full rounded-xl bg-slate-100 px-3 py-2.5 text-base outline-none ring-accent placeholder:text-slate-400 focus:ring-2 dark:bg-slate-800'
+  'glass-tile w-full rounded-xl px-3 py-2.5 text-base outline-none ring-1 ring-white/60 placeholder:text-slate-400 focus:ring-2 focus:ring-accent dark:ring-white/10'
 export const btnPrimary =
   'inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 font-semibold text-white shadow-sm hover:bg-primary-hover active:scale-[.98] disabled:opacity-50'
 export const btnSecondary =
@@ -14,7 +15,7 @@ export const btnDanger =
 
 export function Header({ title, back, right }: { title: string; back?: string; right?: ReactNode }) {
   return (
-    <header className="sticky top-0 z-20 flex items-center gap-1 bg-slate-50/90 px-4 pb-3 pt-[max(env(safe-area-inset-top),1rem)] backdrop-blur dark:bg-slate-950/90">
+    <header className="glass-bar sticky top-0 z-20 flex items-center gap-1 px-4 pb-3 pt-[max(env(safe-area-inset-top),1rem)]">
       {back !== undefined && (
         <button aria-label="Back" onClick={() => goBack(back)} className="-ml-2 rounded-full p-2 hover:bg-slate-200 dark:hover:bg-slate-800">
           <ArrowLeft size={22} />
@@ -28,7 +29,7 @@ export function Header({ title, back, right }: { title: string; back?: string; r
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-2xl bg-white shadow-sm ring-1 ring-slate-900/5 dark:bg-slate-900 dark:ring-white/10 ${className}`}>
+    <section className={`glass rounded-2xl ring-1 ring-white/60 dark:ring-white/10 ${className}`}>
       {children}
     </section>
   )
@@ -102,33 +103,34 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
   if (!open) return null
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-xl dark:bg-slate-900 sm:rounded-3xl"
+        className="glass-sheet max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-xl ring-1 ring-white/60 dark:ring-white/10 sm:rounded-3xl"
       >
         <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700 sm:hidden" />
         <h2 className="mb-4 text-lg font-semibold">{title}</h2>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <div className="grid grid-flow-col gap-1 rounded-xl bg-slate-200/70 p-1 dark:bg-slate-800">
+    <div className="glass grid grid-flow-col gap-1 rounded-xl p-1 ring-1 ring-white/60 dark:ring-white/10">
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           onClick={() => onChange(o.value)}
           aria-pressed={value === o.value}
-          className={`rounded-lg py-2 text-sm font-semibold transition ${value === o.value ? 'bg-white shadow-sm dark:bg-slate-950' : 'text-slate-500 dark:text-slate-400'}`}
+          className={`rounded-lg py-2 text-sm font-semibold transition ${value === o.value ? 'glass-tile-on shadow-sm' : 'text-slate-500 dark:text-slate-400'}`}
         >
           {o.label}
         </button>

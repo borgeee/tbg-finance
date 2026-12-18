@@ -49,10 +49,10 @@ export function PinPad({ value, onChange, maxLength, onSubmit, disabled, extraKe
       <p role="alert" className="mt-3 h-5 text-sm font-medium text-rose-600 dark:text-rose-400">{error}</p>
       <div className="mt-4 grid grid-cols-3 gap-x-6 gap-y-4">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
-          <button key={d} type="button" disabled={disabled} onClick={() => press(d)} className={`${key} bg-white shadow-sm ring-1 ring-slate-900/5 dark:bg-slate-900 dark:ring-white/10`}>{d}</button>
+          <button key={d} type="button" disabled={disabled} onClick={() => press(d)} className={`${key} glass ring-1 ring-white/60 dark:ring-white/10`}>{d}</button>
         ))}
         <div className="grid size-[4.5rem] place-items-center">{extraKey}</div>
-        <button type="button" disabled={disabled} onClick={() => press('0')} className={`${key} bg-white shadow-sm ring-1 ring-slate-900/5 dark:bg-slate-900 dark:ring-white/10`}>0</button>
+        <button type="button" disabled={disabled} onClick={() => press('0')} className={`${key} glass ring-1 ring-white/60 dark:ring-white/10`}>0</button>
         <button type="button" aria-label="Delete digit" disabled={disabled || !value} onClick={back} className={`${key} text-slate-500`}>
           <Delete size={26} />
         </button>

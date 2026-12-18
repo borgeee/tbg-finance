@@ -177,7 +177,7 @@ function Form({ existing }: { existing?: Transaction }) {
                   onClick={() => (subs.length ? setChoosingCat(c) : pickCategory(c))}
                   aria-pressed={selected}
                   aria-haspopup={subs.length ? 'dialog' : undefined}
-                  className={`relative flex flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-center text-xs font-medium ring-2 transition ${selected ? 'bg-white ring-accent dark:bg-slate-900' : 'bg-white/60 ring-transparent hover:bg-white dark:bg-slate-900/60 dark:hover:bg-slate-900'}`}
+                  className={`relative flex flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-center text-xs font-medium ring-2 transition ${selected ? 'glass-tile-on ring-accent' : 'glass-tile ring-transparent'}`}
                 >
                   <span className="grid size-9 place-items-center rounded-full text-lg" style={{ backgroundColor: `${shown.color}26` }}>
                     {shown.icon}
@@ -265,7 +265,7 @@ function Form({ existing }: { existing?: Transaction }) {
           )}
         </div>
 
-        <div style={{ bottom: keyboard }} className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-slate-50/95 px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-3 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
+        <div style={{ bottom: keyboard }} className="fixed inset-x-0 bottom-0 z-30 glass-bar border-t border-white/60 px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-3 dark:border-white/10">
           <div className="mx-auto max-w-[30rem]">
             {error && <p role="alert" className="mb-2 text-center text-sm font-medium text-rose-600 dark:text-rose-400">{error}</p>}
             <button type="submit" disabled={saving} className={`${btnPrimary} w-full`}>

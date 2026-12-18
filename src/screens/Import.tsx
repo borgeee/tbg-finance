@@ -334,7 +334,7 @@ export default function Import() {
       </div>
 
       {parsed && parsed.rows.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-slate-50/95 px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-3 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
+        <div className="fixed inset-x-0 bottom-0 z-30 glass-bar border-t border-white/60 px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-3 dark:border-white/10">
           <div className="mx-auto max-w-[30rem]">
             <button disabled={busy || chosen.length === 0} onClick={doImport} className={`${btnPrimary} w-full`}>
               {busy ? 'Importing…' : `Import ${chosen.length} transaction${chosen.length === 1 ? '' : 's'}`}

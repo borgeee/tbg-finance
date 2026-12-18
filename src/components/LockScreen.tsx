@@ -41,7 +41,7 @@ export function LockScreen({ length, onUnlock }: { length: number; onUnlock: () 
   }
 
   return (
-    <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-slate-50 px-6 dark:bg-slate-950">
+    <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center px-6">
       <span className="mb-4 grid size-14 place-items-center rounded-2xl bg-primary text-white shadow-lg shadow-slate-900/25">
         <Lock size={26} />
       </span>

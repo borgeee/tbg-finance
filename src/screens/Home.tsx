@@ -1,6 +1,6 @@
 import { withFullNames } from '../lib/categories'
 import { TransactionRow, entryLook } from '../components/TransactionRow'
-import { Card, CategoryIcon, Segmented, EmptyState, Header, MonthPicker, ProgressBar, SectionTitle, btnPrimary } from '../components/ui'
+import { Card, CategoryIcon, EmptyState, Header, MonthPicker, ProgressBar, SectionTitle, btnPrimary } from '../components/ui'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../lib/db'
 import { lastBackupAt } from '../lib/backup'
@@ -63,18 +63,21 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
       <div className="space-y-5 px-4">
         <MonthPicker month={month} onChange={setMonth} />
 
-        <Segmented
-          value={view}
-          onChange={pickView}
-          options={[
-            { value: 'left', label: 'Budget' },
-            { value: 'income', label: 'Income' },
-            { value: 'free', label: 'Guilt-free' },
-            { value: 'spent', label: 'Spent' },
-          ]}
-        />
-
-        <section className="-mt-2 rounded-3xl bg-linear-to-br from-[#162b67] to-[#0f1b48] dark:from-[#1e3a85] dark:to-[#162b67] p-5 text-white shadow-lg shadow-slate-900/25">
+        <section className="rounded-3xl bg-linear-to-br from-[#4d6bbf]/80 via-[#2a4291]/70 to-[#162b67]/80 p-4 text-white shadow-xl shadow-[#162b67]/30 ring-1 ring-white/20 backdrop-blur-xl">
+          <div role="tablist" className="grid grid-cols-4 gap-1 rounded-xl bg-white/10 p-1">
+            {VIEWS.map(([v, label]) => (
+              <button
+                key={v}
+                role="tab"
+                aria-selected={view === v}
+                onClick={() => pickView(v)}
+                className={`rounded-lg py-1.5 text-xs font-semibold transition ${view === v ? 'bg-white/25 text-white shadow-sm' : 'text-[#d8e6fc]/80 hover:text-white'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div key={view} className="mt-4 px-1 pb-1 animate-[fade-in_0.2s_ease-out]">
           {view === 'left' && totalBudget > 0 && (
             <>
               <p className="text-sm text-[#d8e6fc]">{left >= 0 ? 'Budget' : 'Over budget by'}</p>
@@ -126,6 +129,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
               </p>
             </>
           )}
+          </div>
         </section>
 
         {watch.length > 0 && (
@@ -237,3 +241,10 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
 }
 
 type HomeView = 'left' | 'income' | 'free' | 'spent'
+
+const VIEWS: [HomeView, string][] = [
+  ['left', 'Budget'],
+  ['income', 'Income'],
+  ['free', 'Guilt-free'],
+  ['spent', 'Spent'],
+]
