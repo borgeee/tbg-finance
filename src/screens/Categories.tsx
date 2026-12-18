@@ -1,3 +1,4 @@
+import { useRemembered, useRememberedSet } from '../lib/remember'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronDown, Pencil, Plus } from 'lucide-react'
@@ -17,10 +18,10 @@ type Draft = Partial<Category> & { kind: TxType }
 export default function Categories() {
   const currency = useCurrency()
   const categories = useCategories()
-  const [kind, setKind] = useState<TxType>('expense')
+  const [kind, setKind] = useRemembered<TxType>('categories.kind', 'expense')
   const [draft, setDraft] = useState<Draft | null>(null)
   /** Categories whose subcategories are showing (all collapsed to start). */
-  const [open, setOpen] = useState<Set<number>>(new Set())
+  const [open, setOpen] = useRememberedSet('open.categories')
   const toggle = (id: number) =>
     setOpen((s) => {
       const n = new Set(s)

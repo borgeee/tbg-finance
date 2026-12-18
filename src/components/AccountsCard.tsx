@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRememberedSet } from '../lib/remember'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useBalances } from '../lib/hooks'
 import { grouped } from '../lib/funds'
@@ -10,7 +10,7 @@ import { Card, SectionTitle } from './ui'
 export function AccountsCard({ currency }: { currency: string }) {
   const data = useBalances()
   /** Banks whose funds are showing (all collapsed to start). */
-  const [open, setOpen] = useState<Set<number>>(new Set())
+  const [open, setOpen] = useRememberedSet('open.accountsCard')
   if (!data) return null
   const toggle = (id: number) => setOpen((s) => {
     const n = new Set(s)

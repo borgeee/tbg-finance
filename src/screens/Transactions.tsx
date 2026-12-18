@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useRemembered } from '../lib/remember'
 import { inPickingOrder, withFullNames, withSubs } from '../lib/categories'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Search, X } from 'lucide-react'
@@ -21,18 +21,13 @@ interface Filters {
 }
 
 const EMPTY: Filters = { query: '', type: 'all', categoryId: 0, accountId: 0, allTime: false }
-// Kept outside the component so filters survive opening a transaction and coming back.
-let remembered: Filters = EMPTY
 
 const chip = (on: boolean) =>
   `shrink-0 rounded-full px-3 py-1.5 text-sm font-medium ring-1 ${on ? 'bg-soft text-on-soft ring-accent' : 'glass-tile text-slate-700 ring-white/60 dark:text-slate-300 dark:ring-white/10'}`
 
 export default function Transactions({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
   const currency = useCurrency()
-  const [f, setF] = useState<Filters>(remembered)
-  useEffect(() => {
-    remembered = f
-  }, [f])
+  const [f, setF] = useRemembered<Filters>('activity.filters', EMPTY)
   const set = (patch: Partial<Filters>) => setF((prev) => ({ ...prev, ...patch }))
 
   const monthTxs = useMonthTransactions(month)

@@ -32,7 +32,7 @@ function Form({ existing, startType }: { existing?: Transaction; startType?: Ent
   const currency = useCurrency()
   const categories = useCategories()
   const accounts = useAccounts()
-  const [type, setType] = useState<EntryType>(existing?.type ?? startType ?? 'expense')
+  const [type, setType] = useState<EntryType>(existing?.type ?? startType ?? lastAddType())
   const [amount, setAmount] = useState(existing ? centsToInput(existing.amount) : '')
   const [categoryId, setCategoryId] = useState<number | undefined>(existing?.categoryId)
   const [accountId, setAccountId] = useState<number | undefined>(existing?.accountId)
@@ -77,6 +77,7 @@ function Form({ existing, startType }: { existing?: Transaction; startType?: Ent
 
   const changeType = (t: EntryType) => {
     setType(t)
+    if (!existing) localStorage.setItem(ADD_TYPE_KEY, t)
     setError('')
     if (categories?.find((c) => c.id === categoryId)?.kind !== t) setCategoryId(undefined)
   }
@@ -289,4 +290,11 @@ function useKeyboardHeight() {
     }
   }, [])
   return height
+}
+
+const ADD_TYPE_KEY = 'tbg.addType'
+/** Add transaction opens on the type you used last (Expense, Income or Transfer). */
+function lastAddType(): EntryType {
+  const t = localStorage.getItem(ADD_TYPE_KEY)
+  return t === 'income' || t === 'transfer' ? t : 'expense'
 }

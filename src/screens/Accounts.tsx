@@ -1,3 +1,4 @@
+import { useRememberedSet } from '../lib/remember'
 import { inPickingOrder } from '../lib/categories'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -20,7 +21,7 @@ export default function Accounts() {
   const currency = useCurrency()
   const [draft, setDraft] = useState<Partial<Account> | null>(null)
   /** Banks whose funds are showing (all collapsed to start). */
-  const [open, setOpen] = useState<Set<number>>(new Set())
+  const [open, setOpen] = useRememberedSet('open.accounts')
   const toggle = (id: number) => setOpen((s) => {
     const n = new Set(s)
     n.has(id) ? n.delete(id) : n.add(id)

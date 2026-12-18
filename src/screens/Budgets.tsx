@@ -1,3 +1,4 @@
+import { useRememberedSet } from '../lib/remember'
 import { groupCategories, inPickingOrder, withFullNames } from '../lib/categories'
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
@@ -21,7 +22,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
   const bal = useBalances(monthEnd < today() ? monthEnd : today())
   const [editing, setEditing] = useState<{ c: Category; line?: BudgetLine } | null>(null)
   /** Main categories whose subcategory budgets are showing (all collapsed to start). */
-  const [open, setOpen] = useState<Set<number>>(new Set())
+  const [open, setOpen] = useRememberedSet('open.budgets')
   const toggle = (id: number) =>
     setOpen((s) => {
       const n = new Set(s)
