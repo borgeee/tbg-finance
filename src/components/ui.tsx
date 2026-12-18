@@ -15,7 +15,7 @@ export const btnDanger =
 
 export function Header({ title, back, right }: { title: string; back?: string; right?: ReactNode }) {
   return (
-    <header className="glass-bar sticky top-0 z-20 flex items-center gap-1 px-4 pb-3 pt-[max(env(safe-area-inset-top),1rem)]">
+    <header className="glass-bar sticky top-0 z-20 mb-4 flex items-center gap-1 border-b border-white/60 px-4 pb-3 pt-[max(env(safe-area-inset-top),1rem)] dark:border-white/10">
       {back !== undefined && (
         <button aria-label="Back" onClick={() => goBack(back)} className="-ml-2 rounded-full p-2 hover:bg-slate-200 dark:hover:bg-slate-800">
           <ArrowLeft size={22} />
@@ -138,3 +138,6 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
     </div>
   )
 }
+
+/** Names on small tiles: at most 10 characters, then "…". */
+export const tileName = (name: string) => ([...name].length > 10 ? `${[...name].slice(0, 10).join('').trimEnd()}…` : name)

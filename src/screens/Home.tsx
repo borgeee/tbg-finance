@@ -4,7 +4,7 @@ import { Card, CategoryIcon, EmptyState, Header, MonthPicker, ProgressBar, Secti
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../lib/db'
 import { lastBackupAt } from '../lib/backup'
-import { CloudOff, DatabaseBackup, X } from 'lucide-react'
+import { ArrowLeftRight, CloudOff, DatabaseBackup, X } from 'lucide-react'
 import { hasUnsyncedChanges, isConnected, lastSyncAt, signInAgain, syncAgeLabel, useSyncStatus } from '../lib/sync'
 import { useState } from 'react'
 import { addDays, currentMonth, daysLeftInMonth, dayLabel, today } from '../lib/dates'
@@ -102,7 +102,12 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
           )}
           {view === 'income' && (
             <>
-              <p className="text-sm text-[#d8e6fc]">Income this month</p>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm text-[#d8e6fc]">Income this month</p>
+                <button onClick={() => navigate('/add/transfer')} className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-semibold ring-1 ring-white/20 hover:bg-white/25 active:scale-95">
+                  <ArrowLeftRight size={13} /> Transfer
+                </button>
+              </div>
               <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(income)}</p>
               <p className="mt-2 text-sm text-[#d8e6fc]">
                 {incomeCount === 0 ? 'No income yet this month' : `${incomeCount} ${incomeCount === 1 ? 'entry' : 'entries'} · ${fmt(toFunds)} moved to funds`}

@@ -9,6 +9,7 @@ import Security from './screens/Security'
 import { BottomNav } from './components/Nav'
 import { currentMonth } from './lib/dates'
 import { rememberRoute, useRoute } from './lib/router'
+import type { EntryType } from './lib/db'
 import Accounts from './screens/Accounts'
 import Budgets from './screens/Budgets'
 import Categories from './screens/Categories'
@@ -76,7 +77,8 @@ export default function App() {
   const accountView = route.match(/^\/accounts\/(\d+)$/)
   let screen
   let isTab = true
-  if (route === '/add') (screen = <TransactionForm />), (isTab = false)
+  const add = route.match(/^\/add(?:\/(expense|income|transfer))?$/)
+  if (add) (screen = <TransactionForm startType={add[1] as EntryType | undefined} />), (isTab = false)
   else if (edit) (screen = <TransactionForm id={Number(edit[1])} />), (isTab = false)
   else if (accountView) (screen = <AccountActivity id={Number(accountView[1])} />), (isTab = false)
   else if (route === '/settings/categories') (screen = <Categories />), (isTab = false)
@@ -93,7 +95,7 @@ export default function App() {
   else screen = <Home {...monthProps} />
 
   // Adding or editing a transaction rises in from below.
-  const rises = route === '/add' || !!edit
+  const rises = !!add || !!edit
   if (locked && lock) return <LockScreen length={lock.length} onUnlock={unlock} />
 
   return (

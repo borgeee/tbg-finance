@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, ChevronDown, Repeat, Trash2 } from 'lucide-react'
-import { CategoryIcon, Header, Segmented, Sheet, btnPrimary, inputCls } from '../components/ui'
+import { CategoryIcon, Header, Segmented, Sheet, btnPrimary, inputCls, tileName } from '../components/ui'
 import { db, type Category, type EntryType, type Frequency, type Transaction, removeRecord } from '../lib/db'
 import { today } from '../lib/dates'
 import { useAccounts, useCategories } from '../lib/hooks'
@@ -14,7 +14,7 @@ import { fundFor, postable } from '../lib/funds'
 import { AccountPicker, scrollToPicked } from '../components/AccountPicker'
 import { groupCategories } from '../lib/categories'
 
-export default function TransactionForm({ id }: { id?: number }) {
+export default function TransactionForm({ id, startType }: { id?: number; startType?: EntryType }) {
   // undefined = loading, null = not found / new
   const existing = useLiveQuery(async () => (id ? ((await db.transactions.get(id)) ?? null) : null), [id])
   if (id && existing === undefined) return <Header title="Edit transaction" back="/transactions" />
@@ -25,14 +25,14 @@ export default function TransactionForm({ id }: { id?: number }) {
         <p className="px-4 text-slate-500">This transaction no longer exists.</p>
       </>
     )
-  return <Form key={id ?? 'new'} existing={existing ?? undefined} />
+  return <Form key={id ?? `new-${startType ?? ''}`} existing={existing ?? undefined} startType={startType} />
 }
 
-function Form({ existing }: { existing?: Transaction }) {
+function Form({ existing, startType }: { existing?: Transaction; startType?: EntryType }) {
   const currency = useCurrency()
   const categories = useCategories()
   const accounts = useAccounts()
-  const [type, setType] = useState<EntryType>(existing?.type ?? 'expense')
+  const [type, setType] = useState<EntryType>(existing?.type ?? startType ?? 'expense')
   const [amount, setAmount] = useState(existing ? centsToInput(existing.amount) : '')
   const [categoryId, setCategoryId] = useState<number | undefined>(existing?.categoryId)
   const [accountId, setAccountId] = useState<number | undefined>(existing?.accountId)
@@ -179,10 +179,8 @@ function Form({ existing }: { existing?: Transaction }) {
                   aria-haspopup={subs.length ? 'dialog' : undefined}
                   className={`relative flex flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-center text-xs font-medium ring-2 transition ${selected ? 'glass-tile-on ring-accent' : 'glass-tile ring-transparent'}`}
                 >
-                  <span className="grid size-9 place-items-center rounded-full text-lg" style={{ backgroundColor: `${shown.color}26` }}>
-                    {shown.icon}
-                  </span>
-                  <span className="line-clamp-2 leading-tight">{shown.name}</span>
+                  <span className="text-2xl leading-none">{shown.icon}</span>
+                  <span className="w-full whitespace-nowrap leading-tight">{tileName(shown.name)}</span>
                   {sub && <span className="-mt-0.5 truncate text-[10px] leading-tight text-slate-500 dark:text-slate-400">{c.name}</span>}
                   {subs.length > 0 && <ChevronDown size={12} className="absolute right-1.5 top-1.5 text-slate-400" />}
                 </button>

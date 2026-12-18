@@ -4,7 +4,7 @@ import type { Account } from '../lib/db'
 import { grouped } from '../lib/funds'
 import { useBalances } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
-import { Sheet } from './ui'
+import { Sheet, tileName } from './ui'
 
 /**
  * Account chips that show only banks (and cash, cards). Tapping a bank that has funds opens a
@@ -33,8 +33,8 @@ export function AccountPicker({ accounts, options, value, onChange, currency }: 
     `relative flex flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-center text-xs font-medium ring-2 transition ${on ? 'glass-tile-on ring-accent' : 'glass-tile ring-transparent'}`
   const face = (a: Account, under?: string) => (
     <>
-      <span className="grid size-9 place-items-center rounded-full bg-slate-500/15 text-lg">{a.icon}</span>
-      <span className="line-clamp-2 leading-tight">{a.name}</span>
+      <span className="text-2xl leading-none">{a.icon}</span>
+      <span className="w-full whitespace-nowrap leading-tight">{tileName(a.name)}</span>
       {under && <span className="-mt-0.5 w-full truncate text-[10px] leading-tight text-slate-500 dark:text-slate-400">{under}</span>}
     </>
   )
