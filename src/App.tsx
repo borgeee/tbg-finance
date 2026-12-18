@@ -8,7 +8,7 @@ import Import from './screens/Import'
 import Security from './screens/Security'
 import { BottomNav } from './components/Nav'
 import { currentMonth } from './lib/dates'
-import { useRoute } from './lib/router'
+import { rememberRoute, useRoute } from './lib/router'
 import Accounts from './screens/Accounts'
 import Budgets from './screens/Budgets'
 import Categories from './screens/Categories'
@@ -26,7 +26,11 @@ import Transactions from './screens/Transactions'
 
 export default function App() {
   const route = useRoute()
-  const [month, setMonth] = useState(currentMonth())
+  const [month, setMonthState] = useState(() => sessionStorage.getItem('tbg.month') || currentMonth())
+  const setMonth = (m: string) => {
+    setMonthState(m)
+    sessionStorage.setItem('tbg.month', m)
+  }
   const lockSetting = useLockSetting()
   const lock = lockSetting ? getLock() : null
   // Coming straight back from Google sign-in the user just started: don't ask for the PIN again.
@@ -64,6 +68,7 @@ export default function App() {
 
   useEffect(() => {
     window.scrollTo(0, 0)
+    rememberRoute(route)
   }, [route])
 
   const monthProps = { month, setMonth }

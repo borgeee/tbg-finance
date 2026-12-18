@@ -61,6 +61,7 @@ function Form({ existing }: { existing?: Transaction }) {
   const visibleCats = categories?.filter((c) => c.kind === type && (!c.archived || c.id === existing?.categoryId)) ?? []
   const catGroups = groupCategories(visibleCats)
   const catBox = useRef<HTMLDivElement>(null)
+  const keyboard = useKeyboardHeight()
   const catsReady = catGroups.length > 0
   // When editing, scroll the category list so the chosen one is in view.
   useEffect(() => scrollToPicked(catBox.current), [catsReady])
@@ -142,7 +143,6 @@ function Form({ existing }: { existing?: Transaction }) {
           <div className="flex items-baseline justify-center gap-1">
             <span className="text-3xl font-semibold text-slate-400">{currencySymbol(currency)}</span>
             <input
-              autoFocus={!existing}
               inputMode="decimal"
               enterKeyHint="done"
               value={amount}
@@ -165,7 +165,7 @@ function Form({ existing }: { existing?: Transaction }) {
         {!isTransfer && (
         <fieldset className="min-w-0">
           <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">Category</legend>
-          <div ref={catBox} className="relative -mx-1 grid auto-cols-[calc((100%-2rem)/4.4)] grid-flow-col grid-rows-2 gap-2 overflow-x-auto overscroll-x-contain p-1">
+          <div ref={catBox} className="relative -mx-1 grid auto-cols-[calc((100%-2rem)/4.4)] grid-flow-col gap-2 overflow-x-auto overscroll-x-contain p-1">
             {catGroups.map(({ category: c, subs }) => {
               const sub = subs.find((s) => s.id === categoryId)
               const selected = c.id === categoryId || !!sub
@@ -265,7 +265,7 @@ function Form({ existing }: { existing?: Transaction }) {
           )}
         </div>
 
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-slate-50/95 px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-3 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
+        <div style={{ bottom: keyboard }} className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-slate-50/95 px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-3 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
           <div className="mx-auto max-w-[30rem]">
             {error && <p role="alert" className="mb-2 text-center text-sm font-medium text-rose-600 dark:text-rose-400">{error}</p>}
             <button type="submit" disabled={saving} className={`${btnPrimary} w-full`}>
@@ -276,4 +276,21 @@ function Form({ existing }: { existing?: Transaction }) {
       </form>
     </>
   )
+}
+
+/** How far the on-screen keyboard covers the bottom of the page, so the save button can sit just above it. */
+function useKeyboardHeight() {
+  const [height, setHeight] = useState(0)
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const update = () => setHeight(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)))
+    vv.addEventListener('resize', update)
+    vv.addEventListener('scroll', update)
+    return () => {
+      vv.removeEventListener('resize', update)
+      vv.removeEventListener('scroll', update)
+    }
+  }, [])
+  return height
 }

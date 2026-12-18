@@ -31,3 +31,14 @@ export function goBack(fallback = '/') {
     switchTab(fallback)
   }
 }
+
+const ROUTE_KEY = 'tbg.route'
+
+/** Remember the screen you're on, so reopening or refreshing the app comes back to it. */
+export const rememberRoute = (route: string) => localStorage.setItem(ROUTE_KEY, route)
+
+/** At startup, if the app was opened without a screen in the address, go back to the last one. */
+export function restoreRoute() {
+  const saved = localStorage.getItem(ROUTE_KEY)
+  if (!location.hash.replace(/^#/, '') && saved && saved !== '/') history.replaceState(null, '', `${location.pathname}${location.search}#${saved}`)
+}
