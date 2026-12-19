@@ -192,7 +192,11 @@ function Form({ existing, startType }: { existing?: Transaction; startType?: Ent
           <Sheet open={!!choosingCat} onClose={() => setChoosingCat(null)} title={choosingCat ? `${choosingCat.icon} ${choosingCat.name}: choose one` : ''}>
             <div className="-mx-2 divide-y divide-slate-100 dark:divide-slate-800">
               {choosingCat &&
-                [choosingCat, ...(catGroups.find((g) => g.category.id === choosingCat.id)?.subs ?? [])].map((s) => (
+                [
+                  // The main category itself only when editing a transaction already on it.
+                  ...(existing?.categoryId === choosingCat.id ? [choosingCat] : []),
+                  ...(catGroups.find((g) => g.category.id === choosingCat.id)?.subs ?? []),
+                ].map((s) => (
                   <button
                     type="button"
                     key={s.id}

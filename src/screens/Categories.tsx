@@ -135,7 +135,7 @@ function CategoryForm({ draft, categories, currency, nextOrder, onAddSub, onClos
   const askAboutBudget = !draft.id && !!parent?.budget && parent.kind === 'expense' && !categories.some((c) => c.parentId === parent.id && !c.archived)
   const used = useLiveQuery(() => (draft.id ? db.transactions.where('categoryId').equals(draft.id).count() : 0), [draft.id]) ?? 0
 
-  const save = async (budget?: 'keep' | 'move' | 'remove') => {
+  const save = async (budget?: 'move' | 'remove') => {
     if (!name.trim()) return setError('Give it a name.')
     if (askAboutBudget && !budget) return setAsking(true)
     const data = { name: name.trim(), icon: icon.trim() || '🏷️', color }
@@ -143,7 +143,7 @@ function CategoryForm({ draft, categories, currency, nextOrder, onAddSub, onClos
     else {
       const moved = budget === 'move' && parent?.budget ? { budget: parent.budget } : {}
       await db.categories.add({ ...data, ...moved, kind: draft.kind, order: nextOrder, ...(parent ? { parentId: parent.id } : {}) })
-      if (parent && (budget === 'move' || budget === 'remove')) await db.categories.update(parent.id, { budget: undefined })
+      if (parent && budget) await db.categories.update(parent.id, { budget: undefined })
     }
     onClose()
   }
@@ -154,12 +154,8 @@ function CategoryForm({ draft, categories, currency, nextOrder, onAddSub, onClos
     return (
       <div className="space-y-3">
         <p className="text-sm">
-          {parent.icon} <b>{parent.name}</b> has a {amt} monthly budget. Now that it has subcategories, what should that budget be for?
+          {parent.icon} <b>{parent.name}</b> has a {amt} monthly budget. Budgets go on subcategories, so what should happen to it?
         </p>
-        <button type="button" onClick={() => save('keep')} className={choice}>
-          <span className="font-medium">Keep it for general {parent.name}</span>
-          <span className="text-xs text-slate-500 dark:text-slate-400">Only spending put on {parent.name} itself counts. {name.trim()} gets its own budget.</span>
-        </button>
         <button type="button" onClick={() => save('move')} className={choice}>
           <span className="font-medium">Move it to {name.trim()}</span>
           <span className="text-xs text-slate-500 dark:text-slate-400">{name.trim()} gets the {amt}; {parent.name} has none of its own.</span>

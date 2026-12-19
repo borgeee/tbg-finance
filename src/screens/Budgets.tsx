@@ -40,9 +40,9 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
   const budgeted = groups.map((g) => g.category)
   const groupOf = new Map(groups.map((g) => [g.category.id, g]))
   const edit = (line: BudgetLine) => setEditing({ c: fullName.get(line.c.id) ?? line.c, line })
-  // The same grouping for what has no budget yet: the main category itself and/or some of its subcategories.
+  // The same grouping for what has no budget yet. With subcategories, budgets go on those, not on the main category.
   const unbudgeted = allGroups
-    .map((g) => ({ ...g, unset: [g.category, ...g.subs].filter((c) => !lineOf.has(c.id)) }))
+    .map((g) => ({ ...g, unset: (g.subs.length ? g.subs : [g.category]).filter((c) => !lineOf.has(c.id)) }))
     .filter((g) => g.unset.length > 0)
   const setBudget = (c: Category) => setEditing({ c: fullName.get(c.id) ?? c })
   const total = lines.reduce((s, l) => s + l.budget, 0)
@@ -105,6 +105,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
                     </button>
                     {isOpen && (
                       <div className="border-t border-slate-100 dark:border-slate-800">
+                        {/* Only while the main category still has a budget or fund of its own. */}
                         {g.own && (
                           <div className="pl-10">
                             <LineRow line={g.own} name={`${c.name} (general)`} fmt={fmt} small onClick={() => edit(g.own!)} />
@@ -145,7 +146,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
                     {isOpen && (
                       <div className="divide-y divide-slate-100 border-t border-slate-100 pl-8 dark:divide-slate-800 dark:border-slate-800">
                         {unset.map((x) => (
-                          <UnsetRow key={x.id} c={x} name={x.id === c.id ? `${c.name} (general)` : x.name} spent={spentBy.get(x.id) ?? 0} fmt={fmt} small onClick={() => setBudget(x)} />
+                          <UnsetRow key={x.id} c={x} name={x.name} spent={spentBy.get(x.id) ?? 0} fmt={fmt} small onClick={() => setBudget(x)} />
                         ))}
                       </div>
                     )}
