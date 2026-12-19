@@ -28,6 +28,8 @@ export default function Accounts() {
     return n
   })
   const groups = accounts ? grouped(accounts) : []
+  /** Everything in every account, funds included (the same total as on Insights). */
+  const total = data ? groups.reduce((s, g) => s + (data.totals.get(g.account.id) ?? 0), 0) : 0
 
   const amount = (a: Account, hasFunds: boolean) => {
     const v = (hasFunds ? data?.totals : data?.balances)?.get(a.id) ?? 0
@@ -51,6 +53,12 @@ export default function Accounts() {
         }
       />
       <div className="space-y-3 px-4">
+        {data && groups.length > 0 && (
+          <Card className="flex items-baseline justify-between gap-3 p-4">
+            <span className="font-semibold">Total</span>
+            <span className={`text-lg font-semibold tabular-nums ${total < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>{formatMoney(total, currency)}</span>
+          </Card>
+        )}
         <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
           <SortableList items={groups.map((g) => g.account)} onReorder={reorderAccounts} label={(a) => a.name}>
             {(a) => {
