@@ -47,7 +47,9 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const toFunds = fromIncome.filter((t) => t.type === 'transfer' && !incomeAccounts.has(t.toAccountId!)).reduce((s, t) => s + t.amount, 0)
   const free = guiltFreeExpenses(txs)
   const spentFromIncome = sumOf(txs.filter((t) => free.has(t.id)), 'expense')
-  const remaining = income - toFunds - spentFromIncome
+  /** What was kept as guilt-free money: the income that wasn't moved to other accounts or funds. */
+  const freeTotal = income - toFunds
+  const remaining = freeTotal - spentFromIncome
   // Spent leaves out guilt-free spending, which the Guilt-free tab counts.
   const spentTxs = txs.filter((t) => t.type === 'expense' && !free.has(t.id))
   const spent = sumOf(spentTxs, 'expense')
@@ -148,7 +150,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
               <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(remaining)}</p>
               <p className="mt-2 text-sm text-[#d8e6fc]">
                 {income > 0
-                  ? `Left of ${fmt(income)} funds${spentFromIncome > 0 ? ` · ${fmt(spentFromIncome)} spent` : ''}`
+                  ? `${freeTotal > 0 ? `Left of ${fmt(freeTotal)} guilt-free` : 'All funds moved to accounts'}${spentFromIncome > 0 ? ` · ${fmt(spentFromIncome)} spent` : ''}`
                   : 'No funds yet this month'}
               </p>
             </>
