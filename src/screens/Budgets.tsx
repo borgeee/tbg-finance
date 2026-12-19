@@ -215,6 +215,12 @@ function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Cate
   const c = editing?.c
   const fund = editing?.line?.fund
   const dueDay = saved?.dueDay
+  const [pickingDay, setPickingDay] = useState(false)
+  const pickDay = (day?: number) => {
+    setPickingDay(false)
+    // Tapping the day it already has changes nothing (it would otherwise forget what's been paid).
+    if (c && day !== dueDay) setDue(day)
+  }
   const setDue = (day?: number) => c && db.categories.update(c.id, { dueDay: day, duePaid: day ? lastDueBefore(day) : undefined })
   return (
     <Sheet open={!!c} onClose={onClose} title={c ? `${c.icon} ${c.name}` : ''}>
@@ -224,13 +230,31 @@ function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Cate
             <span className="text-sm font-medium">Show on Home</span>
             <Switch label="Show on Home" on={!!saved?.onHome} onChange={(on) => db.categories.update(c.id, { onHome: on })} />
           </div>
-          <label className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3">
             <span className="text-sm font-medium">Due every month on</span>
-            <select value={dueDay ?? ''} onChange={(e) => setDue(e.target.value ? Number(e.target.value) : undefined)} className={`${inputCls} !w-32`}>
-              <option value="">Not set</option>
-              {Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{ordinal(i + 1)}</option>)}
-            </select>
-          </label>
+            <button type="button" aria-haspopup="dialog" aria-label={`Due every month on: ${dueDay ? ordinal(dueDay) : 'not set'}`} onClick={() => setPickingDay(true)} className={`${inputCls} flex !w-32 items-center justify-between`}>
+              <span className={dueDay ? '' : 'text-slate-500 dark:text-slate-400'}>{dueDay ? ordinal(dueDay) : 'Not set'}</span>
+              <ChevronDown size={18} className="shrink-0 text-slate-400" />
+            </button>
+          </div>
+          <Sheet open={pickingDay} onClose={() => setPickingDay(false)} title="Due every month on">
+            <div className="grid grid-cols-7 gap-1.5">
+              {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                <button
+                  type="button"
+                  key={d}
+                  aria-label={ordinal(d)}
+                  aria-pressed={d === dueDay}
+                  onClick={() => pickDay(d)}
+                  className={`h-11 rounded-xl font-medium tabular-nums transition active:scale-95 ${d === dueDay ? 'bg-primary text-white' : 'glass-tile'}`}
+                >
+                  {d}
+                </button>
+              ))}
+            </div>
+            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">In shorter months, the 29th to 31st move to the last day.</p>
+            {dueDay && <button type="button" onClick={() => pickDay(undefined)} className={`${btnSecondary} mt-3 w-full`}>No due date</button>}
+          </Sheet>
           {dueDay && calendarState().on && (
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Goes to your TBG Finance calendar when you sync, with reminders 7, 3 and 1 days before and on the day. Once it's paid, this month's remaining ones stop.
