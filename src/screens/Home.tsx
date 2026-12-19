@@ -44,7 +44,6 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const toFunds = fromIncome.filter((t) => t.type === 'transfer' && !incomeAccounts.has(t.toAccountId!)).reduce((s, t) => s + t.amount, 0)
   const spentFromIncome = fromIncome.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
   const remaining = income - toFunds - spentFromIncome
-  const incomeCount = txs.filter((t) => t.type === 'income').length
   const expenseCount = txs.filter((t) => t.type === 'expense').length
   // Categories paid from a fund count what's in the fund as what's left (it rolls over).
   const lines = budgetLines(withFullNames(categories), spentBy, bal.accounts, bal.balances)
@@ -114,9 +113,16 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
                 </button>
               </div>
               <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(income)}</p>
-              <p className="mt-2 text-sm text-[#d8e6fc]">
-                {incomeCount === 0 ? 'No income yet this month' : `${incomeCount} ${incomeCount === 1 ? 'entry' : 'entries'} · ${fmt(toFunds)} moved to funds`}
-              </p>
+              <dl className="mt-3 space-y-1 text-sm text-[#d8e6fc]">
+                <div className="flex justify-between gap-3">
+                  <dt>Moved to funds:</dt>
+                  <dd className="font-semibold tabular-nums text-white">{fmt(toFunds)}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt>Balance left:</dt>
+                  <dd className="font-semibold tabular-nums text-white">{fmt(remaining)}</dd>
+                </div>
+              </dl>
             </>
           )}
           {view === 'free' && (
@@ -125,7 +131,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
               <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(remaining)}</p>
               <p className="mt-2 text-sm text-[#d8e6fc]">
                 {income > 0
-                  ? `Left of ${fmt(income)} income after ${fmt(toFunds)} moved to funds${spentFromIncome > 0 ? ` and ${fmt(spentFromIncome)} spent` : ''}`
+                  ? `Left of ${fmt(income)} income${spentFromIncome > 0 ? ` · ${fmt(spentFromIncome)} spent` : ''}`
                   : 'No income yet this month'}
               </p>
             </>
