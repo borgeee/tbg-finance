@@ -1,9 +1,23 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 const keyOf = (key: string) => `tbg.ui.${key}`
 
-/** Sets a remembered value from another screen, before opening the screen that uses it. */
-export const presetRemembered = (key: string, value: unknown) => localStorage.setItem(keyOf(key), JSON.stringify(value))
+const PRESET = 'tbg.preset'
+
+/** Changes a remembered value from outside the screen that uses it, whether or not that screen is open. */
+export function presetRemembered<T>(key: string, initial: T, update: (prev: T) => T) {
+  localStorage.setItem(keyOf(key), JSON.stringify(update(read(keyOf(key), initial))))
+  window.dispatchEvent(new CustomEvent(PRESET, { detail: keyOf(key) }))
+}
+
+function read<T>(storageKey: string, initial: T): T {
+  try {
+    const saved = localStorage.getItem(storageKey)
+    return saved === null ? initial : (JSON.parse(saved) as T)
+  } catch {
+    return initial
+  }
+}
 
 /**
  * Like useState, but the value is saved on this device, so tabs, filters and opened sections
@@ -11,14 +25,14 @@ export const presetRemembered = (key: string, value: unknown) => localStorage.se
  */
 export function useRemembered<T>(key: string, initial: T): [T, (next: T | ((prev: T) => T)) => void] {
   const storageKey = keyOf(key)
-  const [value, setValue] = useState<T>(() => {
-    try {
-      const saved = localStorage.getItem(storageKey)
-      return saved === null ? initial : (JSON.parse(saved) as T)
-    } catch {
-      return initial
+  const [value, setValue] = useState<T>(() => read(storageKey, initial))
+  useEffect(() => {
+    const onPreset = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === storageKey) setValue((prev) => read(storageKey, prev))
     }
-  })
+    window.addEventListener(PRESET, onPreset)
+    return () => window.removeEventListener(PRESET, onPreset)
+  }, [storageKey])
   const set = useCallback(
     (next: T | ((prev: T) => T)) =>
       setValue((prev) => {

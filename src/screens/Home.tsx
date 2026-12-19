@@ -281,7 +281,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
         )}
 
         <div>
-          <SectionTitle action={recent.length > 0 && <button onClick={() => switchTab('/transactions')} className="text-sm font-medium text-accent">See all</button>}>
+          <SectionTitle action={recent.length > 0 && <button onClick={() => openActivity()} className="text-sm font-medium text-accent">See all</button>}>
             Recent
           </SectionTitle>
           <Card className="overflow-hidden">

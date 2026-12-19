@@ -25,9 +25,12 @@ interface Filters {
 const EMPTY: Filters = { query: '', type: 'all', categoryId: 0, accountId: 0, allTime: false }
 const FILTERS_KEY = 'activity.filters'
 
-/** Opens Activity on the chosen month with only what Home's Spent or Guilt-free tab counts. */
-export function openActivity(type: 'spent' | 'free') {
-  presetRemembered(FILTERS_KEY, { ...EMPTY, type } satisfies Filters)
+/**
+ * Opens Activity on All types, or, from View all on Home's Spent or Guilt-free tab, with only
+ * what that tab counts. Other filters are cleared only for those two.
+ */
+export function openActivity(type: 'all' | 'spent' | 'free' = 'all') {
+  presetRemembered<Filters>(FILTERS_KEY, EMPTY, (prev) => ({ ...(type === 'all' ? prev : EMPTY), type }))
   switchTab('/transactions')
 }
 
