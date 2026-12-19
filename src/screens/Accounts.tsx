@@ -1,9 +1,9 @@
 import { useRememberedSet } from '../lib/remember'
-import { inPickingOrder } from '../lib/categories'
+import { groupCategories } from '../lib/categories'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronDown, Pencil, Plus } from 'lucide-react'
-import { Card, Header, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
+import { Check, ChevronDown, Pencil, Plus } from 'lucide-react'
+import { Card, CategoryIcon, Header, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import { db, type Account, type Category, removeRecord } from '../lib/db'
 import { computeBalances, useAccounts, useBalances, useCategories } from '../lib/hooks'
 import { currencySymbol, formatMoney, parseAmount } from '../lib/money'
@@ -226,7 +226,32 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
     onClose()
   }
 
-  const expenseCats = inPickingOrder(categories).filter((c) => c.kind === 'expense' && (!c.archived || c.id === draft.categoryId))
+  const expenseGroups = groupCategories(categories.filter((c) => c.kind === 'expense' && (!c.archived || c.id === draft.categoryId)))
+  const [picking, setPicking] = useState(false)
+  const paysFor = categories.find((c) => c.id === categoryId)
+  /** One row in the "Pays for" popup; no category means the fund isn't linked to any. */
+  const choice = (c: Category | undefined) => {
+    const other = c && linkedTo(c)
+    return (
+      <button
+        type="button"
+        key={c?.id ?? 'none'}
+        aria-pressed={c?.id === categoryId}
+        onClick={() => {
+          setCategoryId(c?.id)
+          setPicking(false)
+        }}
+        className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
+      >
+        <CategoryIcon icon={c?.icon ?? '➖'} size={32} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">{c?.name ?? 'Nothing in particular'}</span>
+          {other && <span className="block truncate text-xs text-slate-500 dark:text-slate-400">Paid from {other.name}</span>}
+        </span>
+        <Check size={18} className={`shrink-0 text-accent ${c?.id === categoryId ? '' : 'invisible'}`} />
+      </button>
+    )
+  }
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); save() }} className="space-y-4">
@@ -243,19 +268,35 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
       </div>
 
       {isFund && (
-        <label className="block">
+        <div>
           <span className={label}>Pays for</span>
-          <select value={categoryId ?? ''} onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : undefined)} className={inputCls}>
-            <option value="">Nothing in particular</option>
-            {expenseCats.map((c) => {
-              const other = linkedTo(c)
-              return <option key={c.id} value={c.id}>{c.icon} {c.name}{other ? ` (now ${other.name})` : ''}</option>
-            })}
-          </select>
+          <button type="button" aria-haspopup="dialog" aria-label={`Pays for: ${paysFor?.name ?? 'Nothing in particular'}`} onClick={() => setPicking(true)} className={`${inputCls} flex items-center gap-2 text-left`}>
+            <span className="min-w-0 flex-1 truncate">{paysFor ? `${paysFor.icon} ${paysFor.name}` : 'Nothing in particular'}</span>
+            <ChevronDown size={18} className="shrink-0 text-slate-400" />
+          </button>
           <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-            Spending in this category is paid from this fund by default, and what's in the fund is what's left to spend. Money you don't spend stays for next month.
+            {paysFor && linkedTo(paysFor)
+              ? `${linkedTo(paysFor)!.name} pays for this now. When you save, this fund takes over.`
+              : "Spending in this category is paid from this fund by default, and what's in the fund is what's left to spend. Money you don't spend stays for next month."}
           </span>
-        </label>
+          <Sheet open={picking} onClose={() => setPicking(false)} title="Pays for">
+            <div className="-mx-2">
+              {choice(undefined)}
+              {expenseGroups.map(({ category: c, subs }) =>
+                subs.length === 0 ? (
+                  choice(c)
+                ) : (
+                  <div key={c.id} className="my-2 border-y border-slate-200 py-2 [&+&]:-mt-2 [&+&]:border-t-0 dark:border-slate-700">
+                    <p className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{c.name}</p>
+                    {/* The main category itself only while this fund is still linked to it. */}
+                    {draft.categoryId === c.id && choice(c)}
+                    {subs.map(choice)}
+                  </div>
+                ),
+              )}
+            </div>
+          </Sheet>
+        </div>
       )}
 
       {hasFunds ? (
