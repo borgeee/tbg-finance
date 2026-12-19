@@ -3,10 +3,11 @@ import { MonthlyChart } from '../components/MonthlyChart'
 import { Card, CategoryIcon, EmptyState, Header, MonthPicker, SectionTitle } from '../components/ui'
 import { db } from '../lib/db'
 import { currentMonth, shiftMonth, shortMonthLabel } from '../lib/dates'
-import { byId, spendByCategory, sumOf, useCategories } from '../lib/hooks'
+import { byId, spendByCategory, sumOf, useAccounts, useCategories } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
 import { useCurrency } from '../lib/settings'
 import { AccountsCard } from '../components/AccountsCard'
+import { IncomeFlowCard } from '../components/IncomeFlowCard'
 import { topLevel } from '../lib/categories'
 
 const MONTHS = 6
@@ -14,9 +15,10 @@ const MONTHS = 6
 export default function Insights({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
   const currency = useCurrency()
   const categories = useCategories()
+  const accounts = useAccounts()
   const first = shiftMonth(month, -(MONTHS - 1))
   const range = useLiveQuery(() => db.transactions.where('date').between(`${first}-01`, `${month}-31`, true, true).toArray(), [first, month])
-  if (!range || !categories) return <Header title="Insights" />
+  if (!range || !categories || !accounts) return <Header title="Insights" />
 
   const catMap = byId(categories)
   const months = Array.from({ length: MONTHS }, (_, i) => shiftMonth(first, i))
@@ -83,6 +85,8 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
             {rows[0] && spent > 0 && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{Math.round((rows[0].amount / spent) * 100)}% of spending</p>}
           </Card>
         </div>
+
+        <IncomeFlowCard txs={txs} categories={categories} accounts={accounts} fmt={fmt} />
 
         <div>
           <SectionTitle>Where it went</SectionTitle>
