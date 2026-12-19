@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { LockScreen } from './components/LockScreen'
 import { Toaster } from './components/Toaster'
-import { checkBudgetAlerts } from './lib/alerts'
+import { checkBudgetAlerts, checkDueReminders } from './lib/alerts'
 import { getLock, useLockSetting } from './lib/lock'
 import Data from './screens/Data'
 import Import from './screens/Import'
@@ -60,6 +60,7 @@ export default function App() {
         whenSynced()
           .then(runRecurring)
           .then((created) => (created > 0 ? checkBudgetAlerts() : undefined))
+          .then(checkDueReminders)
           .catch(console.error)
     }
     run()

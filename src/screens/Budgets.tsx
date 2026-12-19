@@ -1,7 +1,7 @@
 import { useRememberedSet } from '../lib/remember'
 import { groupCategories, withFullNames } from '../lib/categories'
 import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { CalendarPlus, ChevronDown } from 'lucide-react'
 import { Card, CategoryIcon, Header, MonthPicker, ProgressBar, SectionTitle, Sheet, Switch, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import { db, type Category } from '../lib/db'
 import { spendByCategory, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
@@ -11,6 +11,7 @@ import { SortableList } from '../components/SortableList'
 import { reorderCategories } from '../lib/reorder'
 import { budgetLines, type BudgetLine } from '../lib/funds'
 import { today } from '../lib/dates'
+import { calendarLink, lastDueBefore, ordinal, REMIND_DAYS } from '../lib/due'
 import { navigate } from '../lib/router'
 
 export default function Budgets({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
@@ -158,7 +159,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
         )}
       </div>
 
-      <BudgetSheet editing={editing} onHome={!!categories.find((c) => c.id === editing?.c.id)?.onHome} currency={currency} onClose={() => setEditing(null)} />
+      <BudgetSheet editing={editing} saved={categories.find((c) => c.id === editing?.c.id)} currency={currency} onClose={() => setEditing(null)} />
     </>
   )
 }
@@ -209,15 +210,41 @@ function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: 
   )
 }
 
-function BudgetSheet({ editing, onHome, currency, onClose }: { editing: { c: Category; line?: BudgetLine } | null; onHome: boolean; currency: string; onClose: () => void }) {
+function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Category; line?: BudgetLine } | null; saved?: Category; currency: string; onClose: () => void }) {
   const c = editing?.c
   const fund = editing?.line?.fund
+  const dueDay = saved?.dueDay
+  const setDue = (day?: number) => c && db.categories.update(c.id, { dueDay: day, duePaid: day ? lastDueBefore(day) : undefined })
   return (
     <Sheet open={!!c} onClose={onClose} title={c ? `${c.icon} ${c.name}` : ''}>
       {c && editing?.line && (
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <span className="text-sm font-medium">Show on Home</span>
-          <Switch label="Show on Home" on={onHome} onChange={(on) => db.categories.update(c.id, { onHome: on })} />
+        <div className="mb-4 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-medium">Show on Home</span>
+            <Switch label="Show on Home" on={!!saved?.onHome} onChange={(on) => db.categories.update(c.id, { onHome: on })} />
+          </div>
+          <label className="flex items-center justify-between gap-3">
+            <span className="text-sm font-medium">Due every month on</span>
+            <select value={dueDay ?? ''} onChange={(e) => setDue(e.target.value ? Number(e.target.value) : undefined)} className={`${inputCls} !w-32`}>
+              <option value="">Not set</option>
+              {Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{ordinal(i + 1)}</option>)}
+            </select>
+          </label>
+          {dueDay && (
+            <div>
+              <p className="mb-1.5 text-sm font-medium">Add to Google Calendar</p>
+              <div className="grid grid-cols-2 gap-2">
+                {REMIND_DAYS.map((n) => (
+                  <a key={n} href={calendarLink(c, dueDay, n)} target="_blank" rel="noreferrer" className={`${btnSecondary} !px-2 !py-2 text-sm`}>
+                    <CalendarPlus size={16} /> {n === 0 ? 'Due day' : n === 1 ? '1 day before' : `${n} days before`}
+                  </a>
+                ))}
+              </div>
+              <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                Tap each reminder you want, then Save in Google Calendar. It repeats every month, even when this app is closed.
+              </p>
+            </div>
+          )}
         </div>
       )}
       {c && fund ? (

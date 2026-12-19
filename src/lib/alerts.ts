@@ -1,6 +1,7 @@
 import { withFullNames } from './categories'
 import { useSyncExternalStore } from 'react'
 import { db } from './db'
+import { dueLabel, loadDueSoon, REMIND_DAYS } from './due'
 import { currentMonth, monthRange } from './dates'
 import { spendByCategory } from './hooks'
 import { formatMoney } from './money'
@@ -51,6 +52,23 @@ async function notifyPhone(title: string, body: string, tag: string) {
   const reg = await navigator.serviceWorker?.getRegistration()
   if (reg) await reg.showNotification(title, options)
   else new Notification(title, options)
+}
+
+/** When the app opens: reminds about unpaid bills 7, 3 and 1 days before they're due and on the day, once each. */
+export async function checkDueReminders() {
+  const key = 'tbg.due.sent'
+  const sent: string[] = JSON.parse(localStorage.getItem(key) ?? '[]')
+  for (const d of await loadDueSoon()) {
+    if (d.days < 0) continue
+    const step = Math.min(...REMIND_DAYS.filter((n) => n >= d.days))
+    const id = `${d.c.id}:${d.date}:${step}`
+    if (sent.includes(id)) continue
+    sent.push(id)
+    const title = `${d.c.icon} ${d.c.name}`
+    showToast(`${title}: ${dueLabel(d)}`, 'warning', 8000)
+    notifyPhone(title, dueLabel(d), `due-${d.c.id}`).catch(() => {})
+  }
+  localStorage.setItem(key, JSON.stringify(sent.slice(-100)))
 }
 
 /**

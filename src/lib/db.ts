@@ -27,6 +27,10 @@ export interface Category extends Synced {
   parentId?: number
   /** Its budget is shown on Home. */
   onHome?: boolean
+  /** Day of the month it's due (1-31), for reminders. */
+  dueDay?: number
+  /** Latest due date already settled (YYYY-MM-DD), when marked paid by hand. */
+  duePaid?: string
 }
 
 export interface Account extends Synced {
