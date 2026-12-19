@@ -11,9 +11,11 @@ import { addDays, currentMonth, daysLeftInMonth, dayLabel, today } from '../lib/
 import { byId, sortTransactions, spendByCategory, sumOf, useAccounts, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
 import { budgetLines } from '../lib/funds'
 import { dueLabel, loadDueSoon } from '../lib/due'
+import { guiltFreeExpenses } from '../lib/guiltFree'
 import { formatMoney } from '../lib/money'
 import { navigate, switchTab } from '../lib/router'
 import { useCurrency } from '../lib/settings'
+import { openActivity } from './Transactions'
 
 export default function Home({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
   const currency = useCurrency()
@@ -37,16 +39,19 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const catMap = byId(categories)
   const accMap = byId(accounts)
   const income = sumOf(txs, 'income')
-  const spent = sumOf(txs, 'expense')
   const spentBy = spendByCategory(txs)
   // What's left of this month's income: take out what left the accounts it landed in
   // (transfers to other accounts or funds, and spending paid from them).
   const incomeAccounts = new Set(txs.filter((t) => t.type === 'income').map((t) => t.accountId))
   const fromIncome = txs.filter((t) => incomeAccounts.has(t.accountId))
   const toFunds = fromIncome.filter((t) => t.type === 'transfer' && !incomeAccounts.has(t.toAccountId!)).reduce((s, t) => s + t.amount, 0)
-  const spentFromIncome = fromIncome.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
+  const free = guiltFreeExpenses(txs)
+  const spentFromIncome = sumOf(txs.filter((t) => free.has(t.id)), 'expense')
   const remaining = income - toFunds - spentFromIncome
-  const expenseCount = txs.filter((t) => t.type === 'expense').length
+  // Spent leaves out guilt-free spending, which the Guilt-free tab counts.
+  const spentTxs = txs.filter((t) => t.type === 'expense' && !free.has(t.id))
+  const spent = sumOf(spentTxs, 'expense')
+  const expenseCount = spentTxs.length
   // Categories paid from a fund count what's in the fund as what's left (it rolls over).
   const lines = budgetLines(categories, spentBy, bal.accounts, bal.balances)
   const totalBudget = lines.reduce((s, l) => s + l.budget, 0)
@@ -134,7 +139,12 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
           )}
           {view === 'free' && (
             <>
-              <p className="text-sm text-[#d8e6fc]">Guilt-free</p>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm text-[#d8e6fc]">Guilt-free</p>
+                <button onClick={() => openActivity('free')} aria-label="View all guilt-free" className="rounded-lg bg-white/15 px-2.5 py-1 text-xs font-semibold ring-1 ring-white/20 hover:bg-white/25 active:scale-95">
+                  View all
+                </button>
+              </div>
               <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(remaining)}</p>
               <p className="mt-2 text-sm text-[#d8e6fc]">
                 {income > 0
@@ -145,7 +155,12 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
           )}
           {view === 'spent' && (
             <>
-              <p className="text-sm text-[#d8e6fc]">Spent this month</p>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm text-[#d8e6fc]">Spent this month</p>
+                <button onClick={() => openActivity('spent')} aria-label="View all spent" className="rounded-lg bg-white/15 px-2.5 py-1 text-xs font-semibold ring-1 ring-white/20 hover:bg-white/25 active:scale-95">
+                  View all
+                </button>
+              </div>
               <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(spent)}</p>
               <p className="mt-2 text-sm text-[#d8e6fc]">
                 {expenseCount === 0 ? 'Nothing spent yet this month' : `${expenseCount} ${expenseCount === 1 ? 'expense' : 'expenses'}`}

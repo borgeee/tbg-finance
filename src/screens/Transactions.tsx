@@ -1,4 +1,4 @@
-import { useRemembered } from '../lib/remember'
+import { presetRemembered, useRemembered } from '../lib/remember'
 import { inPickingOrder, withFullNames, withSubs } from '../lib/categories'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Search, X } from 'lucide-react'
@@ -8,19 +8,28 @@ import { db, type EntryType, type Transaction } from '../lib/db'
 import { dayLabel } from '../lib/dates'
 import { byId, sortTransactions, sumOf, useAccounts, useCategories, useMonthTransactions } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
-import { navigate } from '../lib/router'
+import { navigate, switchTab } from '../lib/router'
 import { useCurrency } from '../lib/settings'
 import { grouped } from '../lib/funds'
+import { guiltFreeExpenses } from '../lib/guiltFree'
 
 interface Filters {
   query: string
-  type: EntryType | 'all'
+  /** 'spent' and 'free' split the expenses the way Home's Spent and Guilt-free tabs do. */
+  type: EntryType | 'all' | 'spent' | 'free'
   categoryId: number | 0
   accountId: number | 0
   allTime: boolean
 }
 
 const EMPTY: Filters = { query: '', type: 'all', categoryId: 0, accountId: 0, allTime: false }
+const FILTERS_KEY = 'activity.filters'
+
+/** Opens Activity on the chosen month with only what Home's Spent or Guilt-free tab counts. */
+export function openActivity(type: 'spent' | 'free') {
+  presetRemembered(FILTERS_KEY, { ...EMPTY, type } satisfies Filters)
+  switchTab('/transactions')
+}
 
 const chip = (on: boolean) =>
   `shrink-0 rounded-full px-3 py-1.5 text-sm font-medium ring-1 ${on ? 'bg-soft text-on-soft ring-accent' : 'glass-tile text-slate-700 ring-white/60 dark:text-slate-300 dark:ring-white/10'}`
@@ -30,7 +39,7 @@ const pillWidth = 'pill-arrow w-[8.25rem] pr-7 overflow-hidden text-ellipsis whi
 
 export default function Transactions({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
   const currency = useCurrency()
-  const [f, setF] = useRemembered<Filters>('activity.filters', EMPTY)
+  const [f, setF] = useRemembered<Filters>(FILTERS_KEY, EMPTY)
   const set = (patch: Partial<Filters>) => setF((prev) => ({ ...prev, ...patch }))
 
   const monthTxs = useMonthTransactions(month)
@@ -46,8 +55,12 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
   const q = f.query.trim().toLowerCase()
   // Filtering by a bank includes its funds.
   const accSet = f.accountId ? new Set([f.accountId, ...accounts.filter((a) => a.parentId === f.accountId).map((a) => a.id)]) : undefined
+  const split = f.type === 'spent' || f.type === 'free'
+  const free = split ? guiltFreeExpenses(source) : null
+  const kind = split ? 'expense' : f.type
   const filtered = source.filter((t) => {
-    if (f.type !== 'all' && t.type !== f.type) return false
+    if (kind !== 'all' && t.type !== kind) return false
+    if (free && free.has(t.id) !== (f.type === 'free')) return false
     if (catSet && !catSet.has(t.categoryId)) return false
     if (accSet && !accSet.has(t.accountId) && !(t.toAccountId !== undefined && accSet.has(t.toAccountId))) return false
     if (!q) return true
@@ -55,7 +68,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
     return hay.includes(q)
   })
   const active = f.query || f.type !== 'all' || f.categoryId || f.accountId
-  const filterable = inPickingOrder(categories).filter((c) => (f.type === 'all' || c.kind === f.type) && (!c.archived || c.id === f.categoryId))
+  const filterable = inPickingOrder(categories).filter((c) => (kind === 'all' || c.kind === kind) && (!c.archived || c.id === f.categoryId))
 
   const groups: { date: string; items: Transaction[] }[] = []
   for (const t of sortTransactions(filtered)) {
@@ -89,7 +102,9 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
           <button className={`${chip(f.allTime)} w-[8.25rem]`} aria-pressed={f.allTime} onClick={() => set({ allTime: !f.allTime })}>All time</button>
           <select aria-label="Type" className={`${chip(f.type !== 'all')} ${pillWidth}`} value={f.type} onChange={(e) => set({ type: e.target.value as Filters['type'], categoryId: 0 })}>
             <option value="all">All types</option>
-            <option value="expense">Expenses</option>
+            <option value="expense">All expenses</option>
+            <option value="spent">Spent</option>
+            <option value="free">Guilt-free</option>
             <option value="income">Income</option>
             <option value="transfer">Transfers</option>
           </select>

@@ -1,11 +1,16 @@
 import { useCallback, useState } from 'react'
 
+const keyOf = (key: string) => `tbg.ui.${key}`
+
+/** Sets a remembered value from another screen, before opening the screen that uses it. */
+export const presetRemembered = (key: string, value: unknown) => localStorage.setItem(keyOf(key), JSON.stringify(value))
+
 /**
  * Like useState, but the value is saved on this device, so tabs, filters and opened sections
  * stay as you left them after leaving a screen, refreshing or reopening the app.
  */
 export function useRemembered<T>(key: string, initial: T): [T, (next: T | ((prev: T) => T)) => void] {
-  const storageKey = `tbg.ui.${key}`
+  const storageKey = keyOf(key)
   const [value, setValue] = useState<T>(() => {
     try {
       const saved = localStorage.getItem(storageKey)
