@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Bell, ChevronRight, Cloud, DatabaseBackup, HardDrive, Lock, Repeat, Tags, Wallet } from 'lucide-react'
-import { Card, Header, SectionTitle, inputCls } from '../components/ui'
+import { Card, Header, SectionTitle, inputCls, Switch } from '../components/ui'
 import { navigate } from '../lib/router'
 import { alertsEnabled, phoneNotificationsOn, setAlertsEnabled, setPhoneNotifications, useAlertSettings } from '../lib/alerts'
 import { lastBackupAt } from '../lib/backup'
@@ -168,19 +168,5 @@ export default function Settings() {
         <p className="pb-4 text-center text-xs text-slate-400">TBG Finance v{__APP_VERSION__}</p>
       </div>
     </>
-  )
-}
-
-function Switch({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label: string }) {
-  return (
-    <button
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      onClick={() => onChange(!on)}
-      className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-primary' : 'bg-slate-300 dark:bg-slate-700'}`}
-    >
-      <span className={`absolute top-0.5 size-6 rounded-full bg-white shadow transition-all ${on ? 'left-[1.375rem]' : 'left-0.5'}`} />
-    </button>
   )
 }

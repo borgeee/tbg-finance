@@ -1,4 +1,4 @@
-import { withFullNames } from '../lib/categories'
+import { groupCategories } from '../lib/categories'
 import { TransactionRow, entryLook } from '../components/TransactionRow'
 import { Card, CategoryIcon, EmptyState, Header, MonthPicker, ProgressBar, SectionTitle, btnPrimary } from '../components/ui'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -32,7 +32,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const upcoming = useLiveQuery(() => db.recurring.where('nextDate').between(today(), addDays(today(), 7), true, true).filter((r) => r.active).toArray(), [])
   if (!txs || !categories || !accounts || !bal) return <Header title="TBG Finance" />
 
-  const catMap = byId(withFullNames(categories))
+  const catMap = byId(categories)
   const accMap = byId(accounts)
   const income = sumOf(txs, 'income')
   const spent = sumOf(txs, 'expense')
@@ -46,13 +46,18 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const remaining = income - toFunds - spentFromIncome
   const expenseCount = txs.filter((t) => t.type === 'expense').length
   // Categories paid from a fund count what's in the fund as what's left (it rolls over).
-  const lines = budgetLines(withFullNames(categories), spentBy, bal.accounts, bal.balances)
+  const lines = budgetLines(categories, spentBy, bal.accounts, bal.balances)
   const totalBudget = lines.reduce((s, l) => s + l.budget, 0)
   const budgetSpent = lines.reduce((s, l) => s + l.spent, 0)
   const left = totalBudget - budgetSpent
   const daysLeft = daysLeftInMonth(month)
   const ratio = (l: (typeof lines)[number]) => (l.budget > 0 ? l.spent / l.budget : l.spent > 0 ? Infinity : 0)
-  const watch = [...lines].sort((a, b) => ratio(b) - ratio(a)).slice(0, 4)
+  // The budgets switched on for Home, in the Budgets order. Until any are, the four closest to their limit.
+  const lineOf = new Map(lines.map((l) => [l.c.id, l]))
+  const picked = groupCategories(categories)
+    .flatMap((g) => [g.category, ...g.subs])
+    .flatMap((c) => (c.onHome && lineOf.has(c.id) ? [lineOf.get(c.id)!] : []))
+  const watch = picked.length > 0 ? picked : [...lines].sort((a, b) => ratio(b) - ratio(a)).slice(0, 4)
   const recent = sortTransactions(txs).slice(0, 6)
   const fmt = (c: number) => formatMoney(c, currency)
 

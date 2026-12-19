@@ -2,7 +2,7 @@ import { useRememberedSet } from '../lib/remember'
 import { groupCategories, withFullNames } from '../lib/categories'
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { Card, CategoryIcon, Header, MonthPicker, ProgressBar, SectionTitle, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
+import { Card, CategoryIcon, Header, MonthPicker, ProgressBar, SectionTitle, Sheet, Switch, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import { db, type Category } from '../lib/db'
 import { spendByCategory, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
 import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/money'
@@ -158,7 +158,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
         )}
       </div>
 
-      <BudgetSheet editing={editing} currency={currency} onClose={() => setEditing(null)} />
+      <BudgetSheet editing={editing} onHome={!!categories.find((c) => c.id === editing?.c.id)?.onHome} currency={currency} onClose={() => setEditing(null)} />
     </>
   )
 }
@@ -209,11 +209,17 @@ function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: 
   )
 }
 
-function BudgetSheet({ editing, currency, onClose }: { editing: { c: Category; line?: BudgetLine } | null; currency: string; onClose: () => void }) {
+function BudgetSheet({ editing, onHome, currency, onClose }: { editing: { c: Category; line?: BudgetLine } | null; onHome: boolean; currency: string; onClose: () => void }) {
   const c = editing?.c
   const fund = editing?.line?.fund
   return (
     <Sheet open={!!c} onClose={onClose} title={c ? `${c.icon} ${c.name}` : ''}>
+      {c && editing?.line && (
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <span className="text-sm font-medium">Show on Home</span>
+          <Switch label="Show on Home" on={onHome} onChange={(on) => db.categories.update(c.id, { onHome: on })} />
+        </div>
+      )}
       {c && fund ? (
         <div className="space-y-4 text-sm">
           <p>
