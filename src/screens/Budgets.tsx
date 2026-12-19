@@ -11,6 +11,7 @@ import { SortableList } from '../components/SortableList'
 import { reorderCategories } from '../lib/reorder'
 import { budgetLines, type BudgetLine } from '../lib/funds'
 import { today } from '../lib/dates'
+import { calendarState } from '../lib/calendar'
 import { calendarLink, lastDueBefore, ordinal, REMIND_DAYS } from '../lib/due'
 import { navigate } from '../lib/router'
 
@@ -230,7 +231,12 @@ function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Cate
               {Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{ordinal(i + 1)}</option>)}
             </select>
           </label>
-          {dueDay && (
+          {dueDay && calendarState().on && (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Goes to your TBG Finance calendar when you sync, with reminders 7, 3 and 1 days before and on the day. Once it's paid, this month's remaining ones stop.
+            </p>
+          )}
+          {dueDay && !calendarState().on && (
             <div>
               <p className="mb-1.5 text-sm font-medium">Add to Google Calendar</p>
               <div className="grid grid-cols-2 gap-2">
@@ -241,7 +247,9 @@ function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Cate
                 ))}
               </div>
               <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                Tap each reminder you want, then Save in Google Calendar. It repeats every month, even when this app is closed.
+                Tap each reminder you want, then Save in Google Calendar. It repeats every month, even when this app is closed. Or{' '}
+                <button type="button" onClick={() => navigate('/settings/sync')} className="font-semibold text-accent">connect Google Calendar</button>{' '}
+                to add them all at once and stop them when paid.
               </p>
             </div>
           )}

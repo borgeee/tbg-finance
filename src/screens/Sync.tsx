@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AlertTriangle, Cloud, CloudOff, FolderLock, RefreshCw, Smartphone, Timer } from 'lucide-react'
-import { Card, Header, Sheet, btnDanger, btnPrimary, btnSecondary } from '../components/ui'
+import { AlertTriangle, CalendarClock, Cloud, CloudOff, FolderLock, RefreshCw, Smartphone, Timer } from 'lucide-react'
+import { Card, Header, Sheet, Switch, btnDanger, btnPrimary, btnSecondary } from '../components/ui'
 import { db } from '../lib/db'
-import { accountEmail, getToken } from '../lib/google'
-import { connect, disconnect, isConnected, lastSyncAt, signInAgain, syncAgeLabel, syncNow, useSyncStatus, type SyncMode } from '../lib/sync'
+import { accountEmail, getToken, hasCalendarAccess } from '../lib/google'
+import { calendarError, calendarState } from '../lib/calendar'
+import { connect, connectCalendar, disconnect, disconnectCalendar, isConnected, lastSyncAt, signInAgain, syncAgeLabel, syncNow, useSyncStatus, type SyncMode } from '../lib/sync'
 import { showToast } from '../lib/toast'
 
 export default function SyncScreen() {
@@ -32,6 +33,32 @@ export default function SyncScreen() {
     await syncNow(mode)
     setBusy(false)
     showToast(mode === 'useDrive' ? 'This device now has your Google Drive data.' : 'Google Drive now has this device’s data.', 'success')
+  }
+
+  const cal = calendarState()
+  const signedIn = !!getToken()
+  const calendarLine = !cal.on
+    ? 'Adds your bills with a due day, and notifies you 7, 3 and 1 days before and on the day, even when this app is closed.'
+    : calendarError()
+      ? calendarError()
+      : signedIn && !hasCalendarAccess()
+        ? 'Google still needs your permission.'
+        : !signedIn
+          ? 'On. Updates the next time you sync.'
+          : 'On. When a bill is paid, this month’s remaining reminders stop.'
+  const calendarTrouble = cal.on && (!!calendarError() || (signedIn && !hasCalendarAccess()))
+
+  const toggleCalendar = async (on: boolean) => {
+    if (!on && !confirm('Turn off calendar reminders? This deletes the TBG Finance calendar and the reminders in it. Your other calendars are not affected.')) return
+    if (!on && cal.id && !getToken()) return showToast('Tap Sync now to sign in first, then turn this off.', 'warning')
+    setBusy(true)
+    try {
+      await (on ? connectCalendar() : disconnectCalendar())
+    } catch (e) {
+      showToast(`Couldn't update Google Calendar: ${(e as Error).message}`, 'error', 8000)
+    } finally {
+      setBusy(false)
+    }
   }
 
   const doDisconnect = async () => {
@@ -114,6 +141,23 @@ export default function SyncScreen() {
         <p className="px-1 text-sm text-slate-500 dark:text-slate-400">
           Syncs automatically when you open the app and a few seconds after each change. If two devices change the same entry, the most recent change is kept.
         </p>
+
+        <Card className="space-y-3 p-5">
+          <div className="flex items-center gap-3">
+            <CalendarClock size={20} className="shrink-0 text-accent" />
+            <span className="flex-1 font-medium">Bill reminders in Google Calendar</span>
+            <Switch label="Bill reminders in Google Calendar" on={cal.on} onChange={(on) => !busy && phase !== 'syncing' && toggleCalendar(on)} />
+          </div>
+          <p className={`text-sm ${calendarTrouble ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}>{calendarLine}</p>
+          {cal.on && signedIn && !hasCalendarAccess() && (
+            <button onClick={() => toggleCalendar(true)} className={`${btnSecondary} w-full`}>Allow in Google</button>
+          )}
+          {!cal.on && (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              The app makes its own TBG Finance calendar. It can't see or change your other calendars.
+            </p>
+          )}
+        </Card>
 
         <button onClick={() => setDisconnectOpen(true)} className={`${btnSecondary} w-full`}>
           Disconnect

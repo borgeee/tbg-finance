@@ -10,6 +10,7 @@
 import { useSyncExternalStore } from 'react'
 import { changeEvents, db, type Account, type Category, type Deletion, type Recurring, type SyncTable, type Transaction } from './db'
 import * as google from './google'
+import { calendarState, deleteCalendar, ensureCalendar, resetCalendar, setCalendarError, setCalendarState, syncCalendar, type CalendarState } from './calendar'
 import { getCurrency, setCurrency } from './settings'
 import { showToast } from './toast'
 
@@ -33,6 +34,7 @@ interface SyncFile extends SyncData {
   version: 1
   savedAt: number
   currency: string
+  calendar?: CalendarState
 }
 
 const EMPTY: SyncData = { categories: [], accounts: [], recurring: [], transactions: [], deletions: [] }
@@ -331,10 +333,22 @@ async function doSync(mode?: SyncMode) {
 
     if (mode === 'useDrive' && remote?.currency) setCurrency(remote.currency)
     const currency = getCurrency()
-    if (!remote || contentKey(remote, remote.currency) !== contentKey(merged, currency)) {
-      const out: SyncFile = { app: 'tbg-finance-sync', version: 1, savedAt: Date.now(), currency, ...merged }
+    if (remote?.calendar && remote.calendar.at > calendarState().at) setCalendarState(remote.calendar)
+    // A calendar problem never stops the data from syncing; it's shown beside the reminders switch instead.
+    let calendarProblem = ''
+    const tryCalendar = (step: () => Promise<void>) =>
+      step().catch((e) => {
+        calendarProblem = (e as Error).message
+      })
+    await tryCalendar(ensureCalendar)
+    const calendar = calendarState().at ? calendarState() : undefined
+    if (!remote || stable(remote.calendar) !== stable(calendar) || contentKey(remote, remote.currency) !== contentKey(merged, currency)) {
+      const out: SyncFile = { app: 'tbg-finance-sync', version: 1, savedAt: Date.now(), currency, ...(calendar ? { calendar } : {}), ...merged }
       await google.uploadSyncFile(file?.id ?? null, JSON.stringify(out))
     }
+
+    if (!calendarProblem) await tryCalendar(syncCalendar)
+    setCalendarError(calendarProblem)
 
     localStorage.setItem(KEYS.last, String(Date.now()))
     localStorage.removeItem(KEYS.force)
@@ -410,6 +424,26 @@ export function signInAgain(returnTo = location.hash.slice(1) || '/') {
   google.startSignIn({ silent: true, returnTo })
 }
 
+/** Turns Google Calendar reminders on, asking Google for permission first if this device doesn't have it. */
+export async function connectCalendar() {
+  if (!calendarState().on) setCalendarState({ on: true, at: Date.now() })
+  google.askForCalendarAgain()
+  if (!google.hasCalendarAccess()) return google.startSignIn({ returnTo: '/settings/sync' })
+  touch()
+  await whenSynced()
+  await syncNow()
+}
+
+/** Turns them off and deletes the app's calendar. */
+export async function disconnectCalendar() {
+  await whenSynced()
+  await deleteCalendar()
+  setCalendarState({ on: false, at: Date.now() })
+  setCalendarError('')
+  touch()
+  await syncNow()
+}
+
 export async function disconnect({ deleteDriveCopy = false } = {}) {
   if (deleteDriveCopy) {
     const file = await google.findSyncFile()
@@ -421,6 +455,7 @@ export async function disconnect({ deleteDriveCopy = false } = {}) {
 
 /** Forgets the connection on this device (used by Disconnect and by "erase everything"). */
 export function resetSync() {
+  resetCalendar()
   for (const k of Object.keys(localStorage)) if (k.startsWith('tbg.sync.')) localStorage.removeItem(k)
   setStatus({ phase: 'off' })
 }

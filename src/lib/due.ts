@@ -29,19 +29,24 @@ export interface Due {
   days: number
 }
 
+/** Whether a due date is paid: marked "Paid", or an expense in the category (or its subcategories) closest to that date. */
+export function isSettled(c: Category, date: string, categories: Category[], txs: Transaction[]) {
+  if (c.duePaid && c.duePaid >= date) return true
+  const ids = withSubs(categories, c.id)
+  return txs.some((t) => t.type === 'expense' && ids.has(t.categoryId) && Math.abs(daysUntil(t.date, date)) < NEAR)
+}
+
 /** Unpaid bills due within a week (or overdue), soonest first. A recorded expense in the category, or "Paid", settles one. */
 export function dueSoon(categories: Category[], txs: Transaction[], now = today()): Due[] {
   const month = now.slice(0, 7)
   const out: Due[] = []
   for (const c of categories) {
     if (!c.dueDay || c.archived) continue
-    const ids = withSubs(categories, c.id)
     for (const m of [shiftMonth(month, -1), month, shiftMonth(month, 1)]) {
       const date = dueDateIn(m, c.dueDay)
       const days = daysUntil(date, now)
-      if (days > REMIND_DAYS[0] || days <= -NEAR || (c.duePaid && c.duePaid >= date)) continue
-      const paid = txs.some((t) => t.type === 'expense' && ids.has(t.categoryId) && Math.abs(daysUntil(t.date, date)) < NEAR)
-      if (!paid) out.push({ c, date, days })
+      if (days > REMIND_DAYS[0] || days <= -NEAR) continue
+      if (!isSettled(c, date, categories, txs)) out.push({ c, date, days })
     }
   }
   return out.sort((a, b) => a.days - b.days)

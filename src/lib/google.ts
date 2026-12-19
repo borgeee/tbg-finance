@@ -9,11 +9,23 @@
 
 export const CLIENT_ID = '822444809296-mob1h4keqk1iv046i23al22j07jpsapu.apps.googleusercontent.com'
 const SCOPE = 'https://www.googleapis.com/auth/drive.appdata'
+/** Only a calendar this app creates itself: it can't see any other calendar. Asked for when reminders are turned on. */
+const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.app.created'
 const FILE_NAME = 'tbg-finance-sync.json'
 
 const TOKEN_KEY = 'tbg.sync.token'
 const STATE_KEY = 'tbg.sync.oauth'
 const EMAIL_KEY = 'tbg.sync.email'
+/** Set when calendar permission was refused on this device, so signing in doesn't keep asking for it. */
+const CALENDAR_DECLINED = 'tbg.cal.declined'
+
+const calendarWanted = () => {
+  try {
+    return !!JSON.parse(localStorage.getItem('tbg.cal.state') ?? 'null')?.on && !localStorage.getItem(CALENDAR_DECLINED)
+  } catch {
+    return false
+  }
+}
 
 export class SignInNeeded extends Error {
   constructor() {
@@ -34,6 +46,13 @@ export function getToken(): string | null {
   }
 }
 
+/** Whether the current sign-in includes permission for the app's own calendar. */
+export function hasCalendarAccess() {
+  if (!getToken()) return false
+  return ((JSON.parse(localStorage.getItem(TOKEN_KEY)!).scope as string | undefined) ?? '').split(' ').includes(CALENDAR_SCOPE)
+}
+export const askForCalendarAgain = () => localStorage.removeItem(CALENDAR_DECLINED)
+
 export const clearToken = () => localStorage.removeItem(TOKEN_KEY)
 export const accountEmail = () => localStorage.getItem(EMAIL_KEY) ?? ''
 
@@ -51,7 +70,7 @@ export function startSignIn({ silent = false, returnTo = '/settings/sync' } = {}
     client_id: CLIENT_ID,
     redirect_uri: redirectUri(),
     response_type: 'token',
-    scope: SCOPE,
+    scope: calendarWanted() ? `${SCOPE} ${CALENDAR_SCOPE}` : SCOPE,
     state,
     include_granted_scopes: 'true',
   })
@@ -93,12 +112,14 @@ export function handleSignInReturn(): SignInResult | null {
   if (!saved || p.get('state') !== saved.state) return { ok: false, error: 'state', fresh: false }
   const fresh = Date.now() - saved.at < 5 * 60_000
   justSignedIn = fresh
+  const noCalendar = calendarWanted() && !(p.get('scope') ?? '').split(' ').includes(CALENDAR_SCOPE)
+  if (noCalendar && (!p.get('error') || p.get('error') === 'access_denied')) localStorage.setItem(CALENDAR_DECLINED, '1')
   if (p.get('error')) return { ok: false, error: p.get('error')!, silent: saved.silent, fresh }
   const token = p.get('access_token')
   if (!token) return { ok: false, error: 'no_token', fresh }
   if (!(p.get('scope') ?? '').split(' ').includes(SCOPE)) return { ok: false, error: 'scope', fresh }
   const seconds = Number(p.get('expires_in')) || 3600
-  localStorage.setItem(TOKEN_KEY, JSON.stringify({ token, expires: Date.now() + (seconds - 120) * 1000 }))
+  localStorage.setItem(TOKEN_KEY, JSON.stringify({ token, scope: p.get('scope'), expires: Date.now() + (seconds - 120) * 1000 }))
   return { ok: true, fresh }
 }
 
@@ -113,14 +134,22 @@ export async function revokeAccess() {
 
 // ---------- Drive ----------
 
-async function api(url: string, init: RequestInit = {}) {
+export class GoogleError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+export async function googleApi(url: string, init: RequestInit = {}, service = 'Google Drive') {
   const token = getToken()
   if (!token) throw new SignInNeeded()
   let res: Response
   try {
     res = await fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } })
   } catch {
-    throw new Error("Couldn't reach Google Drive. Check your internet connection.")
+    throw new Error(`Couldn't reach ${service}. Check your internet connection.`)
   }
   if (res.status === 401) {
     clearToken()
@@ -133,11 +162,12 @@ async function api(url: string, init: RequestInit = {}) {
     } catch {
       /* ignore */
     }
-    throw new Error(`Google Drive error ${res.status}${detail ? `: ${detail}` : ''}`)
+    throw new GoogleError(res.status, `${service} error ${res.status}${detail ? `: ${detail}` : ''}`)
   }
   return res
 }
 
+const api = googleApi
 const DRIVE = 'https://www.googleapis.com/drive/v3'
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3'
 
