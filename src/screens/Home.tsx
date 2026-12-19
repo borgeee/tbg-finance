@@ -131,8 +131,8 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
               <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(remaining)}</p>
               <p className="mt-2 text-sm text-[#d8e6fc]">
                 {income > 0
-                  ? `Left of ${fmt(income)} income${spentFromIncome > 0 ? ` · ${fmt(spentFromIncome)} spent` : ''}`
-                  : 'No income yet this month'}
+                  ? `Left of ${fmt(income)} funds${spentFromIncome > 0 ? ` · ${fmt(spentFromIncome)} spent` : ''}`
+                  : 'No funds yet this month'}
               </p>
             </>
           )}
