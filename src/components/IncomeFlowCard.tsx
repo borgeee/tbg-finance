@@ -1,11 +1,15 @@
+import { ChevronDown } from 'lucide-react'
 import type { Account, Category, Transaction } from '../lib/db'
 import { byId } from '../lib/hooks'
 import { incomeFlows } from '../lib/incomeFlow'
+import { useRememberedSet } from '../lib/remember'
 import { Card, CategoryIcon, EmptyState, SectionTitle } from './ui'
 
 /** Insights: for each income category, the accounts and funds its money was transferred to. */
 export function IncomeFlowCard({ txs, categories, accounts, fmt }: { txs: Transaction[]; categories: Category[]; accounts: Account[]; fmt: (cents: number) => string }) {
   const catMap = byId(categories)
+  /** Income categories whose breakdown is showing (all collapsed to start). */
+  const [open, setOpen] = useRememberedSet('open.incomeFlow')
   const flows = incomeFlows(txs, accounts)
   return (
     <div>
@@ -16,9 +20,14 @@ export function IncomeFlowCard({ txs, categories, accounts, fmt }: { txs: Transa
         </Card>
       ) : (
         <div className="space-y-3">
-          {flows.map((f) => (
+          {flows.map((f) => {
+            const ids = f.sources.map((s) => s.categoryId)
+            const isOpen = ids.some((id) => open.has(id))
+            const toggle = () => setOpen((prev) => (isOpen ? new Set([...prev].filter((id) => !ids.includes(id))) : new Set([...prev, ids[0]])))
+            return (
             <Card key={f.sources[0].categoryId} className="overflow-hidden">
-              <ul className="space-y-2 px-4 py-3">
+              <button onClick={toggle} aria-expanded={isOpen} className="flex w-full items-center gap-2 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
+              <ul className="min-w-0 flex-1 space-y-2">
                 {f.sources.map((s) => {
                   const c = catMap.get(s.categoryId)
                   return (
@@ -30,6 +39,9 @@ export function IncomeFlowCard({ txs, categories, accounts, fmt }: { txs: Transa
                   )
                 })}
               </ul>
+              <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {isOpen && (
               <ul className="space-y-3 border-t border-slate-100 px-4 py-3 dark:border-slate-800">
                 {f.moved.map((m, i) => (
                   <li key={m.account?.id ?? `gone-${i}`}>
@@ -56,8 +68,10 @@ export function IncomeFlowCard({ txs, categories, accounts, fmt }: { txs: Transa
                   <span className="shrink-0 font-semibold tabular-nums">{fmt(Math.abs(f.left))}</span>
                 </li>
               </ul>
+              )}
             </Card>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>
