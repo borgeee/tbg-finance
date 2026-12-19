@@ -1,5 +1,5 @@
 import { useRememberedSet } from '../lib/remember'
-import { groupCategories, inPickingOrder, withFullNames } from '../lib/categories'
+import { groupCategories, withFullNames } from '../lib/categories'
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Card, CategoryIcon, Header, MonthPicker, ProgressBar, SectionTitle, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
@@ -23,27 +23,28 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
   const [editing, setEditing] = useState<{ c: Category; line?: BudgetLine } | null>(null)
   /** Main categories whose subcategory budgets are showing (all collapsed to start). */
   const [open, setOpen] = useRememberedSet('open.budgets')
-  const toggle = (id: number) =>
-    setOpen((s) => {
-      const n = new Set(s)
-      n.has(id) ? n.delete(id) : n.add(id)
-      return n
-    })
+  const toggle = (id: number) => setOpen((s) => flip(s, id))
+  /** The same, for the list of categories without a budget. */
+  const [openUnset, setOpenUnset] = useRememberedSet('open.budgets.unset')
   if (!txs || !categories || !bal) return <Header title="Budgets" />
 
   const spentBy = spendByCategory(txs)
-  const expenseCats = inPickingOrder(categories).filter((c) => c.kind === 'expense' && !c.archived)
+  const allGroups = groupCategories(categories.filter((c) => c.kind === 'expense' && !c.archived))
   const lines = budgetLines(categories, spentBy, bal.accounts, bal.balances)
   const lineOf = new Map(lines.map((l) => [l.c.id, l]))
   const fullName = new Map(withFullNames(categories).map((c) => [c.id, c]))
   // Each main category with a budget of its own or on any of its subcategories, subcategories beneath.
-  const groups = groupCategories(categories.filter((c) => c.kind === 'expense' && !c.archived))
+  const groups = allGroups
     .map((g) => ({ ...g, subLines: g.subs.map((s) => lineOf.get(s.id)).filter((l): l is BudgetLine => !!l), own: lineOf.get(g.category.id) }))
     .filter((g) => g.own || g.subLines.length)
   const budgeted = groups.map((g) => g.category)
   const groupOf = new Map(groups.map((g) => [g.category.id, g]))
   const edit = (line: BudgetLine) => setEditing({ c: fullName.get(line.c.id) ?? line.c, line })
-  const unbudgeted = expenseCats.filter((c) => !lineOf.has(c.id))
+  // The same grouping for what has no budget yet: the main category itself and/or some of its subcategories.
+  const unbudgeted = allGroups
+    .map((g) => ({ ...g, unset: [g.category, ...g.subs].filter((c) => !lineOf.has(c.id)) }))
+    .filter((g) => g.unset.length > 0)
+  const setBudget = (c: Category) => setEditing({ c: fullName.get(c.id) ?? c })
   const total = lines.reduce((s, l) => s + l.budget, 0)
   const totalSpent = lines.reduce((s, l) => s + l.spent, 0)
   const fmt = (c: number) => formatMoney(c, currency)
@@ -83,7 +84,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
                 return (
                   <div>
                     <button onClick={() => toggle(c.id)} aria-expanded={isOpen} className="flex w-full items-center gap-3 py-3 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                      <CategoryIcon icon={c.icon} color={c.color} />
+                      <CategoryIcon icon={c.icon} />
                       <div className="min-w-0 flex-1">
                         <div className="flex justify-between gap-2">
                           <span className="truncate font-medium">{c.name}</span>
@@ -128,15 +129,27 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
           <div>
             <SectionTitle>{budgeted.length ? 'No budget set' : 'Pick categories to budget'}</SectionTitle>
             <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
-              {unbudgeted.map((c) => {
-                const s = spentBy.get(c.id) ?? 0
+              {unbudgeted.map(({ category: c, subs, unset }) => {
+                if (subs.length === 0) return <UnsetRow key={c.id} c={c} name={c.name} spent={spentBy.get(c.id) ?? 0} fmt={fmt} onClick={() => setBudget(c)} />
+                const isOpen = openUnset.has(c.id)
                 return (
-                  <button key={c.id} onClick={() => setEditing({ c })} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <CategoryIcon icon={c.icon} color={c.color} size={36} />
-                    <span className="flex-1 truncate font-medium">{c.name}</span>
-                    {s > 0 && <span className="text-sm tabular-nums text-slate-500 dark:text-slate-400">{fmt(s)} spent</span>}
-                    <span className="text-sm font-semibold text-accent">Set</span>
-                  </button>
+                  <div key={c.id}>
+                    <button onClick={() => setOpenUnset((s) => flip(s, c.id))} aria-expanded={isOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <CategoryIcon icon={c.icon} size={36} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{c.name}</span>
+                        <span className="block text-xs text-slate-500 dark:text-slate-400">{unset.length} without a budget</span>
+                      </span>
+                      <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                    </button>
+                    {isOpen && (
+                      <div className="divide-y divide-slate-100 border-t border-slate-100 pl-8 dark:divide-slate-800 dark:border-slate-800">
+                        {unset.map((x) => (
+                          <UnsetRow key={x.id} c={x} name={x.id === c.id ? `${c.name} (general)` : x.name} spent={spentBy.get(x.id) ?? 0} fmt={fmt} small onClick={() => setBudget(x)} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 )
               })}
             </Card>
@@ -149,12 +162,30 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
   )
 }
 
+const flip = (s: Set<number>, id: number) => {
+  const n = new Set(s)
+  n.has(id) ? n.delete(id) : n.add(id)
+  return n
+}
+
+/** A category without a budget yet: tap to set one. */
+function UnsetRow({ c, name, spent, fmt, small, onClick }: { c: Category; name: string; spent: number; fmt: (c: number) => string; small?: boolean; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className={`flex w-full items-center gap-3 px-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${small ? 'py-2.5' : 'py-3'}`}>
+      <CategoryIcon icon={c.icon} size={small ? 30 : 36} />
+      <span className={`min-w-0 flex-1 truncate font-medium ${small ? 'text-sm' : ''}`}>{name}</span>
+      {spent > 0 && <span className="text-sm tabular-nums text-slate-500 dark:text-slate-400">{fmt(spent)} spent</span>}
+      <span className="text-sm font-semibold text-accent">Set</span>
+    </button>
+  )
+}
+
 /** One budget: spent against its amount, or against what's in its fund. */
 function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: string; fmt: (c: number) => string; small?: boolean; onClick: () => void }) {
   const { c, spent: s, budget, left: rem, fund } = line
   return (
     <button onClick={onClick} className={`flex w-full items-center gap-3 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${small ? 'py-2.5' : 'py-3'}`}>
-      <CategoryIcon icon={c.icon} color={c.color} size={small ? 32 : undefined} />
+      <CategoryIcon icon={c.icon} size={small ? 32 : undefined} />
       <div className="min-w-0 flex-1">
         <div className="flex justify-between gap-2">
           <span className={`truncate font-medium ${small ? 'text-sm' : ''}`}>{name}</span>

@@ -94,7 +94,7 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
                 {rows.map(({ c, amount, parts }, i) => (
                   <li key={c?.id ?? i} className="px-4 py-3">
                     <div className="flex items-center gap-3">
-                    <CategoryIcon icon={c?.icon ?? '❔'} color={c?.color ?? '#64748b'} size={32} />
+                    <CategoryIcon icon={c?.icon ?? '❔'} size={32} />
                     <div className="min-w-0 flex-1">
                       <div className="mb-1.5 flex justify-between gap-2 text-sm">
                         <span className="truncate font-medium">{c?.name ?? 'Uncategorised'}</span>

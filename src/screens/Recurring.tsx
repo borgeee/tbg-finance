@@ -33,7 +33,7 @@ export default function RecurringScreen() {
         const look = entryLook(r, catMap.get(r.categoryId), accMap.get(r.accountId), r.toAccountId !== undefined ? accMap.get(r.toAccountId) : undefined)
         return (
           <button key={r.id} onClick={() => setEditing(r)} className={`flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${r.active ? '' : 'opacity-60'}`}>
-            <CategoryIcon icon={look.icon} color={look.color} />
+            <CategoryIcon icon={look.icon} />
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">{look.title}</p>
               <p className="truncate text-sm text-slate-500 dark:text-slate-400">

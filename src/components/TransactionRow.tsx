@@ -7,7 +7,7 @@ import { CategoryIcon } from './ui'
 
 type Entry = { type: EntryType; amount: number; note: string; accountId: number; toAccountId?: number }
 
-export const TRANSFER_LOOK = { icon: '↔️', color: '#4d6bbf' }
+export const TRANSFER_LOOK = { icon: '↔️' }
 
 /** Icon, title, subtitle parts and amount styling shared by transactions and repeats. */
 export function entryLook(e: Entry, category?: Category, account?: Account, toAccount?: Account, forAccount?: number | Set<number>) {
@@ -19,7 +19,6 @@ export function entryLook(e: Entry, category?: Category, account?: Account, toAc
   const route = transfer ? `${account?.name ?? '?'} → ${toAccount?.name ?? '?'}` : null
   return {
     icon: transfer ? TRANSFER_LOOK.icon : (category?.icon ?? '❔'),
-    color: transfer ? TRANSFER_LOOK.color : (category?.color ?? '#64748b'),
     title: e.note || (transfer ? 'Transfer' : (category?.name ?? 'Uncategorised')),
     /** Category (when the note is the title) and account, or "From → To" for transfers. */
     detail: transfer ? route : [e.note ? category?.name : null, account?.name].filter(Boolean).join(' · '),
@@ -53,7 +52,7 @@ export function TransactionRow({ tx, category, account, toAccount, currency, sho
       onClick={() => navigate(`/edit/${tx.id}`)}
       className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
     >
-      <CategoryIcon icon={look.icon} color={look.color} />
+      <CategoryIcon icon={look.icon} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{look.title}</p>
         <p className="truncate text-sm text-slate-500 dark:text-slate-400">{meta}</p>

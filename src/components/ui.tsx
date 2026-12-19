@@ -72,12 +72,13 @@ export function ProgressBar({ value, max, onDark }: { value: number; max: number
   )
 }
 
-export function CategoryIcon({ icon, color, size = 40 }: { icon: string; color: string; size?: number }) {
+/** A category, account or entry icon: just the emoji, in a fixed-size box so rows line up. */
+export function CategoryIcon({ icon, size = 40 }: { icon: string; size?: number }) {
   return (
     <span
       aria-hidden
-      className="grid shrink-0 place-items-center rounded-full"
-      style={{ width: size, height: size, backgroundColor: `${color}26`, fontSize: size * 0.48 }}
+      className="grid shrink-0 place-items-center leading-none"
+      style={{ width: size, height: size, fontSize: size * 0.68 }}
     >
       {icon}
     </span>

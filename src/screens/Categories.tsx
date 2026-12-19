@@ -58,7 +58,7 @@ export default function Categories() {
                     aria-expanded={subs.length ? isOpen : undefined}
                     className={`flex w-full items-center gap-3 py-3 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${c.archived ? 'opacity-50' : ''}`}
                   >
-                    <CategoryIcon icon={c.icon} color={c.color} size={36} />
+                    <CategoryIcon icon={c.icon} size={36} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{c.name}</span>
                       {subs.length > 0 && <span className="block text-xs text-slate-500 dark:text-slate-400">{subs.length} {subs.length === 1 ? 'subcategory' : 'subcategories'}</span>}
@@ -72,7 +72,7 @@ export default function Categories() {
                       <SortableList items={subs} onReorder={reorderCategories} label={(s) => s.name}>
                         {(s) => (
                           <button onClick={() => setDraft(s)} className={`flex w-full items-center gap-3 py-2.5 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${s.archived ? 'opacity-50' : ''}`}>
-                            <CategoryIcon icon={s.icon} color={s.color} size={30} />
+                            <CategoryIcon icon={s.icon} size={30} />
                             <span className="min-w-0 flex-1 truncate text-sm font-medium">{s.name}</span>
                             {s.archived && <span className="text-xs text-slate-500">Hidden</span>}
                             {budgetTag(s)}

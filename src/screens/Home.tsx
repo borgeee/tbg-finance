@@ -157,7 +157,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
               {watch.map(({ c, spent: s, budget, left: rem, fund }) => {
                 return (
                   <div key={c.id} className="flex items-center gap-3 px-4 py-3">
-                    <CategoryIcon icon={c.icon} color={c.color} size={36} />
+                    <CategoryIcon icon={c.icon} size={36} />
                     <div className="min-w-0 flex-1">
                       <div className="mb-1.5 flex justify-between gap-2 text-sm">
                         <span className="truncate font-medium">{c.name}</span>
@@ -217,7 +217,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
                 const look = entryLook(r, catMap.get(r.categoryId), accMap.get(r.accountId), r.toAccountId !== undefined ? accMap.get(r.toAccountId) : undefined)
                 return (
                   <div key={r.id} className="flex items-center gap-3 px-4 py-3">
-                    <CategoryIcon icon={look.icon} color={look.color} size={36} />
+                    <CategoryIcon icon={look.icon} size={36} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{look.title}</p>
                       <p className="truncate text-sm text-slate-500 dark:text-slate-400">{[dayLabel(r.nextDate), r.type === 'transfer' ? look.detail : null].filter(Boolean).join(' · ')}</p>

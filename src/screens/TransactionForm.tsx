@@ -202,7 +202,7 @@ function Form({ existing, startType }: { existing?: Transaction; startType?: Ent
                     }}
                     className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
                   >
-                    <CategoryIcon icon={s.icon} color={s.color} size={34} />
+                    <CategoryIcon icon={s.icon} size={34} />
                     <span className="min-w-0 flex-1 truncate font-medium">{s.id === choosingCat.id ? `${s.name} (general)` : s.name}</span>
                     <Check size={18} className={`shrink-0 text-accent ${s.id === categoryId ? '' : 'invisible'}`} />
                   </button>
