@@ -33,7 +33,7 @@ export function entryLook(e: Entry, category?: Category, account?: Account, toAc
   }
 }
 
-export function TransactionRow({ tx, category, account, toAccount, currency, showDate, forAccount, balanceAfter }: {
+export function TransactionRow({ tx, category, account, toAccount, currency, showDate, forAccount, balanceAfter, detail }: {
   tx: Entry & { id: number; date: string }
   category?: Category
   account?: Account
@@ -44,9 +44,11 @@ export function TransactionRow({ tx, category, account, toAccount, currency, sho
   forAccount?: number | Set<number>
   /** Running balance after this transaction (account activity view). */
   balanceAfter?: number
+  /** Shown under the title instead of the usual category and account. */
+  detail?: string
 }) {
   const look = entryLook(tx, category, account, toAccount, forAccount)
-  const meta = [look.detail, showDate ? dayLabel(tx.date) : null].filter(Boolean).join(' · ')
+  const meta = [detail ?? look.detail, showDate ? dayLabel(tx.date) : null].filter(Boolean).join(' · ')
   return (
     <button
       onClick={() => navigate(`/edit/${tx.id}`)}

@@ -52,6 +52,9 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
   const catMap = byId(withFullNames(categories))
   const catSet = f.categoryId ? withSubs(categories, f.categoryId) : null
   const accMap = byId(accounts)
+  const bankOf = (t: Transaction) => accMap.get(accMap.get(t.accountId)?.parentId ?? 0)?.name
+  /** Expenses show where they were paid from: "Maya · Grocery" for a fund, or just the account. */
+  const paidFrom = (t: Transaction) => (t.type === 'expense' ? [bankOf(t), accMap.get(t.accountId)?.name].filter(Boolean).join(' · ') : undefined)
   const q = f.query.trim().toLowerCase()
   // Filtering by a bank includes its funds.
   const accSet = f.accountId ? new Set([f.accountId, ...accounts.filter((a) => a.parentId === f.accountId).map((a) => a.id)]) : undefined
@@ -64,7 +67,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
     if (catSet && !catSet.has(t.categoryId)) return false
     if (accSet && !accSet.has(t.accountId) && !(t.toAccountId !== undefined && accSet.has(t.toAccountId))) return false
     if (!q) return true
-    const hay = [t.note, t.type === 'transfer' ? 'transfer' : catMap.get(t.categoryId)?.name, accMap.get(t.accountId)?.name, t.toAccountId !== undefined ? accMap.get(t.toAccountId)?.name : '', (t.amount / 100).toFixed(2)].join(' ').toLowerCase()
+    const hay = [t.note, t.type === 'transfer' ? 'transfer' : catMap.get(t.categoryId)?.name, paidFrom(t) ?? accMap.get(t.accountId)?.name, t.toAccountId !== undefined ? accMap.get(t.toAccountId)?.name : '', (t.amount / 100).toFixed(2)].join(' ').toLowerCase()
     return hay.includes(q)
   })
   const active = f.query || f.type !== 'all' || f.categoryId || f.accountId
@@ -154,7 +157,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
                 </div>
                 <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
                   {items.map((t) => (
-                    <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} account={accMap.get(t.accountId)} toAccount={t.toAccountId !== undefined ? accMap.get(t.toAccountId) : undefined} currency={currency} forAccount={accSet} />
+                    <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} account={accMap.get(t.accountId)} toAccount={t.toAccountId !== undefined ? accMap.get(t.toAccountId) : undefined} currency={currency} forAccount={accSet} detail={paidFrom(t)} />
                   ))}
                 </Card>
               </div>
