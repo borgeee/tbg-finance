@@ -229,6 +229,15 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
   const expenseGroups = groupCategories(categories.filter((c) => c.kind === 'expense' && (!c.archived || c.id === draft.categoryId)))
   const [picking, setPicking] = useState(false)
   const paysFor = categories.find((c) => c.id === categoryId)
+  /** Pays for was changed here but not saved yet: shown in amber, with what saving will do. */
+  const changed = categoryId !== draft.categoryId
+  const before = categories.find((c) => c.id === draft.categoryId)
+  const takenFrom = paysFor && linkedTo(paysFor)
+  const changeNote = [
+    draft.id ? `Changed from ${before?.name ?? 'Nothing in particular'}.` : '',
+    takenFrom ? `${takenFrom.name} pays for ${paysFor.name} now. When you save, this fund takes over.` : draft.id ? 'Tap Save to keep it.' : '',
+  ].filter(Boolean).join(' ')
+  const amber = 'font-medium text-amber-600 dark:text-amber-400'
   /** One row in the "Pays for" popup; no category means the fund isn't linked to any. */
   const choice = (c: Category | undefined) => {
     const other = c && linkedTo(c)
@@ -271,14 +280,16 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
         <div>
           <span className={label}>Pays for</span>
           <button type="button" aria-haspopup="dialog" aria-label={`Pays for: ${paysFor?.name ?? 'Nothing in particular'}`} onClick={() => setPicking(true)} className={`${inputCls} flex items-center gap-2 text-left`}>
-            <span className="min-w-0 flex-1 truncate">{paysFor ? `${paysFor.icon} ${paysFor.name}` : 'Nothing in particular'}</span>
+            <span className={`min-w-0 flex-1 truncate ${changed && changeNote ? amber : ''}`}>{paysFor ? `${paysFor.icon} ${paysFor.name}` : 'Nothing in particular'}</span>
             <ChevronDown size={18} className="shrink-0 text-slate-400" />
           </button>
-          <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-            {paysFor && linkedTo(paysFor)
-              ? `${linkedTo(paysFor)!.name} pays for this now. When you save, this fund takes over.`
-              : "Spending in this category is paid from this fund by default, and what's in the fund is what's left to spend. Money you don't spend stays for next month."}
-          </span>
+          {changed && changeNote ? (
+            <span role="status" className={`mt-1.5 block text-sm ${amber}`}>{changeNote}</span>
+          ) : (
+            <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
+              Spending in this category is paid from this fund by default, and what's in the fund is what's left to spend. Money you don't spend stays for next month.
+            </span>
+          )}
           <Sheet open={picking} onClose={() => setPicking(false)} title="Pays for">
             <div className="-mx-2">
               {choice(undefined)}
