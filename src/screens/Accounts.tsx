@@ -3,7 +3,7 @@ import { groupCategories } from '../lib/categories'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, ChevronDown, Pencil, Plus } from 'lucide-react'
-import { Card, CategoryIcon, Header, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
+import { Card, CategoryIcon, Header, Sheet, Switch, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import { db, type Account, type Category, removeRecord } from '../lib/db'
 import { computeBalances, useAccounts, useBalances, useCategories } from '../lib/hooks'
 import { currencySymbol, formatMoney, parseAmount } from '../lib/money'
@@ -11,6 +11,7 @@ import { useCurrency } from '../lib/settings'
 import { SortableList } from '../components/SortableList'
 import { nextOrder, reorderAccounts } from '../lib/reorder'
 import { grouped } from '../lib/funds'
+import { isGuiltFree } from '../lib/guiltFree'
 
 const label = 'mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300'
 
@@ -156,6 +157,8 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
   const [name, setName] = useState(draft.name ?? '')
   const [icon, setIcon] = useState(draft.icon ?? '🏦')
   const [categoryId, setCategoryId] = useState<number | undefined>(draft.categoryId)
+  /** Follows the name until the switch is used. */
+  const [guiltFree, setGuiltFree] = useState<boolean | undefined>(draft.guiltFree)
   const [error, setError] = useState('')
 
   const isFund = draft.parentId !== undefined
@@ -193,6 +196,7 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
     } else openingBalance = hasFunds ? undefined : firstFund ? opening : undefined
     const data: Partial<Account> = { name: name.trim(), icon: icon.trim() || '🏦', openingBalance }
     if (isFund) data.categoryId = categoryId
+    if (guiltFree !== undefined) data.guiltFree = guiltFree
 
     await db.transaction('rw', db.accounts, db.transactions, db.recurring, async () => {
       // One fund per category: linking here unlinks any other fund.
@@ -336,6 +340,13 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
               : 'Use a minus sign for money owed, such as a credit card (-250). Transactions dated after today aren\'t counted yet.'}
           </span>
         </label>
+      )}
+
+      {!hasFunds && (
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm font-medium">Guilt-free money</span>
+          <Switch label="Guilt-free money" on={isGuiltFree({ name, guiltFree })} onChange={setGuiltFree} />
+        </div>
       )}
 
       {error && <p className="text-sm text-rose-600">{error}</p>}

@@ -56,7 +56,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
   // Filtering by a bank includes its funds.
   const accSet = f.accountId ? new Set([f.accountId, ...accounts.filter((a) => a.parentId === f.accountId).map((a) => a.id)]) : undefined
   const split = f.type === 'spent' || f.type === 'free'
-  const free = split ? guiltFreeExpenses(source) : null
+  const free = split ? guiltFreeExpenses(source, accounts) : null
   const kind = split ? 'expense' : f.type
   const filtered = source.filter((t) => {
     if (kind !== 'all' && t.type !== kind) return false

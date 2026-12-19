@@ -45,6 +45,8 @@ export interface Account extends Synced {
   categoryId?: number
   /** Balance before any transaction in the app, in cents (can be negative, e.g. a credit card). */
   openingBalance?: number
+  /** Holds guilt-free money (Home's Guilt-free tab). Until it's set, an account with "guilt" in its name counts. */
+  guiltFree?: boolean
   archived?: boolean
 }
 

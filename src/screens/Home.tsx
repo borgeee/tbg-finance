@@ -11,7 +11,7 @@ import { addDays, currentMonth, daysLeftInMonth, dayLabel, today } from '../lib/
 import { byId, sortTransactions, spendByCategory, sumOf, useAccounts, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
 import { budgetLines } from '../lib/funds'
 import { dueLabel, loadDueSoon } from '../lib/due'
-import { guiltFreeExpenses } from '../lib/guiltFree'
+import { guiltFreeAccounts, guiltFreeAdded, guiltFreeExpenses } from '../lib/guiltFree'
 import { formatMoney } from '../lib/money'
 import { navigate, switchTab } from '../lib/router'
 import { useCurrency } from '../lib/settings'
@@ -45,11 +45,12 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const incomeAccounts = new Set(txs.filter((t) => t.type === 'income').map((t) => t.accountId))
   const fromIncome = txs.filter((t) => incomeAccounts.has(t.accountId))
   const toFunds = fromIncome.filter((t) => t.type === 'transfer' && !incomeAccounts.has(t.toAccountId!)).reduce((s, t) => s + t.amount, 0)
-  const free = guiltFreeExpenses(txs)
-  const spentFromIncome = sumOf(txs.filter((t) => free.has(t.id)), 'expense')
-  /** What was kept as guilt-free money: the income that wasn't moved to other accounts or funds. */
-  const freeTotal = income - toFunds
-  const remaining = freeTotal - spentFromIncome
+  const remaining = income - toFunds - sumOf(fromIncome, 'expense')
+  // Guilt-free money is what was put in the guilt-free account. Without one, it's the income that wasn't moved.
+  const freeAccounts = guiltFreeAccounts(accounts)
+  const free = guiltFreeExpenses(txs, accounts)
+  const freeSpent = sumOf(txs.filter((t) => free.has(t.id)), 'expense')
+  const freeTotal = freeAccounts.size > 0 ? guiltFreeAdded(txs, freeAccounts) : income - toFunds
   // Spent leaves out guilt-free spending, which the Guilt-free tab counts.
   const spentTxs = txs.filter((t) => t.type === 'expense' && !free.has(t.id))
   const spent = sumOf(spentTxs, 'expense')
@@ -147,11 +148,16 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
                   View all
                 </button>
               </div>
-              <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(remaining)}</p>
+              <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(freeTotal - freeSpent)}</p>
               <p className="mt-2 text-sm text-[#d8e6fc]">
-                {income > 0
-                  ? `${freeTotal > 0 ? `Left of ${fmt(freeTotal)} guilt-free` : 'All funds moved to accounts'}${spentFromIncome > 0 ? ` · ${fmt(spentFromIncome)} spent` : ''}`
-                  : 'No funds yet this month'}
+                {freeTotal > 0
+                  ? `Left of ${fmt(freeTotal)} guilt-free`
+                  : freeAccounts.size > 0
+                    ? 'Nothing moved to guilt-free this month'
+                    : income > 0
+                      ? 'All funds moved to accounts'
+                      : 'No funds yet this month'}
+                {freeSpent > 0 && ` · ${fmt(freeSpent)} spent`}
               </p>
             </>
           )}
