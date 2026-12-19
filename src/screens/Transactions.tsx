@@ -25,7 +25,7 @@ const EMPTY: Filters = { query: '', type: 'all', categoryId: 0, accountId: 0, al
 const chip = (on: boolean) =>
   `shrink-0 rounded-full px-3 py-1.5 text-sm font-medium ring-1 ${on ? 'bg-soft text-on-soft ring-accent' : 'glass-tile text-slate-700 ring-white/60 dark:text-slate-300 dark:ring-white/10'}`
 
-/** The dropdown pills keep one width whatever is picked; longer names end in "…". */
+/** All the filter pills share one width, whatever is picked; longer names end in "…". */
 const pillWidth = 'pill-arrow w-[8.25rem] pr-7 overflow-hidden text-ellipsis whitespace-nowrap'
 
 export default function Transactions({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
@@ -86,7 +86,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
         </div>
 
         <div className="-mx-4 -mt-1 flex gap-2 overflow-x-auto px-4 pt-1 pb-2 [scrollbar-width:none]">
-          <button className={chip(f.allTime)} aria-pressed={f.allTime} onClick={() => set({ allTime: !f.allTime })}>All time</button>
+          <button className={`${chip(f.allTime)} w-[8.25rem]`} aria-pressed={f.allTime} onClick={() => set({ allTime: !f.allTime })}>All time</button>
           <select aria-label="Type" className={`${chip(f.type !== 'all')} ${pillWidth}`} value={f.type} onChange={(e) => set({ type: e.target.value as Filters['type'], categoryId: 0 })}>
             <option value="all">All types</option>
             <option value="expense">Expenses</option>
