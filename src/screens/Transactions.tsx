@@ -25,6 +25,9 @@ const EMPTY: Filters = { query: '', type: 'all', categoryId: 0, accountId: 0, al
 const chip = (on: boolean) =>
   `shrink-0 rounded-full px-3 py-1.5 text-sm font-medium ring-1 ${on ? 'bg-soft text-on-soft ring-accent' : 'glass-tile text-slate-700 ring-white/60 dark:text-slate-300 dark:ring-white/10'}`
 
+/** The dropdown pills keep one width whatever is picked; longer names end in "…". */
+const pillWidth = 'pill-arrow w-[8.25rem] pr-7 overflow-hidden text-ellipsis whitespace-nowrap'
+
 export default function Transactions({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
   const currency = useCurrency()
   const [f, setF] = useRemembered<Filters>('activity.filters', EMPTY)
@@ -66,7 +69,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
       <Header title="Activity" />
       <div className="space-y-4 px-4">
         <div className="relative">
-          <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={18} className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
             value={f.query}
@@ -84,17 +87,17 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
 
         <div className="-mx-4 -mt-1 flex gap-2 overflow-x-auto px-4 pt-1 pb-2 [scrollbar-width:none]">
           <button className={chip(f.allTime)} aria-pressed={f.allTime} onClick={() => set({ allTime: !f.allTime })}>All time</button>
-          <select aria-label="Type" className={chip(f.type !== 'all')} value={f.type} onChange={(e) => set({ type: e.target.value as Filters['type'], categoryId: 0 })}>
+          <select aria-label="Type" className={`${chip(f.type !== 'all')} ${pillWidth}`} value={f.type} onChange={(e) => set({ type: e.target.value as Filters['type'], categoryId: 0 })}>
             <option value="all">All types</option>
             <option value="expense">Expenses</option>
             <option value="income">Income</option>
             <option value="transfer">Transfers</option>
           </select>
-          <select aria-label="Category" className={chip(!!f.categoryId)} value={f.categoryId} onChange={(e) => set({ categoryId: Number(e.target.value) })}>
+          <select aria-label="Category" className={`${chip(!!f.categoryId)} ${pillWidth}`} value={f.categoryId} onChange={(e) => set({ categoryId: Number(e.target.value) })}>
             <option value={0}>All categories</option>
             {filterable.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
           </select>
-          <select aria-label="Account" className={chip(!!f.accountId)} value={f.accountId} onChange={(e) => set({ accountId: Number(e.target.value) })}>
+          <select aria-label="Account" className={`${chip(!!f.accountId)} ${pillWidth}`} value={f.accountId} onChange={(e) => set({ accountId: Number(e.target.value) })}>
             <option value={0}>All accounts</option>
             {grouped(accounts).map(({ account: a, funds }) => [
               <option key={a.id} value={a.id}>{a.icon} {a.name}</option>,
