@@ -1,4 +1,4 @@
-import type { Account, Category } from './db'
+import type { Account, Category, Transaction } from './db'
 import { sortAccounts } from './reorder'
 
 /** Banks (and cash, cards) in your order, each with its funds in order. */
@@ -8,6 +8,13 @@ export function grouped<T extends Account>(accounts: T[]) {
   // A fund whose bank is gone is shown as a top-level account.
   const top = sorted.filter((a) => a.parentId === undefined || !ids.has(a.parentId))
   return top.map((account) => ({ account, funds: sorted.filter((f) => f.parentId === account.id) }))
+}
+
+/** Where an expense was paid from: "Maya · Grocery" for a fund, or just the account. Nothing for other entries. */
+export function paidFrom(t: Transaction, accounts: Map<number, Account>) {
+  if (t.type !== 'expense') return undefined
+  const a = accounts.get(t.accountId)
+  return [accounts.get(a?.parentId ?? 0)?.name, a?.name].filter(Boolean).join(' · ')
 }
 
 /** Ids of banks that have funds (all their money lives in the funds). */

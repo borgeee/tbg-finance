@@ -9,7 +9,7 @@ import { hasUnsyncedChanges, isConnected, lastSyncAt, signInAgain, syncAgeLabel,
 import { useState } from 'react'
 import { addDays, currentMonth, daysLeftInMonth, dayLabel, today } from '../lib/dates'
 import { byId, sortTransactions, spendByCategory, sumOf, useAccounts, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
-import { budgetLines } from '../lib/funds'
+import { budgetLines, paidFrom } from '../lib/funds'
 import { dueLabel, loadDueSoon } from '../lib/due'
 import { guiltFreeAccounts, guiltFreeAdded, guiltFreeExpenses } from '../lib/guiltFree'
 import { formatMoney } from '../lib/money'
@@ -295,7 +295,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {recent.map((t) => (
-                  <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} account={accMap.get(t.accountId)} toAccount={t.toAccountId !== undefined ? accMap.get(t.toAccountId) : undefined} currency={currency} showDate />
+                  <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} account={accMap.get(t.accountId)} toAccount={t.toAccountId !== undefined ? accMap.get(t.toAccountId) : undefined} currency={currency} showDate detail={paidFrom(t, accMap)} />
                 ))}
               </div>
             )}
