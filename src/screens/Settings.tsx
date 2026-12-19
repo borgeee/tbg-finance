@@ -65,6 +65,11 @@ export default function Settings() {
         <div>
           <SectionTitle>Manage</SectionTitle>
           <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
+            <button className={row} onClick={() => navigate('/settings/accounts')}>
+              <Wallet size={20} className="text-accent" />
+              <span className="flex-1 font-medium">Accounts</span>
+              <ChevronRight size={18} className="text-slate-400" />
+            </button>
             <button className={row} onClick={() => navigate('/settings/categories')}>
               <Tags size={20} className="text-accent" />
               <span className="flex-1 font-medium">Categories</span>
@@ -73,11 +78,6 @@ export default function Settings() {
             <button className={row} onClick={() => navigate('/settings/recurring')}>
               <Repeat size={20} className="text-accent" />
               <span className="flex-1 font-medium">Recurring</span>
-              <ChevronRight size={18} className="text-slate-400" />
-            </button>
-            <button className={row} onClick={() => navigate('/settings/accounts')}>
-              <Wallet size={20} className="text-accent" />
-              <span className="flex-1 font-medium">Accounts</span>
               <ChevronRight size={18} className="text-slate-400" />
             </button>
           </Card>
