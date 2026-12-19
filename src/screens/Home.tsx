@@ -107,7 +107,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
           {view === 'income' && (
             <>
               <div className="flex items-center justify-between gap-3">
-                <p className="text-sm text-[#d8e6fc]">Income this month</p>
+                <p className="text-sm text-[#d8e6fc]">Funds this month</p>
                 <button onClick={() => navigate('/add/transfer')} className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-semibold ring-1 ring-white/20 hover:bg-white/25 active:scale-95">
                   <ArrowLeftRight size={13} /> Transfer
                 </button>
@@ -115,7 +115,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
               <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(income)}</p>
               <dl className="mt-3 space-y-1 text-sm text-[#d8e6fc]">
                 <div className="flex justify-between gap-3">
-                  <dt>Moved to funds:</dt>
+                  <dt>Moved to accounts:</dt>
                   <dd className="font-semibold tabular-nums text-white">{fmt(toFunds)}</dd>
                 </div>
                 <div className="flex justify-between gap-3">
@@ -260,7 +260,7 @@ type HomeView = 'left' | 'income' | 'free' | 'spent'
 
 const VIEWS: [HomeView, string][] = [
   ['left', 'Budget'],
-  ['income', 'Income'],
-  ['free', 'Guilt-free'],
+  ['income', 'Funds'],
   ['spent', 'Spent'],
+  ['free', 'Guilt-free'],
 ]
