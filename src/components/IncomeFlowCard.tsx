@@ -13,7 +13,7 @@ export function IncomeFlowCard({ txs, categories, accounts, fmt }: { txs: Transa
   const flows = incomeFlows(txs, accounts)
   return (
     <div>
-      <SectionTitle>Where income went</SectionTitle>
+      <SectionTitle>Where funds went</SectionTitle>
       {flows.length === 0 ? (
         <Card>
           <EmptyState icon="💼" title="No income this month" text="Add income and transfer it to see where it goes." />
