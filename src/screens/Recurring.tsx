@@ -9,6 +9,7 @@ import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/m
 import { FREQUENCY_LABEL, firstOnOrAfter, runRecurring } from '../lib/recurring'
 import { navigate } from '../lib/router'
 import { entryLook } from '../components/TransactionRow'
+import { Picker } from '../components/Picker'
 import { useCurrency } from '../lib/settings'
 
 export default function RecurringScreen() {
@@ -124,13 +125,11 @@ function RuleForm({ rule, currency, onClose }: { rule: Recurring; currency: stri
         <span className="mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300">Note</span>
         <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={80} className={inputCls} />
       </label>
-      <label className="block">
+      <div>
         <span className="mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300">Repeats</span>
-        <select value={frequency} onChange={(e) => setFrequency(e.target.value as Frequency)} className={inputCls}>
-          {(Object.keys(FREQUENCY_LABEL) as Frequency[]).map((f) => <option key={f} value={f}>{FREQUENCY_LABEL[f]}</option>)}
-        </select>
-      </label>
-      <p className="text-xs text-slate-500 dark:text-slate-400">Changes apply to future transactions only. Started {shortDate(rule.startDate)}.</p>
+        <Picker title="Repeats" value={frequency} onChange={(v) => setFrequency(v as Frequency)} groups={[{ options: (Object.keys(FREQUENCY_LABEL) as Frequency[]).map((f) => ({ value: f, label: FREQUENCY_LABEL[f] })) }]} />
+      </div>
+      <p className="text-xs text-slate-500 dark:text-slate-400">Only changes future ones. Started {shortDate(rule.startDate)}.</p>
       {error && <p className="text-sm text-rose-600">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={remove} className={btnDanger}>Delete</button>

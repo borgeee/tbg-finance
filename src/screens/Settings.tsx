@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Bell, ChevronRight, Cloud, DatabaseBackup, HardDrive, Lock, Repeat, Tags, Wallet } from 'lucide-react'
-import { Card, Header, SectionTitle, inputCls, Switch } from '../components/ui'
+import { Card, Header, SectionTitle, Switch } from '../components/ui'
+import { Picker } from '../components/Picker'
 import { navigate } from '../lib/router'
 import { alertsEnabled, phoneNotificationsOn, setAlertsEnabled, setPhoneNotifications, useAlertSettings } from '../lib/alerts'
 import { lastBackupAt } from '../lib/backup'
@@ -52,13 +53,9 @@ export default function Settings() {
         <div>
           <SectionTitle>General</SectionTitle>
           <Card className="p-4">
-            <label htmlFor="currency" className="mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300">Currency</label>
-            <select id="currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className={inputCls}>
-              {options.map((o) => (
-                <option key={o.code} value={o.code}>{o.code} · {o.name}</option>
-              ))}
-            </select>
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Changes how amounts are shown. It doesn't convert existing amounts.</p>
+            <span className="mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300">Currency</span>
+            <Picker title="Currency" value={currency} onChange={setCurrency} groups={[{ options: options.map((o) => ({ value: o.code, label: `${o.code} · ${o.name}` })) }]} />
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Amounts aren't converted.</p>
           </Card>
         </div>
 

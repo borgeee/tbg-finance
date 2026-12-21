@@ -13,6 +13,7 @@ import { checkBudgetAlerts } from '../lib/alerts'
 import { fundFor, postable } from '../lib/funds'
 import { defaultAside, payFundOf } from '../lib/cards'
 import { AsidePicker } from '../components/AsidePicker'
+import { Picker } from '../components/Picker'
 import { AccountPicker, scrollToPicked } from '../components/AccountPicker'
 import { groupCategories } from '../lib/categories'
 
@@ -244,13 +245,13 @@ function Form({ existing, startType }: { existing?: Transaction; startType?: Ent
           )}
         </fieldset>
 
-        {card && accounts && <AsidePicker accounts={accounts} options={asideChoices} card={card} payFund={payFund} value={asideFrom} onChange={setAsidePicked} currency={currency} />}
+        {card && accounts && <AsidePicker accounts={accounts} options={asideChoices} payFund={payFund} value={asideFrom} onChange={setAsidePicked} currency={currency} />}
 
         {isTransfer && (
           <fieldset className="min-w-0">
             <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">To</legend>
             {accounts && <AccountPicker accounts={accounts} options={toChoices} value={toAccountId} currency={currency} onChange={setToAccountId} />}
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Transfers move money between your own accounts. They don't count as income or spending.</p>
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Doesn't count as income or spending.</p>
           </fieldset>
         )}
 
@@ -269,13 +270,8 @@ function Form({ existing, startType }: { existing?: Transaction; startType?: Ent
           <input id="tx-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={isTransfer ? 'e.g. Bills money' : 'e.g. Weekly shop'} maxLength={80} className={inputCls} />
           {!existing && (
             <>
-              <label htmlFor="tx-repeat" className="text-sm font-medium text-slate-600 dark:text-slate-300">Repeat</label>
-              <select id="tx-repeat" value={repeat} onChange={(e) => setRepeat(e.target.value as Frequency | 'never')} className={inputCls}>
-                <option value="never">Never</option>
-                {(Object.keys(FREQUENCY_LABEL) as Frequency[]).map((f) => (
-                  <option key={f} value={f}>{FREQUENCY_LABEL[f]}</option>
-                ))}
-              </select>
+              <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Repeat</span>
+              <Picker title="Repeat" value={repeat} onChange={(v) => setRepeat(v as Frequency | 'never')} groups={[{ options: [{ value: 'never', label: 'Never' }, ...(Object.keys(FREQUENCY_LABEL) as Frequency[]).map((f) => ({ value: f, label: FREQUENCY_LABEL[f] }))] }]} />
             </>
           )}
         </div>

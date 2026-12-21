@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { ShieldCheck } from 'lucide-react'
+import { Picker } from '../components/Picker'
 import { PinPad } from '../components/PinPad'
-import { Card, Header, SectionTitle, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
+import { Card, Header, SectionTitle, Sheet, btnDanger, btnPrimary, btnSecondary } from '../components/ui'
 import { getLock, removePin, setLockAfter, setPin, useLockSetting, verifyPin } from '../lib/lock'
 import { showToast } from '../lib/toast'
 
@@ -49,10 +50,8 @@ export default function Security() {
           <div>
             <SectionTitle>Lock again</SectionTitle>
             <Card className="p-4">
-              <label htmlFor="lock-after" className="mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300">When you leave the app</label>
-              <select id="lock-after" value={lock.after} onChange={(e) => setLockAfter(Number(e.target.value))} className={inputCls}>
-                {LOCK_AFTER.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
+              <span className="mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300">When you leave the app</span>
+              <Picker title="Lock again" value={String(lock.after)} onChange={(v) => setLockAfter(Number(v))} groups={[{ options: LOCK_AFTER.map((o) => ({ value: String(o.value), label: o.label })) }]} />
               <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">The app always asks for the PIN when it's opened fresh.</p>
             </Card>
           </div>

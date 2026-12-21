@@ -1,7 +1,8 @@
 import { presetRemembered, useRemembered } from '../lib/remember'
-import { inPickingOrder, withFullNames, withSubs } from '../lib/categories'
+import { withFullNames, withSubs } from '../lib/categories'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronDown, Search, X } from 'lucide-react'
+import { Picker, accountGroups, categoryGroups } from '../components/Picker'
 import { TransactionRow } from '../components/TransactionRow'
 import { Card, EmptyState, Header, MonthPicker, btnPrimary, btnSecondary } from '../components/ui'
 import { db, type EntryType, type Transaction } from '../lib/db'
@@ -10,7 +11,7 @@ import { byId, sortTransactions, sumOf, useAccounts, useCategories, useMonthTran
 import { formatMoney } from '../lib/money'
 import { navigate, switchTab } from '../lib/router'
 import { useCurrency } from '../lib/settings'
-import { grouped, paidFrom } from '../lib/funds'
+import { paidFrom } from '../lib/funds'
 import { guiltFreeExpenses } from '../lib/guiltFree'
 
 interface Filters {
@@ -38,7 +39,16 @@ const chip = (on: boolean) =>
   `shrink-0 rounded-full px-3 py-1.5 text-sm font-medium ring-1 ${on ? 'bg-soft text-on-soft ring-accent' : 'glass-tile text-slate-700 ring-white/60 dark:text-slate-300 dark:ring-white/10'}`
 
 /** All the filter pills share one width, whatever is picked; longer names end in "…". */
-const pillWidth = 'pill-arrow w-[8.25rem] pr-7 overflow-hidden text-ellipsis whitespace-nowrap'
+const pillWidth = 'flex w-[8.75rem] items-center gap-1 text-left'
+
+const TYPES = [
+  { value: 'all', label: 'All types' },
+  { value: 'expense', label: 'All expenses' },
+  { value: 'spent', label: 'Spent' },
+  { value: 'free', label: 'Guilt-free' },
+  { value: 'income', label: 'Income' },
+  { value: 'transfer', label: 'Transfers' },
+]
 
 export default function Transactions({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
   const currency = useCurrency()
@@ -74,7 +84,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
     return hay.includes(q)
   })
   const active = !!f.query || f.type !== 'all' || !!f.categoryId || !!f.accountId
-  const filterable = inPickingOrder(categories).filter((c) => (kind === 'all' || c.kind === kind) && (!c.archived || c.id === f.categoryId))
+  const filterable = categories.filter((c) => (kind === 'all' || c.kind === kind) && (!c.archived || c.id === f.categoryId))
 
   const groups: { date: string; items: Transaction[] }[] = []
   for (const t of sortTransactions(filtered)) {
@@ -108,26 +118,28 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
         </div>
 
         <div className="-mx-4 -mt-1 flex gap-2 overflow-x-auto px-4 pt-1 pb-2 [scrollbar-width:none]">
-          <button className={`${chip(f.allTime)} w-[8.25rem]`} aria-pressed={f.allTime} onClick={() => set({ allTime: !f.allTime })}>All time</button>
-          <select aria-label="Type" className={`${chip(f.type !== 'all')} ${pillWidth}`} value={f.type} onChange={(e) => set({ type: e.target.value as Filters['type'], categoryId: 0 })}>
-            <option value="all">All types</option>
-            <option value="expense">All expenses</option>
-            <option value="spent">Spent</option>
-            <option value="free">Guilt-free</option>
-            <option value="income">Income</option>
-            <option value="transfer">Transfers</option>
-          </select>
-          <select aria-label="Category" className={`${chip(!!f.categoryId)} ${pillWidth}`} value={f.categoryId} onChange={(e) => set({ categoryId: Number(e.target.value) })}>
-            <option value={0}>All categories</option>
-            {filterable.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
-          </select>
-          <select aria-label="Account" className={`${chip(!!f.accountId)} ${pillWidth}`} value={f.accountId} onChange={(e) => set({ accountId: Number(e.target.value) })}>
-            <option value={0}>All accounts</option>
-            {grouped(accounts).map(({ account: a, funds }) => [
-              <option key={a.id} value={a.id}>{a.icon} {a.name}</option>,
-              ...funds.map((x) => <option key={x.id} value={x.id}>{'\u00a0\u00a0\u00a0'}{x.icon} {x.name}</option>),
-            ])}
-          </select>
+          <button className={`${chip(f.allTime)} w-[8.75rem]`} aria-pressed={f.allTime} onClick={() => set({ allTime: !f.allTime })}>All time</button>
+          <Picker
+            title="Type"
+            className={`${chip(f.type !== 'all')} ${pillWidth}`}
+            value={f.type}
+            onChange={(v) => set({ type: v as Filters['type'], categoryId: 0 })}
+            groups={[{ options: TYPES }]}
+          />
+          <Picker
+            title="Category"
+            className={`${chip(!!f.categoryId)} ${pillWidth}`}
+            value={String(f.categoryId)}
+            onChange={(v) => set({ categoryId: Number(v) })}
+            groups={[{ options: [{ value: '0', label: 'All categories' }] }, ...categoryGroups(filterable, { all: true })]}
+          />
+          <Picker
+            title="Account"
+            className={`${chip(!!f.accountId)} ${pillWidth}`}
+            value={String(f.accountId)}
+            onChange={(v) => set({ accountId: Number(v) })}
+            groups={[{ options: [{ value: '0', label: 'All accounts' }] }, ...accountGroups(accounts, { all: true })]}
+          />
         </div>
 
         {!f.allTime && <MonthPicker month={month} onChange={setMonth} />}

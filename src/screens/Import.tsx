@@ -1,8 +1,8 @@
-import { inPickingOrder } from '../lib/categories'
 import { useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { FileUp } from 'lucide-react'
-import { Card, Header, SectionTitle, Segmented, btnPrimary, btnSecondary, inputCls } from '../components/ui'
+import { Picker, accountGroups, categoryGroups } from '../components/Picker'
+import { Card, Header, SectionTitle, Segmented, btnPrimary, btnSecondary } from '../components/ui'
 import { db, type TxType } from '../lib/db'
 import { dayLabel } from '../lib/dates'
 import { parseCsv } from '../lib/csv'
@@ -195,14 +195,24 @@ export default function Import() {
     goBack('/settings/data')
   }
 
+  // What each row can be: a category, or a transfer with another of your accounts.
+  const groupsFor = (type: TxType) => [
+    ...categoryGroups((categories ?? []).filter((c) => c.kind === type && !c.archived), { prefix: 'c:' }),
+    {
+      title: type === 'expense' ? 'Transfer to' : 'Transfer from',
+      options: activeAccounts.filter((a) => a.id !== account).map((a) => ({ value: `t:${a.id}`, label: a.name, icon: '↔️', short: `${type === 'expense' ? 'To' : 'From'} ${a.name}` })),
+    },
+  ]
+  const rowGroups = { expense: groupsFor('expense'), income: groupsFor('income') }
+
   const headers = raw ? (map?.hasHeader ? raw[0] : raw[0].map((_, i) => `Column ${i + 1}`)) : []
-  const colSelect = (value: number, onChange: (v: number) => void, allowNone = false) => (
-    <select value={value} onChange={(e) => onChange(Number(e.target.value))} className={inputCls}>
-      {allowNone && <option value={-1}>None</option>}
-      {headers.map((h, i) => (
-        <option key={i} value={i}>{h || `Column ${i + 1}`}{raw?.[map?.hasHeader ? 1 : 0]?.[i] ? ` (e.g. ${raw[map?.hasHeader ? 1 : 0][i].slice(0, 20)})` : ''}</option>
-      ))}
-    </select>
+  const colSelect = (title: string, value: number, onChange: (v: number) => void, allowNone = false) => (
+    <Picker
+      title={title}
+      value={String(value)}
+      onChange={(v) => onChange(Number(v))}
+      groups={[{ options: [...(allowNone ? [{ value: '-1', label: 'None' }] : []), ...headers.map((h, i) => ({ value: String(i), label: h || `Column ${i + 1}`, note: raw?.[map?.hasHeader ? 1 : 0]?.[i]?.slice(0, 40) }))] }]}
+    />
   )
 
   return (
@@ -228,15 +238,13 @@ export default function Import() {
                 First row is column names
               </label>
               <div className="grid grid-cols-2 gap-3">
-                <label className="block"><span className={label}>Date</span>{colSelect(map.date, (v) => setM({ date: v }))}</label>
-                <label className="block">
+                <div><span className={label}>Date</span>{colSelect('Date', map.date, (v) => setM({ date: v }))}</div>
+                <div>
                   <span className={label}>Date format</span>
-                  <select value={map.dateFormat} onChange={(e) => setM({ dateFormat: e.target.value as DateFormat })} className={inputCls}>
-                    {(Object.keys(DATE_FORMAT_LABEL) as DateFormat[]).map((f) => <option key={f} value={f}>{DATE_FORMAT_LABEL[f]}</option>)}
-                  </select>
-                </label>
+                  <Picker title="Date format" value={map.dateFormat} onChange={(v) => setM({ dateFormat: v as DateFormat })} groups={[{ options: (Object.keys(DATE_FORMAT_LABEL) as DateFormat[]).map((f) => ({ value: f, label: DATE_FORMAT_LABEL[f] })) }]} />
+                </div>
               </div>
-              <label className="block"><span className={label}>Description</span>{colSelect(map.description, (v) => setM({ description: v }))}</label>
+              <div><span className={label}>Description</span>{colSelect('Description', map.description, (v) => setM({ description: v }))}</div>
               <Segmented
                 value={map.amountMode}
                 onChange={(v) => setM({ amountMode: v })}
@@ -244,29 +252,24 @@ export default function Import() {
               />
               {map.amountMode === 'single' ? (
                 <>
-                  <label className="block"><span className={label}>Amount</span>{colSelect(map.amount, (v) => setM({ amount: v }))}</label>
+                  <div><span className={label}>Amount</span>{colSelect('Amount', map.amount, (v) => setM({ amount: v }))}</div>
                   {map.type < 0 && (
-                    <label className="block">
+                    <div>
                       <span className={label}>Spending shows as</span>
-                      <select value={map.negativeIsExpense ? 'neg' : 'pos'} onChange={(e) => setM({ negativeIsExpense: e.target.value === 'neg' })} className={inputCls}>
-                        <option value="neg">Negative numbers (e.g. -12.50)</option>
-                        <option value="pos">Positive numbers (e.g. 12.50)</option>
-                      </select>
-                    </label>
+                      <Picker title="Spending shows as" value={map.negativeIsExpense ? 'neg' : 'pos'} onChange={(v) => setM({ negativeIsExpense: v === 'neg' })} groups={[{ options: [{ value: 'neg', label: 'Negative numbers', note: 'e.g. -12.50' }, { value: 'pos', label: 'Positive numbers', note: 'e.g. 12.50' }] }]} />
+                    </div>
                   )}
                 </>
               ) : (
                 <div className="grid grid-cols-2 gap-3">
-                  <label className="block"><span className={label}>Money out</span>{colSelect(map.debit, (v) => setM({ debit: v }), true)}</label>
-                  <label className="block"><span className={label}>Money in</span>{colSelect(map.credit, (v) => setM({ credit: v }), true)}</label>
+                  <div><span className={label}>Money out</span>{colSelect('Money out', map.debit, (v) => setM({ debit: v }), true)}</div>
+                  <div><span className={label}>Money in</span>{colSelect('Money in', map.credit, (v) => setM({ credit: v }), true)}</div>
                 </div>
               )}
-              <label className="block">
+              <div>
                 <span className={label}>Add to account</span>
-                <select value={account} onChange={(e) => setAccountId(Number(e.target.value))} className={inputCls}>
-                  {activeAccounts.map((a) => <option key={a.id} value={a.id}>{a.icon} {a.name}</option>)}
-                </select>
-              </label>
+                <Picker title="Add to account" value={String(account ?? '')} onChange={(v) => setAccountId(Number(v))} groups={accountGroups(accounts ?? [], { allowed: new Set(activeAccounts.map((a) => a.id)) })} />
+              </div>
             </Card>
           </div>
         )}
@@ -306,23 +309,13 @@ export default function Import() {
                             {r.duplicateOf === 'transfer' || pickedTransfer ? 'Transfer already added?' : 'Already added?'}
                           </span>
                         )}
-                        <select
-                          aria-label="Category or transfer"
-                          value={choice}
-                          onChange={(e) => setOverrides(new Map(overrides).set(r.index, e.target.value))}
-                          className="ml-auto min-w-0 max-w-[55%] truncate rounded-lg bg-slate-100 px-2 py-1 text-xs dark:bg-slate-800"
-                        >
-                          <optgroup label={r.type === 'expense' ? 'Spending' : 'Income'}>
-                            {inPickingOrder(categories).filter((c) => c.kind === r.type && !c.archived).map((c) => <option key={c.id} value={`c:${c.id}`}>{c.icon} {c.name}</option>)}
-                          </optgroup>
-                          {activeAccounts.some((a) => a.id !== account) && (
-                            <optgroup label="Transfer between your accounts">
-                              {activeAccounts.filter((a) => a.id !== account).map((a) => (
-                                <option key={a.id} value={`t:${a.id}`}>↔️ {r.type === 'expense' ? 'To' : 'From'} {a.name}</option>
-                              ))}
-                            </optgroup>
-                          )}
-                        </select>
+                        <Picker
+                          title="Category or transfer"
+                          value={choice ?? ''}
+                          onChange={(v) => setOverrides(new Map(overrides).set(r.index, v))}
+                          className="ml-auto flex min-w-0 max-w-[55%] items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-left text-xs dark:bg-slate-800"
+                          groups={rowGroups[r.type]}
+                        />
                       </div>
                     </div>
                   </div>

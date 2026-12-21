@@ -1,13 +1,13 @@
 import { useRememberedSet } from '../lib/remember'
-import { groupCategories } from '../lib/categories'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, ChevronDown, Pencil, Plus } from 'lucide-react'
-import { Card, CategoryIcon, Header, Sheet, Switch, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
+import { ChevronDown, Pencil, Plus } from 'lucide-react'
+import { Card, Header, Sheet, Switch, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import { db, type Account, type Category, removeRecord } from '../lib/db'
 import { computeBalances, txsTouching, useAccounts, useBalances, useCategories } from '../lib/hooks'
 import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/money'
 import { useCurrency } from '../lib/settings'
+import { FieldRow, Picker, categoryGroups } from '../components/Picker'
 import { SortableList } from '../components/SortableList'
 import { nextOrder, reorderAccounts } from '../lib/reorder'
 import { grouped } from '../lib/funds'
@@ -249,11 +249,24 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
     onClose()
   }
 
-  const expenseGroups = groupCategories(categories.filter((c) => c.kind === 'expense' && (!c.archived || c.id === draft.categoryId)))
-  const [picking, setPicking] = useState(false)
+  const expenseCats = categories.filter((c) => c.kind === 'expense' && (!c.archived || c.id === draft.categoryId))
   // A card's bill starts as the category with the card's name.
-  const billId = categoryId ?? expenseGroups.flatMap((g) => [g.category, ...g.subs]).find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase())?.id
-  const banks = grouped(accounts.filter((a) => !a.archived)).filter((g) => g.funds.length > 0)
+  const billId = categoryId ?? expenseCats.find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase())?.id
+  // Funds that pay for a category or another card are left out: that money is for something else.
+  const holderGroups = [
+    { options: [{ value: '', label: 'None' }] },
+    ...grouped(accounts.filter((a) => !a.archived))
+      .filter((g) => g.funds.length > 0)
+      .map(({ account: b, funds: fs }) => {
+        const usable = fs.filter((f) => (f.holdsFor !== undefined ? f.holdsFor === draft.id : f.categoryId === undefined))
+        const mine = usable.some((f) => f.holdsFor !== undefined)
+        const fresh = `${name.trim() || 'Card'} payment`
+        return {
+          title: b.name,
+          options: [...usable.map((f) => ({ value: String(f.id), label: f.name, icon: f.icon })), ...(mine ? [] : [{ value: `new-${b.id}`, label: fresh, icon: '💳', note: 'New fund' }])],
+        }
+      }),
+  ]
   const paysFor = categories.find((c) => c.id === categoryId)
   /** Pays for was changed here but not saved yet: shown in amber, with what saving will do. */
   const changed = categoryId !== draft.categoryId
@@ -264,30 +277,6 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
     takenFrom ? `${takenFrom.name} pays for ${paysFor.name} now. When you save, this fund takes over.` : draft.id ? 'Tap Save to keep it.' : '',
   ].filter(Boolean).join(' ')
   const amber = 'font-medium text-amber-600 dark:text-amber-400'
-  /** One row in the "Pays for" popup; no category means the fund isn't linked to any. */
-  const choice = (c: Category | undefined) => {
-    const other = c && linkedTo(c)
-    return (
-      <button
-        type="button"
-        key={c?.id ?? 'none'}
-        aria-pressed={c?.id === categoryId}
-        onClick={() => {
-          setCategoryId(c?.id)
-          setPicking(false)
-        }}
-        className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
-      >
-        <CategoryIcon icon={c?.icon ?? '➖'} size={32} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{c?.name ?? 'Nothing in particular'}</span>
-          {other && <span className="block truncate text-xs text-slate-500 dark:text-slate-400">Paid from {other.name}</span>}
-        </span>
-        <Check size={18} className={`shrink-0 text-accent ${c?.id === categoryId ? '' : 'invisible'}`} />
-      </button>
-    )
-  }
-
   return (
     <form onSubmit={(e) => { e.preventDefault(); save() }} className="space-y-4">
       {bank && <p className="text-sm text-slate-500 dark:text-slate-400">A fund inside {bank.icon} {bank.name}.</p>}
@@ -305,34 +294,28 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
       {isFund && (
         <div>
           <span className={label}>Pays for</span>
-          <button type="button" aria-haspopup="dialog" aria-label={`Pays for: ${paysFor?.name ?? 'Nothing in particular'}`} onClick={() => setPicking(true)} className={`${inputCls} flex items-center gap-2 text-left`}>
-            <span className={`min-w-0 flex-1 truncate ${changed && changeNote ? amber : ''}`}>{paysFor ? `${paysFor.icon} ${paysFor.name}` : 'Nothing in particular'}</span>
-            <ChevronDown size={18} className="shrink-0 text-slate-400" />
-          </button>
+          <Picker
+            title="Pays for"
+            value={categoryId === undefined ? '' : String(categoryId)}
+            onChange={(v) => setCategoryId(v ? Number(v) : undefined)}
+            valueClassName={changed && changeNote ? amber : ''}
+            groups={[
+              { options: [{ value: '', label: 'Nothing in particular' }] },
+              ...categoryGroups(expenseCats, {
+                // A main category itself only while this fund is still linked to it.
+                all: (c) => c.id === draft.categoryId,
+                extra: (c) => {
+                  const other = linkedTo(c)
+                  return other ? { note: `Paid from ${other.name}` } : {}
+                },
+              }),
+            ]}
+          />
           {changed && changeNote ? (
             <span role="status" className={`mt-1.5 block text-sm ${amber}`}>{changeNote}</span>
           ) : (
-            <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-              Spending in this category is paid from this fund by default, and what's in the fund is what's left to spend. Money you don't spend stays for next month.
-            </span>
+            <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">What's in the fund is what's left to spend.</span>
           )}
-          <Sheet open={picking} onClose={() => setPicking(false)} title="Pays for">
-            <div className="-mx-2">
-              {choice(undefined)}
-              {expenseGroups.map(({ category: c, subs }) =>
-                subs.length === 0 ? (
-                  choice(c)
-                ) : (
-                  <div key={c.id} className="my-2 border-y border-slate-200 py-2 [&+&]:-mt-2 [&+&]:border-t-0 dark:border-slate-700">
-                    <p className="px-2 py-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{c.name}</p>
-                    {/* The main category itself only while this fund is still linked to it. */}
-                    {draft.categoryId === c.id && choice(c)}
-                    {subs.map(choice)}
-                  </div>
-                ),
-              )}
-            </div>
-          </Sheet>
         </div>
       )}
 
@@ -358,10 +341,10 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
           </div>
           <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
             {firstFund
-              ? `${bank!.name}'s money and history move into this fund, since a bank with funds keeps all its money in them. Change the amount to what this fund holds, then add ${bank!.name}'s other funds.`
+              ? `${bank!.name}'s money and history move into this first fund. Enter what the fund holds.`
               : card
-                ? "What you owe today, with a minus sign (-250). Enter 0 if you haven't used it."
-                : 'Use a minus sign for money owed, such as a credit card (-250). Transactions dated after today aren\'t counted yet.'}
+                ? 'What you owe, with a minus sign (-250), or 0.'
+                : 'Use a minus sign for money owed (-250).'}
           </span>
         </label>
       )}
@@ -378,42 +361,18 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
             <span className="text-sm font-medium">Show on Home</span>
             <Switch label="Show on Home" on={onHome} onChange={setOnHome} />
           </div>
-          <label className="block">
-            <span className={label}>Card limit</span>
+          <FieldRow label="Card limit">
             <div className="relative">
               <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-slate-500">{currencySymbol(currency)}</span>
-              <input inputMode="decimal" value={limit} onChange={(e) => { setLimit(e.target.value); setError('') }} placeholder="Optional" className={`${inputCls} pl-10 tabular-nums`} />
+              <input inputMode="decimal" aria-label="Card limit" value={limit} onChange={(e) => { setLimit(e.target.value); setError('') }} placeholder="Optional" className={`${inputCls} pl-10 tabular-nums`} />
             </div>
-          </label>
-          <label className="block">
-            <span className={label}>Bill category</span>
-            <select value={billId ?? ''} onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : undefined)} className={inputCls}>
-              {billId === undefined && <option value="">Choose one</option>}
-              {expenseGroups.map(({ category: c, subs }) =>
-                subs.length === 0 ? (
-                  <option key={c.id} value={c.id}>{c.icon} {c.name}</option>
-                ) : (
-                  <optgroup key={c.id} label={c.name}>
-                    {subs.map((s) => <option key={s.id} value={s.id}>{s.icon} {s.name}</option>)}
-                  </optgroup>
-                ),
-              )}
-            </select>
-            <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">Its due date in Budgets is when the card is due. A transfer to the card marks it paid.</span>
-          </label>
-          <label className="block">
-            <span className={label}>Keep money for the bill in</span>
-            <select value={holder} onChange={(e) => setHolder(e.target.value)} className={inputCls}>
-              <option value="">Don't set money aside</option>
-              {banks.map(({ account: b, funds: fs }) => (
-                <optgroup key={b.id} label={b.name}>
-                  {holder && fs.some((f) => String(f.id) === holder && f.holdsFor === draft.id) ? null : <option value={`new-${b.id}`}>➕ New fund: {name.trim() || 'Card'} payment</option>}
-                  {fs.filter((f) => f.holdsFor === undefined || f.holdsFor === draft.id).map((f) => <option key={f.id} value={f.id}>{f.icon} {f.name}</option>)}
-                </optgroup>
-              ))}
-            </select>
-            <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">When you buy something with this card, the same amount moves here from the fund that pays for it.</span>
-          </label>
+          </FieldRow>
+          <FieldRow label="Bill">
+            <Picker title="Bill" value={billId === undefined ? '' : String(billId)} onChange={(v) => setCategoryId(Number(v))} groups={categoryGroups(expenseCats)} />
+          </FieldRow>
+          <FieldRow label="Set aside in">
+            <Picker title="Set aside in" value={holder} onChange={setHolder} groups={holderGroups} />
+          </FieldRow>
         </div>
       )}
 

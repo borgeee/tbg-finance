@@ -257,7 +257,7 @@ function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Cate
           </Sheet>
           {dueDay && calendarState().on && (
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Goes to your TBG Finance calendar when you sync, with reminders 7, 3 and 1 days before and on the day. Once it's paid, this month's remaining ones stop.
+              Reminders go to Google Calendar when you sync, and stop once it's paid.
             </p>
           )}
           {dueDay && !calendarState().on && (
@@ -271,9 +271,9 @@ function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Cate
                 ))}
               </div>
               <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                Tap each reminder you want, then Save in Google Calendar. It repeats every month, even when this app is closed. Or{' '}
+                Tap one, then Save. Or{' '}
                 <button type="button" onClick={() => navigate('/settings/sync')} className="font-semibold text-accent">connect Google Calendar</button>{' '}
-                to add them all at once and stop them when paid.
+                to add them all.
               </p>
             </div>
           )}
