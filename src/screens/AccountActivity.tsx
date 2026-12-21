@@ -11,6 +11,7 @@ import { accountDelta, byId, computeBalances, sortTransactions, txsTouching, use
 import { formatMoney } from '../lib/money'
 import { paidFrom } from '../lib/funds'
 import { cardUse } from '../lib/cards'
+import { CardBills } from '../components/CardBills'
 import { CardUse } from '../components/CardsCard'
 import { navigate } from '../lib/router'
 import { useCurrency } from '../lib/settings'
@@ -130,6 +131,8 @@ export default function AccountActivity({ id }: { id: number }) {
             </button>
           )}
         </Card>
+
+        {account.card && <CardBills card={account} categories={categories} txs={txs} currency={currency} />}
 
         {funds.length > 0 && (
           <div>

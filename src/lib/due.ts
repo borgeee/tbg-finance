@@ -3,7 +3,7 @@ import { db } from './db'
 import { withSubs } from './categories'
 import { billAmount, cardForBill, paymentsTo } from './cards'
 import { computeBalances } from './hooks'
-import { parseISODate, shiftMonth, shortDate, toISODate, today } from './dates'
+import { addDays, parseISODate, shiftMonth, shortDate, toISODate, today } from './dates'
 
 /** Days before the due date to remind on (0 is the day itself). */
 export const REMIND_DAYS = [7, 3, 1, 0]
@@ -154,6 +154,32 @@ export function monthBills(data: BillData, now = today()): Bill[] {
   }
   const rank = (b: Bill) => (b.nothing ? 2 : b.paid ? 1 : 0)
   return out.sort((a, b) => rank(a) - rank(b) || b.days - a.days)
+}
+
+export interface CardBill extends BillState {
+  date: string
+  days: number
+  /** First and last day of the purchases on this bill. */
+  from: string
+  to: string
+  /** The cut-off hasn't passed, so purchases are still being added. */
+  building: boolean
+}
+
+/** A card's bills now: any still to pay (or just paid), then the one building up until the next cut-off. Needs a due day and a cut-off day. */
+export function cardBills(card: Account, categories: Category[], txs: Transaction[], now = today()): CardBill[] {
+  const c = categories.find((x) => x.id === card.categoryId)
+  if (!card.cutoff || !c?.dueDay) return []
+  const at = (offset: number): CardBill => {
+    const date = dueDateIn(shiftMonth(now.slice(0, 7), offset), c.dueDay!)
+    const to = statementDate(card.cutoff!, date)
+    const from = addDays(statementDate(card.cutoff!, previousDue(c.dueDay!, date)), 1)
+    return { date, days: daysUntil(date, now), from, to, building: to >= now, ...cardBillState(c, card, date, txs, now) }
+  }
+  const all = [-1, 0, 1, 2].map(at)
+  const next = all.findIndex((b) => b.building)
+  // Older ones only while they're unpaid; after about two weeks overdue they're part of the next bill.
+  return all.slice(0, next + 1).filter((b, i) => b.building || (b.days > -NEAR && (i === next - 1 ? !b.nothing || b.days >= 0 : !!b.owed)))
 }
 
 async function billData(): Promise<BillData> {
