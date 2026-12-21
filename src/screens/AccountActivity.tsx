@@ -10,6 +10,7 @@ import { accountDelta, byId, computeBalances, sortTransactions, txsTouching, use
 import { formatMoney } from '../lib/money'
 import { paidFrom } from '../lib/funds'
 import { cardUse } from '../lib/cards'
+import { CardUse } from '../components/CardsCard'
 import { navigate } from '../lib/router'
 import { useCurrency } from '../lib/settings'
 
@@ -100,7 +101,7 @@ export default function AccountActivity({ id }: { id: number }) {
         <Card className="p-5">
           <p className="text-sm text-slate-500 dark:text-slate-400">{bank ? `Fund in ${bank.icon} ${bank.name} · ` : ''}Balance today</p>
           <p className={`mt-1 text-4xl font-bold tracking-tight tabular-nums ${balance < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>{formatMoney(balance, currency)}</p>
-          {account.card && <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{cardUse(account, balance, currency)}</p>}
+          {account.card && <div className="mt-3"><CardUse {...cardUse(account, balance)} currency={currency} /></div>}
           {funds.length > 0 ? (
             <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">The total of its {funds.length} {funds.length === 1 ? 'fund' : 'funds'}.</p>
           ) : account.openingBalance === undefined ? (

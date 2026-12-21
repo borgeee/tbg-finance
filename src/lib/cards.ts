@@ -37,8 +37,16 @@ export function billAmount(card: Account, date: string, txs: Transaction[], now 
   return Math.max(0, owedOn(card, txs, date) - since)
 }
 
-/** "₱1,000.00 of ₱15,000.00 used", or what's owed when the card has no limit. */
-export function cardUse(card: Account, balance: number, currency: string) {
-  const owed = Math.max(0, -balance)
-  return card.limit ? `${formatMoney(owed, currency)} of ${formatMoney(card.limit, currency)} used` : owed ? `You owe ${formatMoney(owed, currency)}` : 'Nothing owed'
+/** What's been spent on a card and not paid yet, and what's left of its limit (below zero when over it). */
+export function cardUse(card: Account, balance: number) {
+  const spent = Math.max(0, -balance)
+  // A card paid more than it owes has that much extra to spend.
+  return { spent, limit: card.limit, available: card.limit ? card.limit + balance : undefined }
+}
+
+/** "₱1,000.00 spent · ₱14,000.00 available" */
+export function cardUseText(card: Account, balance: number, currency: string) {
+  const { spent, available } = cardUse(card, balance)
+  const fmt = (c: number) => formatMoney(c, currency)
+  return [`${fmt(spent)} spent`, available === undefined ? '' : available < 0 ? `${fmt(-available)} over limit` : `${fmt(available)} available`].filter(Boolean).join(' · ')
 }

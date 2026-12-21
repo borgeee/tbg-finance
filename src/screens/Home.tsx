@@ -1,5 +1,6 @@
 import { groupCategories } from '../lib/categories'
 import { BillsCard } from '../components/BillsCard'
+import { CardsCard } from '../components/CardsCard'
 import { TransactionRow, entryLook } from '../components/TransactionRow'
 import { Card, CategoryIcon, EmptyState, Header, MonthPicker, ProgressBar, SectionTitle, btnPrimary } from '../components/ui'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -118,20 +119,20 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
           {view === 'income' && (
             <>
               <div className="flex items-center justify-between gap-3">
-                <p className="text-sm text-[#d8e6fc]">Funds this month</p>
+                <p className="text-sm text-[#d8e6fc]">Balance left</p>
                 <button onClick={() => navigate('/add/transfer')} className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-semibold ring-1 ring-white/20 hover:bg-white/25 active:scale-95">
                   <ArrowLeftRight size={13} /> Transfer
                 </button>
               </div>
-              <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(income)}</p>
+              <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(remaining)}</p>
               <dl className="mt-3 space-y-1 text-sm text-[#d8e6fc]">
+                <div className="flex justify-between gap-3">
+                  <dt>Funds this month:</dt>
+                  <dd className="font-semibold tabular-nums text-white">{fmt(income)}</dd>
+                </div>
                 <div className="flex justify-between gap-3">
                   <dt>Moved to accounts:</dt>
                   <dd className="font-semibold tabular-nums text-white">{fmt(toFunds)}</dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt>Balance left:</dt>
-                  <dd className="font-semibold tabular-nums text-white">{fmt(remaining)}</dd>
                 </div>
               </dl>
             </>
@@ -201,6 +202,8 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
             </Card>
           </div>
         )}
+
+        {month === currentMonth() && <CardsCard currency={currency} />}
 
         {isConnected() && sync.phase === 'signin' && (hasUnsyncedChanges() || Date.now() - lastSyncAt() > 15 * 60_000) && (
           <Card className="flex items-center gap-3 p-3 pl-4">
