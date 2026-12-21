@@ -181,7 +181,6 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
         </section>
 
         {month === currentMonth() && <BillsCard />}
-        {month === currentMonth() && <PayBackCard />}
 
         {watch.length > 0 && (
           <div>
@@ -210,6 +209,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
         )}
 
         {month === currentMonth() && <CardsCard currency={currency} />}
+        {month === currentMonth() && <PayBackCard />}
 
         {isConnected() && sync.phase === 'signin' && (hasUnsyncedChanges() || Date.now() - lastSyncAt() > 15 * 60_000) && (
           <Card className="flex items-center gap-3 p-3 pl-4">
