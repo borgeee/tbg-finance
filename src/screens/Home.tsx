@@ -1,4 +1,5 @@
 import { groupCategories } from '../lib/categories'
+import { BillsCard } from '../components/BillsCard'
 import { TransactionRow, entryLook } from '../components/TransactionRow'
 import { Card, CategoryIcon, EmptyState, Header, MonthPicker, ProgressBar, SectionTitle, btnPrimary } from '../components/ui'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -10,7 +11,6 @@ import { useState } from 'react'
 import { addDays, currentMonth, daysLeftInMonth, dayLabel, today } from '../lib/dates'
 import { byId, sortTransactions, spendByCategory, sumOf, useAccounts, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
 import { budgetLines, paidFrom } from '../lib/funds'
-import { dueLabel, loadDueSoon } from '../lib/due'
 import { guiltFreeAccounts, guiltFreeAdded, guiltFreeExpenses } from '../lib/guiltFree'
 import { formatMoney } from '../lib/money'
 import { navigate, switchTab } from '../lib/router'
@@ -33,7 +33,6 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
     localStorage.setItem('tbg.homeView', v)
   }
   const upcoming = useLiveQuery(() => db.recurring.where('nextDate').between(today(), addDays(today(), 7), true, true).filter((r) => r.active).toArray(), [])
-  const due = useLiveQuery(loadDueSoon, [])
   if (!txs || !categories || !accounts || !bal) return <Header title="TBG Finance" />
 
   const catMap = byId(categories)
@@ -178,6 +177,8 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
           </div>
         </section>
 
+        {month === currentMonth() && <BillsCard />}
+
         {watch.length > 0 && (
           <div>
             <SectionTitle action={<button onClick={() => switchTab('/budgets')} className="text-sm font-medium text-accent">See all</button>}>
@@ -235,26 +236,6 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
               <X size={16} />
             </button>
           </Card>
-        )}
-
-        {month === currentMonth() && due && due.length > 0 && (
-          <div>
-            <SectionTitle>Due soon</SectionTitle>
-            <Card className="divide-y divide-slate-100 dark:divide-slate-800">
-              {due.map((d) => (
-                <div key={`${d.c.id}-${d.date}`} className="flex items-center gap-3 px-4 py-3">
-                  <CategoryIcon icon={d.c.icon} size={36} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{d.c.name}</p>
-                    <p className={`truncate text-sm ${d.days < 0 ? 'font-medium text-rose-600 dark:text-rose-400' : d.days <= 1 ? 'font-medium text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}>{dueLabel(d)}</p>
-                  </div>
-                  <button onClick={() => db.categories.update(d.c.id, { duePaid: d.date })} aria-label={`Mark ${d.c.name} as paid`} className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold text-accent ring-1 ring-accent/40 hover:bg-soft">
-                    Paid
-                  </button>
-                </div>
-              ))}
-            </Card>
-          </div>
         )}
 
         {month === currentMonth() && upcoming && upcoming.length > 0 && (

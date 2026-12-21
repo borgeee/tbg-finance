@@ -12,7 +12,7 @@ import { reorderCategories } from '../lib/reorder'
 import { budgetLines, type BudgetLine } from '../lib/funds'
 import { today } from '../lib/dates'
 import { calendarState } from '../lib/calendar'
-import { calendarLink, lastDueBefore, ordinal, REMIND_DAYS } from '../lib/due'
+import { calendarLink, ordinal, previousDue, REMIND_DAYS } from '../lib/due'
 import { navigate } from '../lib/router'
 
 export default function Budgets({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
@@ -221,15 +221,15 @@ function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Cate
     // Tapping the day it already has changes nothing (it would otherwise forget what's been paid).
     if (c && day !== dueDay) setDue(day)
   }
-  const setDue = (day?: number) => c && db.categories.update(c.id, { dueDay: day, duePaid: day ? lastDueBefore(day) : undefined })
+  const setDue = (day?: number) => c && db.categories.update(c.id, { dueDay: day, duePaid: day ? previousDue(day) : undefined })
   return (
     <Sheet open={!!c} onClose={onClose} title={c ? `${c.icon} ${c.name}` : ''}>
-      {c && editing?.line && (
+      {c && (
         <div className="mb-4 space-y-3">
-          <div className="flex items-center justify-between gap-3">
+          {editing?.line && <div className="flex items-center justify-between gap-3">
             <span className="text-sm font-medium">Show on Home</span>
             <Switch label="Show on Home" on={!!saved?.onHome} onChange={(on) => db.categories.update(c.id, { onHome: on })} />
-          </div>
+          </div>}
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm font-medium">Due every month on</span>
             <button type="button" aria-haspopup="dialog" aria-label={`Due every month on: ${dueDay ? ordinal(dueDay) : 'not set'}`} onClick={() => setPickingDay(true)} className={`${inputCls} flex !w-32 items-center justify-between`}>

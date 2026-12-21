@@ -59,8 +59,8 @@ export async function checkDueReminders() {
   const key = 'tbg.due.sent'
   const sent: string[] = JSON.parse(localStorage.getItem(key) ?? '[]')
   for (const d of await loadDueSoon()) {
-    if (d.days < 0) continue
-    const step = Math.min(...REMIND_DAYS.filter((n) => n >= d.days))
+    // Once more when it goes past due.
+    const step = d.days < 0 ? 'late' : Math.min(...REMIND_DAYS.filter((n) => n >= d.days))
     const id = `${d.c.id}:${d.date}:${step}`
     if (sent.includes(id)) continue
     sent.push(id)
