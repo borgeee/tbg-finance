@@ -32,6 +32,9 @@ export function MonthlyChart({ data, currency }: { data: MonthTotals[]; currency
   const net = a.income - a.spent
   const fmt = (c: number) => formatMoney(c, currency)
   const H = 160
+  const rows = data.map((d) => ({ month: d.month, cells: [fmt(d.income), fmt(d.spent), formatMoney(d.income - d.spent, currency, 'exceptZero')] }))
+  // The table's text shrinks just enough for the longest amounts to stay on one line (a character is about 0.57em).
+  const chars = 7 + [0, 1, 2].reduce((sum, i) => sum + Math.max(...rows.map((r) => r.cells[i].length)), 0)
 
   return (
     <div>
@@ -89,19 +92,20 @@ export function MonthlyChart({ data, currency }: { data: MonthTotals[]; currency
         </div>
       </div>
 
-      <details className="mt-3 text-sm">
+      <details className="@container mt-3 text-sm">
         <summary className="cursor-pointer font-medium text-accent">Show as table</summary>
-        <table className="mt-2 w-full tabular-nums">
-          <thead className="text-left text-xs text-slate-500 dark:text-slate-400">
-            <tr><th className="py-1 font-medium">Month</th><th className="text-right font-medium">Income</th><th className="text-right font-medium">Spent</th><th className="text-right font-medium">Net</th></tr>
+        <table className="mt-2 w-full whitespace-nowrap tabular-nums" style={{ fontSize: `min(13px, calc((100cqw - 24px) / ${(chars * 0.57).toFixed(1)}))` }}>
+          <thead className="text-xs text-slate-500 dark:text-slate-400">
+            <tr>
+              <th className="py-1.5 text-left font-medium">Month</th>
+              {['Income', 'Spent', 'Net'].map((h) => <th key={h} className="py-1.5 pl-2 text-right font-medium">{h}</th>)}
+            </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {data.map((d) => (
-              <tr key={d.month}>
-                <td className="py-1.5">{monthLabel(d.month)}</td>
-                <td className="text-right">{fmt(d.income)}</td>
-                <td className="text-right">{fmt(d.spent)}</td>
-                <td className="text-right">{formatMoney(d.income - d.spent, currency, 'exceptZero')}</td>
+            {rows.map((r) => (
+              <tr key={r.month}>
+                <td className="py-2">{shortMonthLabel(r.month)} '{r.month.slice(2, 4)}</td>
+                {r.cells.map((c, i) => <td key={i} className="py-2 pl-2 text-right">{c}</td>)}
               </tr>
             ))}
           </tbody>
