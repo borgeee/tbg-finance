@@ -9,6 +9,7 @@ import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/m
 import { useCurrency } from '../lib/settings'
 import { FieldRow, Picker, categoryGroups } from '../components/Picker'
 import { payFundOf } from '../lib/cards'
+import { ordinal } from '../lib/due'
 import { SortableList } from '../components/SortableList'
 import { nextOrder, reorderAccounts } from '../lib/reorder'
 import { grouped } from '../lib/funds'
@@ -162,6 +163,7 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
   const [onHome, setOnHome] = useState(draft.onHome !== false)
   const [limit, setLimit] = useState(draft.limit ? centsToInput(draft.limit) : '')
   /** The fund that keeps money for this card: its id, or "new-<bank id>" to make one. */
+  const [cutoff, setCutoff] = useState(draft.cutoff)
   /** A fund chosen for this card's bill that also pays for a category: the card gets its own fund in that bank instead. */
   const sharedHolder = draft.id && !payFundOf(accounts, draft.id) ? accounts.find((a) => a.holdsFor === draft.id && !a.archived) : undefined
   const [holder, setHolder] = useState(() => (sharedHolder ? `new-${sharedHolder.parentId}` : String((draft.id && payFundOf(accounts, draft.id)?.id) || '')))
@@ -205,7 +207,7 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
     if (limitCents === null) return setError('Enter the card limit as a number, e.g. 15000.')
     const data: Partial<Account> = { name: name.trim(), icon: icon.trim() || '🏦', openingBalance }
     if (isFund) data.categoryId = categoryId
-    else if (isCard || draft.card) Object.assign(data, { card: isCard || undefined, limit: limitCents || undefined, onHome: isCard && !onHome ? false : undefined, categoryId: isCard ? billId : undefined })
+    else if (isCard || draft.card) Object.assign(data, { card: isCard || undefined, limit: limitCents || undefined, cutoff: isCard ? cutoff : undefined, onHome: isCard && !onHome ? false : undefined, categoryId: isCard ? billId : undefined })
     /** Points the chosen fund at this card, making it first if asked to. */
     const saveHolder = async (cardId: number) => {
       const chosen = isCard ? holder : ''
@@ -369,6 +371,14 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
               <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-slate-500">{currencySymbol(currency)}</span>
               <input inputMode="decimal" aria-label="Card limit" value={limit} onChange={(e) => { setLimit(e.target.value); setError('') }} placeholder="Optional" className={`${inputCls} pl-10 tabular-nums`} />
             </div>
+          </FieldRow>
+          <FieldRow label="Cut-off day">
+            <Picker
+              title="Cut-off day"
+              value={cutoff ? String(cutoff) : ''}
+              onChange={(v) => setCutoff(v ? Number(v) : undefined)}
+              groups={[{ options: [{ value: '', label: 'Not set' }, ...Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: ordinal(i + 1) }))] }]}
+            />
           </FieldRow>
           <FieldRow label="Bill">
             <Picker title="Bill" value={billId === undefined ? '' : String(billId)} onChange={(v) => setCategoryId(Number(v))} groups={categoryGroups(expenseCats)} />

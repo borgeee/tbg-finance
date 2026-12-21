@@ -2,6 +2,7 @@ import type { Account, Category, Transaction } from './db'
 import { db } from './db'
 import { withSubs } from './categories'
 import { billAmount, cardForBill, paymentsTo } from './cards'
+import { computeBalances } from './hooks'
 import { parseISODate, shiftMonth, shortDate, toISODate, today } from './dates'
 
 /** Days before the due date to remind on (0 is the day itself). */
@@ -44,6 +45,32 @@ export interface BillState {
   owed?: number
 }
 
+/** The day a card's statement closed for a due date: the last cut-off before it. */
+export function statementDate(cutoff: number, date: string) {
+  const same = dueDateIn(date.slice(0, 7), cutoff)
+  return same < date ? same : dueDateIn(shiftMonth(date.slice(0, 7), -1), cutoff)
+}
+
+/**
+ * A card with a cut-off day: its bill is what was bought up to the cut-off (that day included). Payments go to the
+ * oldest purchases first. A bill left unpaid shows by itself for about two weeks, then joins the next one.
+ */
+function cardBillState(c: Category, card: Account, date: string, txs: Transaction[], now: string): BillState {
+  const closed = statementDate(card.cutoff!, date)
+  const adds = (t: Transaction) => t.toAccountId === card.id || (t.type === 'income' && t.accountId === card.id)
+  /** Owed on purchases up to a day, after every payment made up to `paidBy`. */
+  const owedFor = (upTo: string, paidBy = now) =>
+    Math.max(0, -(computeBalances([card], txs.filter((t) => t.date <= now && (t.date <= upTo || (adds(t) && t.date <= paidBy))), now).get(card.id) ?? 0))
+  const before = previousDue(c.dueDay!, date)
+  const apart = daysUntil(before, now) > -NEAR || (!!c.duePaid && c.duePaid >= before)
+  const earlier = apart ? owedFor(statementDate(card.cutoff!, before)) : 0
+  const owed = Math.max(0, owedFor(closed) - earlier)
+  if (c.duePaid && c.duePaid >= date) return { paid: true }
+  if (owed > 0) return { paid: false, owed }
+  const paidOn = paymentsTo(card, txs).filter((t) => t.date > closed && t.date <= now && daysUntil(t.date, date) < NEAR).map((t) => t.date).sort().at(-1)
+  return paidOn && owedFor(closed, closed) > 0 ? { paid: true, paidOn } : { paid: false, nothing: true, owed: 0 }
+}
+
 /**
  * Whether a due date is paid: marked "Paid", or an expense in the category (or its subcategories) closest to that date.
  * A credit card's bill is paid by a transfer to the card instead, and needs nothing when nothing's owed.
@@ -53,6 +80,7 @@ export function billState(c: Category, date: string, { categories, accounts, txs
   const last = (list: Transaction[]) => list.filter(near).map((t) => t.date).sort().at(-1)
   const marked = !!c.duePaid && c.duePaid >= date
   const card = cardForBill(accounts, c.id)
+  if (card?.cutoff) return cardBillState(c, card, date, txs, now)
   if (card) {
     const paidOn = last(paymentsTo(card, txs))
     if (paidOn || marked) return { paid: true, paidOn }
@@ -94,7 +122,8 @@ export interface Bill extends Due, BillState {
 
 /**
  * This month's bills, plus unpaid ones from last month or due early next month. Unpaid first, each group with the
- * latest due date on top. Once a card's due date has passed, what's owed since shows under its next one.
+ * latest due date on top. What's spent on a card after its due date shows once the month it's due in starts (or a week
+ * before, if that's sooner).
  */
 export function monthBills(data: BillData, now = today()): Bill[] {
   const month = now.slice(0, 7)
@@ -111,12 +140,13 @@ export function monthBills(data: BillData, now = today()): Bill[] {
     const [last, current, next] = [shiftMonth(month, -1), month, shiftMonth(month, 1)].map(bill)
     const late = open(last) && last.days > -NEAR
     if (late) out.push(last)
-    if (cardForBill(data.accounts, c.id)) {
-      // What's owed on a card shows once: under its overdue date, or else the next one.
-      if (late) continue
-      const passed = current.days < 0
-      if (!(passed && current.nothing)) out.push(current)
-      if (passed ? !open(current) && (current.nothing || open(next)) : next.soon && !open(current)) out.push(next)
+    const card = cardForBill(data.accounts, c.id)
+    if (card) {
+      // What's owed on a card shows once: under its overdue date, or else the one it's next due on.
+      // With a cut-off day each bill has its own amount, so both show.
+      if (late && !card.cutoff) continue
+      if (!(current.days < 0 && current.nothing)) out.push(current)
+      if (next.soon && (card.cutoff || !open(current))) out.push(next)
     } else {
       out.push(current)
       if (next.soon) out.push(next)
