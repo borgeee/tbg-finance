@@ -5,13 +5,13 @@ import { grouped } from '../lib/funds'
 import { formatMoney } from '../lib/money'
 import { cardUse } from '../lib/cards'
 import { navigate } from '../lib/router'
-import { CardUseLines } from './CardsCard'
+import { CardUseRows } from './CardsCard'
 import { Card, SectionTitle } from './ui'
 
 /** What's in each account right now (banks with their funds), and the total. */
 export function AccountsCard({ currency }: { currency: string }) {
   const data = useBalances()
-  /** Banks whose funds are showing (all collapsed to start). */
+  /** Banks and cards whose details are showing (all collapsed to start). */
   const [open, setOpen] = useRememberedSet('open.accountsCard')
   if (!data) return null
   const toggle = (id: number) => setOpen((s) => {
@@ -35,32 +35,33 @@ export function AccountsCard({ currency }: { currency: string }) {
       <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
         {groups.map(({ account: a, funds }) => {
           const bal = totals.get(a.id) ?? 0
+          const opens = funds.length > 0 || !!a.card
           return (
             <div key={a.id}>
               <button
-                onClick={() => (funds.length ? toggle(a.id) : navigate(`/accounts/${a.id}`))}
-                aria-expanded={funds.length ? open.has(a.id) : undefined}
+                onClick={() => (opens ? toggle(a.id) : navigate(`/accounts/${a.id}`))}
+                aria-expanded={opens ? open.has(a.id) : undefined}
                 className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
               >
                 <span className="text-xl">{a.icon}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{a.name}</span>
                   {funds.length > 0 && <span className="block text-xs text-slate-500 dark:text-slate-400">{funds.length} {funds.length === 1 ? 'fund' : 'funds'}</span>}
-                  {a.card && <CardUseLines {...cardUse(a, bal)} currency={currency} />}
                 </span>
                 <span className={`shrink-0 font-semibold tabular-nums ${neg(bal)}`}>{formatMoney(bal, currency)}</span>
-                {funds.length > 0 ? (
+                {opens ? (
                   <ChevronDown size={16} className={`shrink-0 text-slate-400 transition-transform ${open.has(a.id) ? 'rotate-180' : ''}`} />
                 ) : (
                   <ChevronRight size={16} className="shrink-0 text-slate-400" />
                 )}
               </button>
-              {open.has(a.id) && funds.length > 0 && (
+              {open.has(a.id) && opens && (
                 <button onClick={() => navigate(`/accounts/${a.id}`)} className="flex w-full items-center gap-3 py-2 pl-12 pr-4 text-left text-sm font-medium text-accent hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <span className="flex-1">All {a.name} activity</span>
                   <ChevronRight size={14} className="shrink-0" />
                 </button>
               )}
+              {open.has(a.id) && a.card && <CardUseRows {...cardUse(a, bal)} currency={currency} className="pl-12 pr-4" />}
               {open.has(a.id) && funds.map((f) => {
                 const v = balances.get(f.id) ?? 0
                 return (

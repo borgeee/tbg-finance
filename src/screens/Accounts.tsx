@@ -14,7 +14,7 @@ import { SortableList } from '../components/SortableList'
 import { nextOrder, reorderAccounts } from '../lib/reorder'
 import { grouped } from '../lib/funds'
 import { cardUse } from '../lib/cards'
-import { CardUseLines } from '../components/CardsCard'
+import { CardUseRows } from '../components/CardsCard'
 import { isGuiltFree } from '../lib/guiltFree'
 
 const label = 'mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300'
@@ -71,20 +71,29 @@ export default function Accounts() {
               return (
                 <div>
                   <button
-                    onClick={() => (funds.length ? toggle(a.id) : setDraft(a))}
-                    aria-expanded={funds.length ? open.has(a.id) : undefined}
+                    onClick={() => (funds.length || a.card ? toggle(a.id) : setDraft(a))}
+                    aria-expanded={funds.length || a.card ? open.has(a.id) : undefined}
                     className={`flex w-full items-center gap-3 py-3.5 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${a.archived ? 'opacity-50' : ''}`}
                   >
                     <span className="text-xl">{a.icon}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{a.name}</span>
                       {funds.length > 0 && <span className="block text-xs text-slate-500 dark:text-slate-400">{funds.length} {funds.length === 1 ? 'fund' : 'funds'}</span>}
-                      {a.card && data && <CardUseLines {...cardUse(a, data.balances.get(a.id) ?? 0)} currency={currency} />}
                     </span>
                     {a.archived && <span className="text-xs text-slate-500">Hidden</span>}
                     {amount(a, funds.length > 0)}
-                    {funds.length > 0 && <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${open.has(a.id) ? 'rotate-180' : ''}`} />}
+                    {(funds.length > 0 || a.card) && <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${open.has(a.id) ? 'rotate-180' : ''}`} />}
                   </button>
+                  {a.card && funds.length === 0 && open.has(a.id) && data && (
+                    <div className="border-t border-slate-100 pt-1 dark:border-slate-800">
+                      <CardUseRows {...cardUse(a, data.balances.get(a.id) ?? 0)} currency={currency} className="pl-3 pr-4" />
+                      <div className="border-t border-slate-100 py-2 pl-1 pr-4 dark:border-slate-800">
+                        <button onClick={() => setDraft(a)} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-soft">
+                          <Pencil size={14} /> Edit {a.name}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   {funds.length > 0 && open.has(a.id) && (
                     <div className="border-t border-slate-100 dark:border-slate-800">
                       <SortableList items={funds} onReorder={reorderAccounts} label={(f) => f.name}>

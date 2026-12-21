@@ -43,15 +43,18 @@ export function CardUse({ spent, limit, available, currency }: ReturnType<typeof
   )
 }
 
-/** The same in two short lines, for under a card's name in account lists. */
-export function CardUseLines({ spent, available, currency }: ReturnType<typeof cardUse> & { currency: string }) {
-  const fmt = (c: number) => formatMoney(c, currency)
+/** The same as two rows, for a card's dropdown in account lists. `className` sets the side padding. */
+export function CardUseRows({ spent, available, currency, className }: ReturnType<typeof cardUse> & { currency: string; className: string }) {
+  const over = available !== undefined && available < 0
+  const row = `flex justify-between gap-3 py-2 text-sm tabular-nums ${className}`
   return (
-    <span className="mt-0.5 block text-xs tabular-nums text-slate-500 dark:text-slate-400">
-      <span className="block">Spent: {fmt(spent)}</span>
+    <>
+      <p className={`${row} text-slate-600 dark:text-slate-300`}><span>Spent</span><span>{formatMoney(spent, currency)}</span></p>
       {available !== undefined && (
-        <span className={`block ${available < 0 ? 'font-medium text-rose-600 dark:text-rose-400' : ''}`}>{available < 0 ? `Over limit: ${fmt(-available)}` : `Available: ${fmt(available)}`}</span>
+        <p className={`${row} ${over ? 'font-medium text-rose-600 dark:text-rose-400' : 'text-slate-600 dark:text-slate-300'}`}>
+          <span>{over ? 'Over limit' : 'Available'}</span><span>{formatMoney(Math.abs(available), currency)}</span>
+        </p>
       )}
-    </span>
+    </>
   )
 }
