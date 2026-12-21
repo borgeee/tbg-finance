@@ -44,25 +44,42 @@ export function allOwed(txs: Tx[], accounts: Account[]): Owed[] {
 }
 
 /**
- * How much of each expense an account outside `free` paid back on behalf of one inside it, by expense id.
- * That part wasn't paid with guilt-free money in the end. Paybacks settle the oldest expenses first.
+ * Matches paybacks to expenses, oldest first. Gives what's still owed on each expense, and `onPaid` hears of
+ * each part paid. Every expense is included, with 0 left once it's paid back.
  */
-export function coveredByOthers(loans: Transaction[], free: Set<number>, now = today()): Map<number, number> {
-  const covered = new Map<number, number>()
-  const inOrder = [...loans].filter((t) => t.date <= now).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
+function settle(loans: Transaction[], now: string, onPaid?: (expense: Transaction, payback: Transaction, part: number) => void) {
+  const inOrder = loans.filter((t) => t.date <= now).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
   const open = inOrder.filter((t) => t.type === 'expense' && t.owedBy !== undefined).map((t) => ({ t, left: t.amount }))
   for (const p of inOrder) {
     if (p.type !== 'transfer' || !p.payback) continue
-    const by = debtor(p)
     let left = p.payback
     for (const e of open) {
       if (left <= 0) break
-      if (e.t.owedBy !== by || e.t.accountId !== p.toAccountId) continue
+      if (e.t.owedBy !== debtor(p) || e.t.accountId !== p.toAccountId) continue
       const part = Math.min(left, e.left)
       e.left -= part
       left -= part
-      if (part > 0 && free.has(by) && !free.has(p.accountId)) covered.set(e.t.id, (covered.get(e.t.id) ?? 0) + part)
+      if (part > 0) onPaid?.(e.t, p, part)
     }
   }
+  return open
+}
+
+/** Expenses not fully paid back yet, newest first. */
+export const unpaidLoans = (loans: Transaction[], now = today()) =>
+  settle(loans, now)
+    .filter((e) => e.left > 0)
+    .map((e) => e.t)
+    .reverse()
+
+/**
+ * How much of each expense an account outside `free` paid back on behalf of one inside it, by expense id.
+ * That part wasn't paid with guilt-free money in the end.
+ */
+export function coveredByOthers(loans: Transaction[], free: Set<number>, now = today()): Map<number, number> {
+  const covered = new Map<number, number>()
+  settle(loans, now, (e, p, part) => {
+    if (free.has(e.owedBy!) && !free.has(p.accountId)) covered.set(e.id, (covered.get(e.id) ?? 0) + part)
+  })
   return covered
 }

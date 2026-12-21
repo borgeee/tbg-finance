@@ -9,7 +9,7 @@ import { Card, EmptyState, Header, MonthPicker, btnPrimary, btnSecondary } from 
 import { db, type EntryType, type Transaction } from '../lib/db'
 import { today } from '../lib/dates'
 import { accountDelta, byId, sortTransactions, sumOf, useAccounts, useCategories, useMonthTransactions } from '../lib/hooks'
-import { coveredByOthers, useLoans } from '../lib/payBack'
+import { allOwed, coveredByOthers, useLoans } from '../lib/payBack'
 import { formatMoney } from '../lib/money'
 import { navigate, switchTab } from '../lib/router'
 import { useCurrency } from '../lib/settings'
@@ -18,8 +18,8 @@ import { guiltFreeAccounts, guiltFreeExpenses } from '../lib/guiltFree'
 
 interface Filters {
   query: string
-  /** 'spent' and 'free' split the expenses the way Home's Spent and Guilt-free tabs do. */
-  type: EntryType | 'all' | 'spent' | 'free'
+  /** 'spent' and 'free' split the expenses the way Home's Spent and Guilt-free tabs do. 'payback' is what another fund should pay back, and the transfers that did. */
+  type: EntryType | 'all' | 'spent' | 'free' | 'payback'
   categoryId: number | 0
   accountId: number | 0
   allTime: boolean
@@ -30,10 +30,12 @@ const FILTERS_KEY = 'activity.filters'
 
 /**
  * Opens Activity on All types, or, from View all on Home's Spent or Guilt-free tab, with only
- * what that tab counts. Other filters are cleared only for those two.
+ * what that tab counts, or, from Home's To pay back, with every payback. Other filters are cleared for those.
+ * `open` are months and dates to start with open.
  */
-export function openActivity(type: 'all' | 'spent' | 'free' = 'all') {
-  presetRemembered<Filters>(FILTERS_KEY, EMPTY, (prev) => ({ ...(type === 'all' ? prev : EMPTY), type }))
+export function openActivity(type: 'all' | 'spent' | 'free' | 'payback' = 'all', open?: string[]) {
+  presetRemembered<Filters>(FILTERS_KEY, EMPTY, (prev) => ({ ...(type === 'all' && prev.type !== 'payback' ? prev : EMPTY), type, ...(type === 'payback' ? { allTime: true } : {}) }))
+  if (open) presetRemembered<string[]>('open.activity.dates', [], () => [...new Set(open)])
   switchTab('/transactions')
 }
 
@@ -50,6 +52,7 @@ const TYPES = [
   { value: 'free', label: 'Guilt-free' },
   { value: 'income', label: 'Income' },
   { value: 'transfer', label: 'Transfers' },
+  { value: 'payback', label: 'Paybacks' },
 ]
 
 export default function Transactions({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
@@ -78,9 +81,11 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
   const accSet = f.accountId ? new Set([f.accountId, ...accounts.filter((a) => a.parentId === f.accountId).map((a) => a.id)]) : undefined
   const split = f.type === 'spent' || f.type === 'free'
   const free = split ? guiltFreeExpenses(source, accounts, coveredByOthers(loans, guiltFreeAccounts(accounts))) : null
-  const kind = split ? 'expense' : f.type
+  const kind = split ? 'expense' : f.type === 'payback' ? 'all' : f.type
+  const paybacks = f.type === 'payback'
   const filtered = source.filter((t) => {
     if (kind !== 'all' && t.type !== kind) return false
+    if (paybacks && t.owedBy === undefined && !t.payback) return false
     if (free && free.has(t.id) !== (f.type === 'free')) return false
     if (catSet && !catSet.has(t.categoryId)) return false
     if (accSet && !accSet.has(t.accountId) && ![t.toAccountId, t.asideFrom, t.asideTo].some((id) => id !== undefined && accSet.has(id))) return false
@@ -114,6 +119,9 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
   const totalOf = (items: Transaction[]) =>
     accSet
       ? formatMoney(items.reduce((s, t) => s + accountDelta(t, accSet), 0), currency, 'exceptZero')
+      : paybacks
+      ? // What was owed, less what was paid back.
+        formatMoney(items.reduce((s, t) => s + (t.type === 'expense' ? -t.amount : (t.payback ?? 0)), 0), currency, 'exceptZero')
       : f.type === 'transfer'
       ? formatMoney(items.reduce((s, t) => s + t.amount, 0), currency)
       : formatMoney(items.reduce((s, t) => s + (t.type === 'income' ? t.amount : t.type === 'expense' ? -t.amount : 0), 0), currency, 'exceptZero')
@@ -121,7 +129,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
   const day = ({ date, items }: (typeof groups)[number], always = false) => (
     <DayGroup key={date} date={date} count={items.length} total={totalOf(items)} open={always || days.isOpen(date)} onToggle={always ? undefined : () => days.toggle(date)}>
       {items.map((t) => (
-        <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} account={accMap.get(t.accountId)} toAccount={t.toAccountId !== undefined ? accMap.get(t.toAccountId) : undefined} currency={currency} forAccount={accSet} detail={paidFrom(t, accMap)} />
+        <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} account={accMap.get(t.accountId)} toAccount={t.toAccountId !== undefined ? accMap.get(t.toAccountId) : undefined} currency={currency} forAccount={accSet} detail={paybacks && t.type === 'expense' ? [t.note && categories.find((c) => c.id === t.categoryId)?.name, accMap.get(t.accountId)?.name].filter(Boolean).join(' · ') : paidFrom(t, accMap)} />
       ))}
     </DayGroup>
   )
@@ -178,7 +186,8 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
           <div className="flex items-center justify-between gap-2 px-1 text-sm text-slate-500 dark:text-slate-400">
             <span className="tabular-nums">
               {filtered.length} {filtered.length === 1 ? 'result' : 'results'}
-              {sumOf(filtered, 'expense') > 0 && ` · spent ${formatMoney(sumOf(filtered, 'expense'), currency)}`}
+              {paybacks && ` · ${formatMoney(allOwed(loans, accounts).reduce((s, o) => s + o.amount, 0), currency)} still to pay back`}
+              {!paybacks && sumOf(filtered, 'expense') > 0 && ` · spent ${formatMoney(sumOf(filtered, 'expense'), currency)}`}
               {sumOf(filtered, 'income') > 0 && ` · income ${formatMoney(sumOf(filtered, 'income'), currency)}`}
             </span>
             {active && <button onClick={() => setF({ ...EMPTY, allTime: f.allTime })} className="shrink-0 font-medium text-accent">Clear</button>}
