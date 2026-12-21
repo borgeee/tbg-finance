@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom'
-import { useEffect, useRef, type ReactNode } from 'react'
-import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
-import { currentMonth, monthLabel, shiftMonth } from '../lib/dates'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { currentMonth, monthLabel, shiftMonth, shortMonthLabel } from '../lib/dates'
 import { goBack } from '../lib/router'
 
 export const inputCls =
@@ -44,20 +44,54 @@ export function SectionTitle({ children, action }: { children: ReactNode; action
   )
 }
 
+/** The month you're viewing. The arrows go one month at a time; tapping its name jumps to any month. */
 export function MonthPicker({ month, onChange }: { month: string; onChange: (m: string) => void }) {
-  const isCurrent = month === currentMonth()
+  const [open, setOpen] = useState(false)
+  const [year, setYear] = useState(Number(month.slice(0, 4)))
+  const pick = (m: string) => {
+    onChange(m)
+    setOpen(false)
+  }
   return (
     <div className="flex items-center justify-between">
       <button aria-label="Previous month" onClick={() => onChange(shiftMonth(month, -1))} className="rounded-full p-2 hover:bg-slate-200 dark:hover:bg-slate-800">
         <ChevronLeft size={20} />
       </button>
-      <button onClick={() => onChange(currentMonth())} className="rounded-full px-3 py-1 font-medium" title={isCurrent ? undefined : 'Back to this month'}>
+      <button
+        aria-haspopup="dialog"
+        onClick={() => {
+          setYear(Number(month.slice(0, 4)))
+          setOpen(true)
+        }}
+        className="flex items-center gap-1.5 rounded-full px-3 py-1 font-medium"
+      >
         {monthLabel(month)}
-        {!isCurrent && <span className="ml-2 text-xs text-accent">Today</span>}
+        <ChevronDown size={16} className="text-slate-400" />
       </button>
       <button aria-label="Next month" onClick={() => onChange(shiftMonth(month, 1))} className="rounded-full p-2 hover:bg-slate-200 dark:hover:bg-slate-800">
         <ChevronRight size={20} />
       </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Month">
+        <div className="mb-3 flex items-center justify-between">
+          <button aria-label="Earlier year" onClick={() => setYear(year - 1)} className="rounded-full p-2"><ChevronLeft size={20} /></button>
+          <span className="font-medium tabular-nums">{year}</span>
+          <button aria-label="Later year" onClick={() => setYear(year + 1)} className="rounded-full p-2"><ChevronRight size={20} /></button>
+        </div>
+        <div className="grid grid-cols-4 gap-2">
+          {Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`).map((m) => (
+            <button
+              key={m}
+              aria-label={monthLabel(m)}
+              aria-pressed={m === month}
+              onClick={() => pick(m)}
+              className={`h-12 rounded-xl font-medium transition active:scale-95 ${m === month ? 'bg-primary text-white' : 'glass-tile'} ${m === currentMonth() && m !== month ? 'ring-2 ring-accent' : ''}`}
+            >
+              {shortMonthLabel(m)}
+            </button>
+          ))}
+        </div>
+        {month !== currentMonth() && <button onClick={() => pick(currentMonth())} className={`${btnSecondary} mt-4 w-full`}>This month</button>}
+      </Sheet>
     </div>
   )
 }

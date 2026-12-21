@@ -9,7 +9,7 @@ import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/m
 import { useCurrency } from '../lib/settings'
 import { FieldRow, Picker, categoryGroups } from '../components/Picker'
 import { payFundOf } from '../lib/cards'
-import { ordinal } from '../lib/due'
+import { DayPicker } from '../components/DatePicker'
 import { SortableList } from '../components/SortableList'
 import { nextOrder, reorderAccounts } from '../lib/reorder'
 import { grouped } from '../lib/funds'
@@ -373,12 +373,7 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
             </div>
           </FieldRow>
           <FieldRow label="Cut-off day">
-            <Picker
-              title="Cut-off day"
-              value={cutoff ? String(cutoff) : ''}
-              onChange={(v) => setCutoff(v ? Number(v) : undefined)}
-              groups={[{ options: [{ value: '', label: 'Not set' }, ...Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: ordinal(i + 1) }))] }]}
-            />
+            <DayPicker title="Cut-off day" value={cutoff} onChange={setCutoff} none="No cut-off day" />
           </FieldRow>
           <FieldRow label="Bill">
             <Picker title="Bill" value={billId === undefined ? '' : String(billId)} onChange={(v) => setCategoryId(Number(v))} groups={categoryGroups(expenseCats)} />

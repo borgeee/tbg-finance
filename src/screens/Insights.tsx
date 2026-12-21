@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { ChevronDown } from 'lucide-react'
 import { MonthlyChart } from '../components/MonthlyChart'
 import { Card, CategoryIcon, EmptyState, Header, MonthPicker, SectionTitle } from '../components/ui'
 import { db } from '../lib/db'
@@ -6,6 +7,8 @@ import { currentMonth, shiftMonth, shortMonthLabel } from '../lib/dates'
 import { byId, spendByCategory, sumOf, useAccounts, useCategories } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
 import { useCurrency } from '../lib/settings'
+import { CardsCard } from '../components/CardsCard'
+import { useRemembered } from '../lib/remember'
 import { AccountsCard } from '../components/AccountsCard'
 import { IncomeFlowCard } from '../components/IncomeFlowCard'
 import { topLevel } from '../lib/categories'
@@ -16,6 +19,8 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
   const currency = useCurrency()
   const categories = useCategories()
   const accounts = useAccounts()
+  /** Where it went: closed shows the total, open lists every category. */
+  const [open, setOpen] = useRemembered('open.spending', false)
   const first = shiftMonth(month, -(MONTHS - 1))
   const range = useLiveQuery(() => db.transactions.where('date').between(`${first}-01`, `${month}-31`, true, true).toArray(), [first, month])
   if (!range || !categories || !accounts) return <Header title="Insights" />
@@ -94,7 +99,16 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
             {rows.length === 0 ? (
               <EmptyState icon="🧭" title="No spending this month" text="Add expenses to see where your money goes." />
             ) : (
-              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              <>
+              <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">Spent</span>
+                  <span className="block text-sm text-slate-500 dark:text-slate-400">{rows.length} {rows.length === 1 ? 'category' : 'categories'}</span>
+                </span>
+                <span className="shrink-0 font-semibold tabular-nums">{fmt(spent)}</span>
+                <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+              </button>
+              {open && <ul className="divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800">
                 {rows.map(({ c, amount, parts }, i) => (
                   <li key={c?.id ?? i} className="px-4 py-3">
                     <div className="flex items-center gap-3">
@@ -124,10 +138,13 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
                     )}
                   </li>
                 ))}
-              </ul>
+              </ul>}
+              </>
             )}
           </Card>
         </div>
+
+        <CardsCard currency={currency} all />
 
         <div>
           <SectionTitle>Last {MONTHS} months</SectionTitle>

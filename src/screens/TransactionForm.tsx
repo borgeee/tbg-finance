@@ -14,6 +14,7 @@ import { fundFor, postable } from '../lib/funds'
 import { defaultAside, payFundOf } from '../lib/cards'
 import { useKeyboardHeight } from '../lib/keyboard'
 import { AsidePicker } from '../components/AsidePicker'
+import { DatePicker } from '../components/DatePicker'
 import { Picker } from '../components/Picker'
 import { AccountPicker, scrollToPicked } from '../components/AccountPicker'
 import { groupCategories } from '../lib/categories'
@@ -265,8 +266,8 @@ function Form({ existing, startType }: { existing?: Transaction; startType?: Ent
         )}
 
         <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-3">
-          <label htmlFor="tx-date" className="text-sm font-medium text-slate-600 dark:text-slate-300">Date</label>
-          <input id="tx-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
+          <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Date</span>
+          <DatePicker value={date} onChange={setDate} />
           <label htmlFor="tx-note" className="text-sm font-medium text-slate-600 dark:text-slate-300">Note</label>
           <input id="tx-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={isTransfer ? 'e.g. Bills money' : 'e.g. Weekly shop'} maxLength={80} className={inputCls} />
           {!existing && (

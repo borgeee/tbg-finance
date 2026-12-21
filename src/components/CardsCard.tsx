@@ -4,10 +4,10 @@ import { formatMoney } from '../lib/money'
 import { navigate } from '../lib/router'
 import { Card, CategoryIcon, ProgressBar, SectionTitle } from './ui'
 
-/** Home's credit cards: what's been spent on each and not paid yet, and how much of the limit is left. */
-export function CardsCard({ currency }: { currency: string }) {
+/** Credit cards: what's been spent on each and not paid yet, and how much of the limit is left. Home leaves out cards with Show on Home off; `all` shows every card. */
+export function CardsCard({ currency, all = false }: { currency: string; all?: boolean }) {
   const data = useBalances()
-  const cards = data?.accounts.filter((a) => a.card && !a.archived && a.onHome !== false) ?? []
+  const cards = data?.accounts.filter((a) => a.card && !a.archived && (all || a.onHome !== false)) ?? []
   if (!data || cards.length === 0) return null
   return (
     <div>

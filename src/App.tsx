@@ -80,7 +80,7 @@ export default function App() {
   const add = route.match(/^\/add(?:\/(expense|income|transfer))?$/)
   if (add) (screen = <TransactionForm startType={add[1] as EntryType | undefined} />), (isTab = false)
   else if (edit) (screen = <TransactionForm id={Number(edit[1])} />), (isTab = false)
-  else if (accountView) (screen = <AccountActivity id={Number(accountView[1])} />), (isTab = false)
+  else if (accountView) (screen = <AccountActivity key={accountView[1]} id={Number(accountView[1])} />), (isTab = false)
   else if (route === '/settings/categories') (screen = <Categories />), (isTab = false)
   else if (route === '/settings/accounts') (screen = <Accounts />), (isTab = false)
   else if (route === '/settings/recurring') (screen = <RecurringScreen />), (isTab = false)

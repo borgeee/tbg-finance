@@ -2,6 +2,7 @@ import { withFullNames } from '../lib/categories'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Plus } from 'lucide-react'
+import { DayGroup, NothingToday, useDays } from '../components/DayGroup'
 import { TransactionRow } from '../components/TransactionRow'
 import { Card, EmptyState, Header, SectionTitle, btnPrimary, btnSecondary } from '../components/ui'
 import { db, type Transaction } from '../lib/db'
@@ -14,9 +15,10 @@ import { CardUse } from '../components/CardsCard'
 import { navigate } from '../lib/router'
 import { useCurrency } from '../lib/settings'
 
-const PAGE = 100
+/** Dates listed at a time under Show more. */
+const PAGE = 60
 
-/** One account's statement: its balance, and every transaction in or out with the balance after each. */
+/** One account's statement: its balance, today's transactions with the balance after each, and earlier dates under Show more. */
 export default function AccountActivity({ id }: { id: number }) {
   const currency = useCurrency()
   const accounts = useAccounts()
@@ -27,6 +29,7 @@ export default function AccountActivity({ id }: { id: number }) {
     return txsTouching(ids)
   }, [id])
   const [shown, setShown] = useState(PAGE)
+  const days = useDays(`account.${id}`)
 
   if (!accounts || !categories || !txs) return <Header title="Account" back="/insights" />
   const account = accounts.find((a) => a.id === id)
@@ -59,16 +62,28 @@ export default function AccountActivity({ id }: { id: number }) {
     running -= accountDelta(t, memberIds)
     return { t, after }
   })
-  const visible = rows.slice(0, shown)
-  const groups: { month: string; items: typeof rows; inn: number; out: number }[] = []
-  for (const r of visible) {
-    const month = r.t.date.slice(0, 7)
-    let g = groups.at(-1)
-    if (g?.month !== month) groups.push((g = { month, items: [], inn: 0, out: 0 }))
-    g.items.push(r)
+  const byDay: { date: string; items: typeof rows; net: number }[] = []
+  /** What came in and went out each month. */
+  const flow = new Map<string, { inn: number; out: number }>()
+  for (const r of rows) {
     const d = accountDelta(r.t, memberIds)
-    if (d > 0) g.inn += d
-    else g.out -= d
+    let g = byDay.at(-1)
+    if (g?.date !== r.t.date) byDay.push((g = { date: r.t.date, items: [], net: 0 }))
+    g.items.push(r)
+    g.net += d
+    const m = r.t.date.slice(0, 7)
+    const f = flow.get(m) ?? { inn: 0, out: 0 }
+    if (d > 0) f.inn += d
+    else f.out -= d
+    flow.set(m, f)
+  }
+  const todays = byDay.find((g) => g.date === now)
+  const earlier = byDay.filter((g) => g.date !== now)
+  const months: { month: string; list: typeof earlier }[] = []
+  for (const g of earlier.slice(0, shown)) {
+    const month = g.date.slice(0, 7)
+    if (months.at(-1)?.month !== month) months.push({ month, list: [] })
+    months.at(-1)!.list.push(g)
   }
 
   const row = (t: Transaction, after?: number) => (
@@ -79,7 +94,7 @@ export default function AccountActivity({ id }: { id: number }) {
       account={accMap.get(t.accountId)}
       toAccount={t.toAccountId !== undefined ? accMap.get(t.toAccountId) : undefined}
       currency={currency}
-      showDate
+      showDate={after === undefined}
       forAccount={memberIds}
       balanceAfter={after}
       detail={t.asideFrom !== undefined ? [t.note ? catMap.get(t.categoryId)?.name : null, paidFrom(t, accMap)].filter(Boolean).join(' · ') : undefined}
@@ -148,29 +163,46 @@ export default function AccountActivity({ id }: { id: number }) {
             <EmptyState icon={account.icon} title="Nothing here yet" text="Income, spending and transfers for this account will show up here." action={<button className={btnPrimary} onClick={() => navigate('/add')}>Add transaction</button>} />
           </Card>
         ) : (
-          groups.map((g) => (
-            <div key={g.month}>
-              <SectionTitle
-                action={
-                  <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                    in {formatMoney(g.inn, currency)} · out {formatMoney(g.out, currency)}
-                  </span>
-                }
-              >
-                {monthLabel(g.month)}
-              </SectionTitle>
-              <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">{g.items.map((r) => row(r.t, r.after))}</Card>
-            </div>
-          ))
+          <>
+            {todays ? (
+              <DayGroup date={now} count={todays.items.length} total={formatMoney(todays.net, currency, 'exceptZero')}>{todays.items.map((r) => row(r.t, r.after))}</DayGroup>
+            ) : (
+              <NothingToday />
+            )}
+            {days.more &&
+              months.map(({ month, list }) => (
+                <div key={month}>
+                  <SectionTitle
+                    action={
+                      <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                        in {formatMoney(flow.get(month)!.inn, currency)} · out {formatMoney(flow.get(month)!.out, currency)}
+                      </span>
+                    }
+                  >
+                    {monthLabel(month)}
+                  </SectionTitle>
+                  <div className="space-y-3">
+                    {list.map((g) => (
+                      <DayGroup key={g.date} date={g.date} count={g.items.length} total={formatMoney(g.net, currency, 'exceptZero')} open={days.isOpen(g.date)} onToggle={() => days.toggle(g.date)}>
+                        {g.items.map((r) => row(r.t, r.after))}
+                      </DayGroup>
+                    ))}
+                  </div>
+                </div>
+              ))}
+          </>
         )}
 
-        {rows.length > shown && (
+        {days.more && earlier.length > shown && (
           <button onClick={() => setShown((n) => n + PAGE)} className={`${btnSecondary} w-full`}>
             Show older
           </button>
         )}
-        {opening !== undefined && rows.length > 0 && rows.length <= shown && (
+        {opening !== undefined && rows.length > 0 && (days.more || earlier.length === 0) && earlier.length <= shown && (
           <p className="pb-4 text-center text-xs text-slate-500 dark:text-slate-400">Starting balance {formatMoney(opening, currency)}</p>
+        )}
+        {earlier.length > 0 && (
+          <button onClick={() => days.setMore(!days.more)} className={`${btnSecondary} w-full`}>{days.more ? 'Show less' : 'Show more'}</button>
         )}
       </div>
     </>

@@ -2,6 +2,7 @@ import { useRememberedSet } from '../lib/remember'
 import { groupCategories, withFullNames } from '../lib/categories'
 import { useState } from 'react'
 import { CalendarPlus, ChevronDown } from 'lucide-react'
+import { DayPicker } from '../components/DatePicker'
 import { Card, CategoryIcon, Header, MonthPicker, ProgressBar, SectionTitle, Sheet, Switch, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import { db, type Category } from '../lib/db'
 import { spendByCategory, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
@@ -12,7 +13,7 @@ import { reorderCategories } from '../lib/reorder'
 import { budgetLines, type BudgetLine } from '../lib/funds'
 import { today } from '../lib/dates'
 import { calendarState } from '../lib/calendar'
-import { calendarLink, ordinal, previousDue, REMIND_DAYS } from '../lib/due'
+import { calendarLink, previousDue, REMIND_DAYS } from '../lib/due'
 import { navigate } from '../lib/router'
 
 export default function Budgets({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
@@ -215,9 +216,7 @@ function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Cate
   const c = editing?.c
   const fund = editing?.line?.fund
   const dueDay = saved?.dueDay
-  const [pickingDay, setPickingDay] = useState(false)
   const pickDay = (day?: number) => {
-    setPickingDay(false)
     // Tapping the day it already has changes nothing (it would otherwise forget what's been paid).
     if (c && day !== dueDay) setDue(day)
   }
@@ -232,29 +231,8 @@ function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Cate
           </div>}
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm font-medium">Due every month on</span>
-            <button type="button" aria-haspopup="dialog" aria-label={`Due every month on: ${dueDay ? ordinal(dueDay) : 'not set'}`} onClick={() => setPickingDay(true)} className={`${inputCls} flex !w-32 items-center justify-between`}>
-              <span className={dueDay ? '' : 'text-slate-500 dark:text-slate-400'}>{dueDay ? ordinal(dueDay) : 'Not set'}</span>
-              <ChevronDown size={18} className="shrink-0 text-slate-400" />
-            </button>
+            <div className="w-32 shrink-0"><DayPicker title="Due every month on" value={dueDay} onChange={pickDay} none="No due date" /></div>
           </div>
-          <Sheet open={pickingDay} onClose={() => setPickingDay(false)} title="Due every month on">
-            <div className="grid grid-cols-7 gap-1.5">
-              {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
-                <button
-                  type="button"
-                  key={d}
-                  aria-label={ordinal(d)}
-                  aria-pressed={d === dueDay}
-                  onClick={() => pickDay(d)}
-                  className={`h-11 rounded-xl font-medium tabular-nums transition active:scale-95 ${d === dueDay ? 'bg-primary text-white' : 'glass-tile'}`}
-                >
-                  {d}
-                </button>
-              ))}
-            </div>
-            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">In shorter months, the 29th to 31st move to the last day.</p>
-            {dueDay && <button type="button" onClick={() => pickDay(undefined)} className={`${btnSecondary} mt-3 w-full`}>No due date</button>}
-          </Sheet>
           {dueDay && calendarState().on && (
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Reminders go to Google Calendar when you sync, and stop once it's paid.

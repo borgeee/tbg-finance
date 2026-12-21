@@ -1,12 +1,13 @@
 import { presetRemembered, useRemembered } from '../lib/remember'
 import { withFullNames, withSubs } from '../lib/categories'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronDown, Search, X } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import { Picker, accountGroups, categoryGroups } from '../components/Picker'
+import { DayGroup, NothingToday, useDays } from '../components/DayGroup'
 import { TransactionRow } from '../components/TransactionRow'
 import { Card, EmptyState, Header, MonthPicker, btnPrimary, btnSecondary } from '../components/ui'
 import { db, type EntryType, type Transaction } from '../lib/db'
-import { dayLabel, today } from '../lib/dates'
+import { today } from '../lib/dates'
 import { byId, sortTransactions, sumOf, useAccounts, useCategories, useMonthTransactions } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
 import { navigate, switchTab } from '../lib/router'
@@ -53,9 +54,7 @@ const TYPES = [
 export default function Transactions({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
   const currency = useCurrency()
   const [f, setF] = useRemembered<Filters>(FILTERS_KEY, EMPTY)
-  const [more, setMore] = useRemembered('open.activity', false)
-  /** Dates opened under Show more. */
-  const [openDates, setOpenDates] = useRemembered<string[]>('open.activity.dates', [])
+  const days = useDays('activity')
   const set = (patch: Partial<Filters>) => setF((prev) => ({ ...prev, ...patch }))
 
   const monthTxs = useMonthTransactions(month)
@@ -94,7 +93,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
   }
   const now = today()
   const todayFirst = !active && (f.allTime || month === now.slice(0, 7))
-  const shown = todayFirst && !more ? groups.filter((g) => g.date === now) : groups
+  const shown = todayFirst && !days.more ? groups.filter((g) => g.date === now) : groups
 
   return (
     <>
@@ -166,45 +165,23 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
         ) : (
           <>
             {/* This month starts with today only; Show more adds the other dates, each closed until tapped. */}
-            {todayFirst && !groups.some((g) => g.date === now) && <Card className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">Nothing added today.</Card>}
+            {todayFirst && !groups.some((g) => g.date === now) && <NothingToday />}
             {shown.map(({ date, items }) => {
               // Transfers move money between your accounts, so they don't change the day's net.
               const net = items.reduce((s, t) => s + (t.type === 'income' ? t.amount : t.type === 'expense' ? -t.amount : 0), 0)
               const rows = items.map((t) => (
                 <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} account={accMap.get(t.accountId)} toAccount={t.toAccountId !== undefined ? accMap.get(t.toAccountId) : undefined} currency={currency} forAccount={accSet} detail={paidFrom(t, accMap)} />
               ))
-              const total = <span className="tabular-nums">{formatMoney(net, currency, 'exceptZero')}</span>
               // Search and filter results are all open, so nothing you're looking for is hidden.
-              if (active || date === now)
-                return (
-                  <div key={date}>
-                    <div className="flex justify-between px-1 pb-2 text-sm font-semibold text-slate-500 dark:text-slate-400">
-                      <span>{dayLabel(date)}</span>
-                      {total}
-                    </div>
-                    <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">{rows}</Card>
-                  </div>
-                )
-              const open = openDates.includes(date)
+              const always = active || date === now
               return (
-                <Card key={date} className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
-                  <button
-                    onClick={() => setOpenDates((prev) => (prev.includes(date) ? prev.filter((d) => d !== date) : [...prev, date]))}
-                    aria-expanded={open}
-                    className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-semibold"
-                  >
-                    <span className="min-w-0 flex-1 truncate">
-                      {dayLabel(date)} <span className="font-normal text-slate-500 dark:text-slate-400">· {items.length}</span>
-                    </span>
-                    <span className="shrink-0 text-slate-500 dark:text-slate-400">{total}</span>
-                    <ChevronDown size={18} className={`shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
-                  </button>
-                  {open && rows}
-                </Card>
+                <DayGroup key={date} date={date} count={items.length} total={formatMoney(net, currency, 'exceptZero')} open={always || days.isOpen(date)} onToggle={always ? undefined : () => days.toggle(date)}>
+                  {rows}
+                </DayGroup>
               )
             })}
             {todayFirst && groups.some((g) => g.date !== now) && (
-              <button onClick={() => setMore(!more)} className={`${btnSecondary} w-full`}>{more ? 'Show less' : 'Show more'}</button>
+              <button onClick={() => days.setMore(!days.more)} className={`${btnSecondary} w-full`}>{days.more ? 'Show less' : 'Show more'}</button>
             )}
           </>
         )}
