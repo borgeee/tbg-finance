@@ -5,12 +5,13 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, ChevronDown, Pencil, Plus } from 'lucide-react'
 import { Card, CategoryIcon, Header, Sheet, Switch, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import { db, type Account, type Category, removeRecord } from '../lib/db'
-import { computeBalances, useAccounts, useBalances, useCategories } from '../lib/hooks'
-import { currencySymbol, formatMoney, parseAmount } from '../lib/money'
+import { computeBalances, txsTouching, useAccounts, useBalances, useCategories } from '../lib/hooks'
+import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/money'
 import { useCurrency } from '../lib/settings'
 import { SortableList } from '../components/SortableList'
 import { nextOrder, reorderAccounts } from '../lib/reorder'
 import { grouped } from '../lib/funds'
+import { cardUse } from '../lib/cards'
 import { isGuiltFree } from '../lib/guiltFree'
 
 const label = 'mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300'
@@ -75,6 +76,7 @@ export default function Accounts() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{a.name}</span>
                       {funds.length > 0 && <span className="block text-xs text-slate-500 dark:text-slate-400">{funds.length} {funds.length === 1 ? 'fund' : 'funds'}</span>}
+                      {a.card && data && <span className="block text-xs text-slate-500 dark:text-slate-400">{cardUse(a, data.balances.get(a.id) ?? 0, currency)}</span>}
                     </span>
                     {a.archived && <span className="text-xs text-slate-500">Hidden</span>}
                     {amount(a, funds.length > 0)}
@@ -139,11 +141,7 @@ function parseSigned(input: string) {
 }
 
 /** Every transaction in or out of an account. */
-const txsOf = async (id: number) => {
-  const [a, b] = await Promise.all([db.transactions.where('accountId').equals(id).toArray(), db.transactions.where('toAccountId').equals(id).toArray()])
-  const seen = new Set<number>()
-  return [...a, ...b].filter((t) => !seen.has(t.id) && seen.add(t.id))
-}
+const txsOf = (id: number) => txsTouching([id])
 
 function AccountForm({ draft, accounts, categories, currency, order, onAddFund, onClose }: {
   draft: Partial<Account>
@@ -159,6 +157,10 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
   const [categoryId, setCategoryId] = useState<number | undefined>(draft.categoryId)
   /** Follows the name until the switch is used. */
   const [guiltFree, setGuiltFree] = useState<boolean | undefined>(draft.guiltFree)
+  const [card, setCard] = useState(!!draft.card)
+  const [limit, setLimit] = useState(draft.limit ? centsToInput(draft.limit) : '')
+  /** The fund that keeps money for this card: its id, or "new-<bank id>" to make one. */
+  const [holder, setHolder] = useState(() => String((draft.id && accounts.find((a) => a.holdsFor === draft.id && !a.archived)?.id) || ''))
   const [error, setError] = useState('')
 
   const isFund = draft.parentId !== undefined
@@ -194,8 +196,20 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
       if (cents === null) return setError('Enter the balance as a number, e.g. 1250.00 or -300.')
       openingBalance = cents - movement
     } else openingBalance = hasFunds ? undefined : firstFund ? opening : undefined
+    const isCard = card && !isFund && !hasFunds
+    const limitCents = isCard && limit.trim() ? parseAmount(limit) : undefined
+    if (limitCents === null) return setError('Enter the card limit as a number, e.g. 15000.')
     const data: Partial<Account> = { name: name.trim(), icon: icon.trim() || '🏦', openingBalance }
     if (isFund) data.categoryId = categoryId
+    else if (isCard || draft.card) Object.assign(data, { card: isCard || undefined, limit: limitCents || undefined, categoryId: isCard ? billId : undefined })
+    /** Points the chosen fund at this card, making it first if asked to. */
+    const saveHolder = async (cardId: number) => {
+      const chosen = isCard ? holder : ''
+      for (const a of accounts) if (a.holdsFor === cardId && String(a.id) !== chosen) await db.accounts.update(a.id, { holdsFor: undefined })
+      if (chosen.startsWith('new-'))
+        await db.accounts.add({ name: `${name.trim()} payment`.slice(0, 30), icon: '💳', parentId: Number(chosen.slice(4)), openingBalance: 0, order: order + 1, holdsFor: cardId } as Account)
+      else if (chosen) await db.accounts.update(Number(chosen), { holdsFor: cardId })
+    }
     if (guiltFree !== undefined) data.guiltFree = guiltFree
 
     await db.transaction('rw', db.accounts, db.transactions, db.recurring, async () => {
@@ -204,14 +218,18 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
         for (const a of accounts) if (a.id !== draft.id && a.parentId !== undefined && a.categoryId === categoryId) await db.accounts.update(a.id, { categoryId: undefined })
       if (draft.id) {
         await db.accounts.update(draft.id, data)
+        await saveHolder(draft.id)
         return
       }
       const id = (await db.accounts.add({ ...(data as Account), ...(isFund ? { parentId: draft.parentId } : {}), order })) as number
+      await saveHolder(id)
       if (firstFund) {
         // Move the bank's money and history into its first fund.
         const b = bank!.id
         await db.transactions.where('accountId').equals(b).modify({ accountId: id })
         await db.transactions.where('toAccountId').equals(b).modify({ toAccountId: id })
+        await db.transactions.filter((t) => t.asideFrom === b).modify({ asideFrom: id })
+        await db.recurring.filter((r) => r.asideFrom === b).modify({ asideFrom: id })
         await db.recurring.filter((r) => r.accountId === b).modify({ accountId: id })
         await db.recurring.filter((r) => r.toAccountId === b).modify({ toAccountId: id })
         await db.accounts.update(b, { openingBalance: undefined })
@@ -232,6 +250,9 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
 
   const expenseGroups = groupCategories(categories.filter((c) => c.kind === 'expense' && (!c.archived || c.id === draft.categoryId)))
   const [picking, setPicking] = useState(false)
+  // A card's bill starts as the category with the card's name.
+  const billId = categoryId ?? expenseGroups.flatMap((g) => [g.category, ...g.subs]).find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase())?.id
+  const banks = grouped(accounts.filter((a) => !a.archived)).filter((g) => g.funds.length > 0)
   const paysFor = categories.find((c) => c.id === categoryId)
   /** Pays for was changed here but not saved yet: shown in amber, with what saving will do. */
   const changed = categoryId !== draft.categoryId
@@ -337,12 +358,61 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
           <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
             {firstFund
               ? `${bank!.name}'s money and history move into this fund, since a bank with funds keeps all its money in them. Change the amount to what this fund holds, then add ${bank!.name}'s other funds.`
-              : 'Use a minus sign for money owed, such as a credit card (-250). Transactions dated after today aren\'t counted yet.'}
+              : card
+                ? "What you owe today, with a minus sign (-250). Enter 0 if you haven't used it."
+                : 'Use a minus sign for money owed, such as a credit card (-250). Transactions dated after today aren\'t counted yet.'}
           </span>
         </label>
       )}
 
-      {!hasFunds && (
+      {!hasFunds && !isFund && (
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm font-medium">Credit card</span>
+          <Switch label="Credit card" on={card} onChange={setCard} />
+        </div>
+      )}
+      {!hasFunds && !isFund && card && (
+        <div className="space-y-4 rounded-xl p-3 ring-1 ring-slate-200 dark:ring-white/10">
+          <label className="block">
+            <span className={label}>Card limit</span>
+            <div className="relative">
+              <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-slate-500">{currencySymbol(currency)}</span>
+              <input inputMode="decimal" value={limit} onChange={(e) => { setLimit(e.target.value); setError('') }} placeholder="Optional" className={`${inputCls} pl-10 tabular-nums`} />
+            </div>
+          </label>
+          <label className="block">
+            <span className={label}>Bill category</span>
+            <select value={billId ?? ''} onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : undefined)} className={inputCls}>
+              {billId === undefined && <option value="">Choose one</option>}
+              {expenseGroups.map(({ category: c, subs }) =>
+                subs.length === 0 ? (
+                  <option key={c.id} value={c.id}>{c.icon} {c.name}</option>
+                ) : (
+                  <optgroup key={c.id} label={c.name}>
+                    {subs.map((s) => <option key={s.id} value={s.id}>{s.icon} {s.name}</option>)}
+                  </optgroup>
+                ),
+              )}
+            </select>
+            <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">Its due date in Budgets is when the card is due. A transfer to the card marks it paid.</span>
+          </label>
+          <label className="block">
+            <span className={label}>Keep money for the bill in</span>
+            <select value={holder} onChange={(e) => setHolder(e.target.value)} className={inputCls}>
+              <option value="">Don't set money aside</option>
+              {banks.map(({ account: b, funds: fs }) => (
+                <optgroup key={b.id} label={b.name}>
+                  {holder && fs.some((f) => String(f.id) === holder && f.holdsFor === draft.id) ? null : <option value={`new-${b.id}`}>➕ New fund: {name.trim() || 'Card'} payment</option>}
+                  {fs.filter((f) => f.holdsFor === undefined || f.holdsFor === draft.id).map((f) => <option key={f.id} value={f.id}>{f.icon} {f.name}</option>)}
+                </optgroup>
+              ))}
+            </select>
+            <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">When you buy something with this card, the same amount moves here from the fund that pays for it.</span>
+          </label>
+        </div>
+      )}
+
+      {!hasFunds && !(card && !isFund) && (
         <div className="flex items-center justify-between gap-3">
           <span className="text-sm font-medium">Guilt-free money</span>
           <Switch label="Guilt-free money" on={isGuiltFree({ name, guiltFree })} onChange={setGuiltFree} />
@@ -356,7 +426,7 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
             {draft.archived ? 'Unhide' : used > 0 || hasFunds ? 'Hide' : 'Delete'}
           </button>
         )}
-        {draft.id && !isFund && !draft.archived && (
+        {draft.id && !isFund && !card && !draft.archived && (
           <button type="button" onClick={() => onAddFund(draft as Account)} className={btnSecondary}>
             <Plus size={16} /> Add a fund
           </button>

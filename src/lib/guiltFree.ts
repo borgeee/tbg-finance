@@ -11,14 +11,14 @@ export function guiltFreeAccounts(accounts: Account[]): Set<number> {
 }
 
 /**
- * Expenses paid with guilt-free money: from a guilt-free account. Without one, it's what was paid straight from an
+ * Expenses paid with guilt-free money: from a guilt-free account, or on a card with that money set aside. Without one, it's what was paid straight from an
  * account that month's income landed in, worked out month by month so it also holds for a list spanning several.
  */
 export function guiltFreeExpenses(txs: Transaction[], accounts: Account[]): Set<number> {
   const free = guiltFreeAccounts(accounts)
   const expenses = txs.filter((t) => t.type === 'expense')
-  if (free.size) return new Set(expenses.filter((t) => free.has(t.accountId)).map((t) => t.id))
-  const key = (t: Transaction) => `${t.date.slice(0, 7)}|${t.accountId}`
+  if (free.size) return new Set(expenses.filter((t) => free.has(t.asideFrom ?? t.accountId)).map((t) => t.id))
+  const key = (t: Transaction) => `${t.date.slice(0, 7)}|${t.type === 'expense' ? (t.asideFrom ?? t.accountId) : t.accountId}`
   const incomeAccounts = new Set(txs.filter((t) => t.type === 'income').map(key))
   return new Set(expenses.filter((t) => incomeAccounts.has(key(t))).map((t) => t.id))
 }

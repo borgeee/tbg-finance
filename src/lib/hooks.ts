@@ -25,11 +25,16 @@ export const sumOf = (txs: Transaction[], type: Transaction['type']) =>
  * How a transaction changes the balance of one account, or of a group of accounts (a bank and its funds).
  * Transfers take from one account and add to the other, so a transfer inside the group nets to zero.
  */
-export function accountDelta(t: Pick<Transaction, 'type' | 'amount' | 'accountId' | 'toAccountId'>, account: number | Set<number>) {
+export function accountDelta(t: Pick<Transaction, 'type' | 'amount' | 'accountId' | 'toAccountId' | 'asideFrom' | 'asideTo'>, account: number | Set<number>) {
   const has = (id?: number) => id !== undefined && (typeof account === 'number' ? id === account : account.has(id))
   let d = 0
   if (has(t.accountId)) d += t.type === 'income' ? t.amount : -t.amount
   if (t.type === 'transfer' && has(t.toAccountId)) d += t.amount
+  // A card purchase also moves its money from a fund to the one that pays the card.
+  if (t.type === 'expense' && t.asideFrom !== undefined && t.asideTo !== undefined) {
+    if (has(t.asideFrom)) d -= t.amount
+    if (has(t.asideTo)) d += t.amount
+  }
   return d
 }
 
@@ -38,9 +43,8 @@ export function computeBalances(accounts: Account[], txs: Transaction[], upTo = 
   const m = new Map(accounts.map((a) => [a.id, a.openingBalance ?? 0]))
   for (const t of txs) {
     if (t.date > upTo) continue
-    if (m.has(t.accountId)) m.set(t.accountId, m.get(t.accountId)! + accountDelta({ ...t, toAccountId: undefined }, t.accountId))
-    if (t.type === 'transfer' && t.toAccountId !== undefined && m.has(t.toAccountId) && t.toAccountId !== t.accountId)
-      m.set(t.toAccountId, m.get(t.toAccountId)! + t.amount)
+    for (const id of new Set([t.accountId, t.toAccountId, t.asideFrom, t.asideTo]))
+      if (id !== undefined && m.has(id)) m.set(id, m.get(id)! + accountDelta(t, id))
   }
   return m
 }
@@ -55,8 +59,15 @@ export const useBalances = (upTo?: string) =>
     return { accounts: sortAccounts(accounts), balances, totals: rollUp(accounts, balances) }
   }, [upTo])
 
+/** Every transaction that changes any of these accounts, including money set aside from or into them. */
+export async function txsTouching(ids: number[]) {
+  const has = (id?: number) => id !== undefined && ids.includes(id)
+  return db.transactions.filter((t) => has(t.accountId) || has(t.toAccountId) || has(t.asideFrom) || has(t.asideTo)).toArray()
+}
+
 /** Signed amount for display: income +, expense −, transfers neutral (or ± when viewed from one account). */
-export function displayAmount(t: Pick<Transaction, 'type' | 'amount' | 'accountId' | 'toAccountId'>, fromAccount?: number | Set<number>) {
+export function displayAmount(t: Pick<Transaction, 'type' | 'amount' | 'accountId' | 'toAccountId' | 'asideFrom' | 'asideTo'>, fromAccount?: number | Set<number>) {
+  if (fromAccount !== undefined && t.asideFrom !== undefined) return accountDelta(t, fromAccount)
   if (t.type === 'transfer') return fromAccount !== undefined ? accountDelta(t, fromAccount) : t.amount
   return t.type === 'income' ? t.amount : -t.amount
 }

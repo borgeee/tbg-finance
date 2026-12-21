@@ -54,7 +54,7 @@ async function notifyPhone(title: string, body: string, tag: string) {
   else new Notification(title, options)
 }
 
-/** When the app opens: reminds about unpaid bills 7, 3 and 1 days before they're due and on the day, once each. */
+/** When the app opens: reminds about unpaid bills 7, 3 and 1 days before they're due, on the day, and when they go past due, once each. */
 export async function checkDueReminders() {
   const key = 'tbg.due.sent'
   const sent: string[] = JSON.parse(localStorage.getItem(key) ?? '[]')
@@ -65,8 +65,9 @@ export async function checkDueReminders() {
     if (sent.includes(id)) continue
     sent.push(id)
     const title = `${d.c.icon} ${d.c.name}`
-    showToast(`${title}: ${dueLabel(d)}`, 'warning', 8000)
-    notifyPhone(title, dueLabel(d), `due-${d.c.id}`).catch(() => {})
+    const text = `${d.owed ? `${formatMoney(d.owed, getCurrency())} · ` : ''}${dueLabel(d)}`
+    showToast(`${title}: ${text}`, 'warning', 8000)
+    notifyPhone(title, text, `due-${d.c.id}`).catch(() => {})
   }
   localStorage.setItem(key, JSON.stringify(sent.slice(-100)))
 }

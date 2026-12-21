@@ -41,12 +41,18 @@ export interface Account extends Synced {
   order?: number
   /** Set for a fund inside a bank (e.g. "BPI Auto" inside "BPI"). A bank with funds holds all its money in them. */
   parentId?: number
-  /** Funds only: the spending category this fund pays for. What's in the fund is what's left to spend there. */
+  /** Funds: the spending category this fund pays for. What's in the fund is what's left to spend there. */
   categoryId?: number
   /** Balance before any transaction in the app, in cents (can be negative, e.g. a credit card). */
   openingBalance?: number
   /** Holds guilt-free money (Home's Guilt-free tab). Until it's set, an account with "guilt" in its name counts. */
   guiltFree?: boolean
+  /** A credit card: its balance is what you owe. `categoryId` is then the category its bill is under. */
+  card?: boolean
+  /** Credit cards: the most you want on it, in cents. */
+  limit?: number
+  /** Funds only: holds money set aside for paying this card. */
+  holdsFor?: number
   archived?: boolean
 }
 
@@ -61,6 +67,9 @@ export interface Transaction extends Synced {
   accountId: number
   /** Transfers only: the account the money goes to. */
   toAccountId?: number
+  /** Card purchases: the account or fund whose money is set aside to pay for it, and the fund it's held in. */
+  asideFrom?: number
+  asideTo?: number
   /** Local date, YYYY-MM-DD. */
   date: string
   note: string
@@ -78,6 +87,8 @@ export interface Recurring extends Synced {
   categoryId: number
   accountId: number
   toAccountId?: number
+  asideFrom?: number
+  asideTo?: number
   note: string
   frequency: Frequency
   /** First occurrence; its day of month anchors monthly/yearly repeats. */

@@ -6,8 +6,10 @@ import { TransactionRow } from '../components/TransactionRow'
 import { Card, EmptyState, Header, SectionTitle, btnPrimary, btnSecondary } from '../components/ui'
 import { db, type Transaction } from '../lib/db'
 import { monthLabel, today } from '../lib/dates'
-import { accountDelta, byId, computeBalances, sortTransactions, useAccounts, useCategories } from '../lib/hooks'
+import { accountDelta, byId, computeBalances, sortTransactions, txsTouching, useAccounts, useCategories } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
+import { paidFrom } from '../lib/funds'
+import { cardUse } from '../lib/cards'
 import { navigate } from '../lib/router'
 import { useCurrency } from '../lib/settings'
 
@@ -21,9 +23,7 @@ export default function AccountActivity({ id }: { id: number }) {
   // A bank's statement covers its funds too.
   const txs = useLiveQuery(async () => {
     const ids = [id, ...(await db.accounts.toArray()).filter((a) => a.parentId === id).map((a) => a.id)]
-    const [from, to] = await Promise.all([db.transactions.where('accountId').anyOf(ids).toArray(), db.transactions.where('toAccountId').anyOf(ids).toArray()])
-    const seen = new Set<number>()
-    return [...from, ...to].filter((t) => !seen.has(t.id) && seen.add(t.id))
+    return txsTouching(ids)
   }, [id])
   const [shown, setShown] = useState(PAGE)
 
@@ -81,6 +81,7 @@ export default function AccountActivity({ id }: { id: number }) {
       showDate
       forAccount={memberIds}
       balanceAfter={after}
+      detail={t.asideFrom !== undefined ? [t.note ? catMap.get(t.categoryId)?.name : null, paidFrom(t, accMap)].filter(Boolean).join(' · ') : undefined}
     />
   )
 
@@ -99,6 +100,7 @@ export default function AccountActivity({ id }: { id: number }) {
         <Card className="p-5">
           <p className="text-sm text-slate-500 dark:text-slate-400">{bank ? `Fund in ${bank.icon} ${bank.name} · ` : ''}Balance today</p>
           <p className={`mt-1 text-4xl font-bold tracking-tight tabular-nums ${balance < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>{formatMoney(balance, currency)}</p>
+          {account.card && <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{cardUse(account, balance, currency)}</p>}
           {funds.length > 0 ? (
             <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">The total of its {funds.length} {funds.length === 1 ? 'fund' : 'funds'}.</p>
           ) : account.openingBalance === undefined ? (

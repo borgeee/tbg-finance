@@ -54,6 +54,7 @@ export function runRecurring() {
           createdAt: Date.now(),
           recurringId: r.id,
           ...(r.toAccountId !== undefined ? { toAccountId: r.toAccountId } : {}),
+          ...(r.asideFrom !== undefined && r.asideTo !== undefined ? { asideFrom: r.asideFrom, asideTo: r.asideTo } : {}),
         })
         created++
         next = nextOccurrence(next, r.frequency, anchorOf(r))

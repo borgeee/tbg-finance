@@ -16,10 +16,11 @@ import { showToast } from './toast'
 
 type Meta = { uid: string; updatedAt: number }
 type SCategory = Omit<Category, 'id' | 'parentId'> & Meta & { parentUid?: string }
-type SAccount = Omit<Account, 'id' | 'parentId' | 'categoryId'> & Meta & { parentUid?: string; categoryUid?: string }
-type SRecurring = Omit<Recurring, 'id' | 'categoryId' | 'accountId' | 'toAccountId'> & Meta & { categoryUid: string; accountUid: string; toAccountUid?: string }
-type STransaction = Omit<Transaction, 'id' | 'categoryId' | 'accountId' | 'toAccountId' | 'recurringId'> &
-  Meta & { categoryUid: string; accountUid: string; toAccountUid?: string; recurringUid?: string }
+type SAccount = Omit<Account, 'id' | 'parentId' | 'categoryId' | 'holdsFor'> & Meta & { parentUid?: string; categoryUid?: string; holdsForUid?: string }
+type SAside = { asideFromUid?: string; asideToUid?: string }
+type SRecurring = Omit<Recurring, 'id' | 'categoryId' | 'accountId' | 'toAccountId' | 'asideFrom' | 'asideTo'> & Meta & SAside & { categoryUid: string; accountUid: string; toAccountUid?: string }
+type STransaction = Omit<Transaction, 'id' | 'categoryId' | 'accountId' | 'toAccountId' | 'recurringId' | 'asideFrom' | 'asideTo'> &
+  Meta & SAside & { categoryUid: string; accountUid: string; toAccountUid?: string; recurringUid?: string }
 
 export interface SyncData {
   categories: SCategory[]
@@ -96,26 +97,30 @@ async function readLocal(): Promise<SyncData> {
   const recUid = new Map(recs.map((r) => [r.id, r.uid!]))
   const meta = (r: { uid?: string; updatedAt?: number }) => ({ uid: r.uid!, updatedAt: r.updatedAt ?? 0 })
   const toUid = (id?: number) => (id !== undefined && accUid.has(id) ? { toAccountUid: accUid.get(id)! } : {})
+  const toAside = (from?: number, to?: number) =>
+    from !== undefined && to !== undefined && accUid.has(from) && accUid.has(to) ? { asideFromUid: accUid.get(from)!, asideToUid: accUid.get(to)! } : {}
   return {
     categories: cats.map(({ id, parentId, ...c }) => ({
       ...c,
       ...meta(c),
       ...(parentId !== undefined && catUid.has(parentId) ? { parentUid: catUid.get(parentId)! } : {}),
     })),
-    accounts: accs.map(({ id, parentId, categoryId, ...a }) => ({
+    accounts: accs.map(({ id, parentId, categoryId, holdsFor, ...a }) => ({
       ...a,
       ...meta(a),
       ...(parentId !== undefined && accUid.has(parentId) ? { parentUid: accUid.get(parentId)! } : {}),
       ...(categoryId !== undefined && catUid.has(categoryId) ? { categoryUid: catUid.get(categoryId)! } : {}),
+      ...(holdsFor !== undefined && accUid.has(holdsFor) ? { holdsForUid: accUid.get(holdsFor)! } : {}),
     })),
-    recurring: recs.map(({ id, categoryId, accountId, toAccountId, ...r }) => ({
+    recurring: recs.map(({ id, categoryId, accountId, toAccountId, asideFrom, asideTo, ...r }) => ({
       ...r,
       ...meta(r),
       categoryUid: catUid.get(categoryId) ?? '',
       accountUid: accUid.get(accountId) ?? '',
       ...toUid(toAccountId),
+      ...toAside(asideFrom, asideTo),
     })),
-    transactions: txs.map(({ id, categoryId, accountId, toAccountId, recurringId, ...t }) => {
+    transactions: txs.map(({ id, categoryId, accountId, toAccountId, recurringId, asideFrom, asideTo, ...t }) => {
       const recurringUid = recurringId !== undefined ? recUid.get(recurringId) : undefined
       return {
         ...t,
@@ -123,6 +128,7 @@ async function readLocal(): Promise<SyncData> {
         categoryUid: catUid.get(categoryId) ?? '',
         accountUid: accUid.get(accountId) ?? '',
         ...toUid(toAccountId),
+        ...toAside(asideFrom, asideTo),
         ...(recurringUid ? { recurringUid } : {}),
       }
     }),
@@ -171,19 +177,26 @@ async function applyToLocal(data: SyncData, replace: boolean) {
   }
   const accountFor = (uid: string) => ids.accounts.get(uid) ?? ids.accounts.get(data.accounts[0]?.uid ?? '') ?? 0
 
+  const asideFor = ({ asideFromUid, asideToUid }: SAside) => {
+    const asideFrom = ids.accounts.get(asideFromUid ?? '')
+    const asideTo = ids.accounts.get(asideToUid ?? '')
+    return asideFrom !== undefined && asideTo !== undefined ? { asideFrom, asideTo } : {}
+  }
+
   const toRow = (table: (typeof LISTS)[number], rec: SyncData[(typeof LISTS)[number]][number]) => {
     if (table === 'recurring') {
-      const { categoryUid, accountUid, toAccountUid, ...r } = rec as SRecurring
-      return { ...r, categoryId: categoryFor(categoryUid, r.type), accountId: accountFor(accountUid), ...(toAccountUid ? { toAccountId: accountFor(toAccountUid) } : {}) }
+      const { categoryUid, accountUid, toAccountUid, asideFromUid, asideToUid, ...r } = rec as SRecurring
+      return { ...r, categoryId: categoryFor(categoryUid, r.type), accountId: accountFor(accountUid), ...(toAccountUid ? { toAccountId: accountFor(toAccountUid) } : {}), ...asideFor({ asideFromUid, asideToUid }) }
     }
     if (table === 'transactions') {
-      const { categoryUid, accountUid, toAccountUid, recurringUid, ...t } = rec as STransaction
+      const { categoryUid, accountUid, toAccountUid, recurringUid, asideFromUid, asideToUid, ...t } = rec as STransaction
       const recurringId = recurringUid ? ids.recurring.get(recurringUid) : undefined
       return {
         ...t,
         categoryId: categoryFor(categoryUid, t.type),
         accountId: accountFor(accountUid),
         ...(toAccountUid ? { toAccountId: accountFor(toAccountUid) } : {}),
+        ...asideFor({ asideFromUid, asideToUid }),
         ...(recurringId !== undefined ? { recurringId } : {}),
       }
     }
@@ -193,10 +206,11 @@ async function applyToLocal(data: SyncData, replace: boolean) {
       return { ...c, ...(parentId !== undefined ? { parentId } : {}) }
     }
     if (table === 'accounts') {
-      const { parentUid, categoryUid, ...a } = rec as SAccount
+      const { parentUid, categoryUid, holdsForUid, ...a } = rec as SAccount
+      const holdsFor = holdsForUid ? ids.accounts.get(holdsForUid) : undefined
       const parentId = parentUid ? ids.accounts.get(parentUid) : undefined
       const categoryId = categoryUid ? ids.categories.get(categoryUid) : undefined
-      return { ...a, ...(parentId !== undefined ? { parentId } : {}), ...(categoryId !== undefined ? { categoryId } : {}) }
+      return { ...a, ...(parentId !== undefined ? { parentId } : {}), ...(categoryId !== undefined ? { categoryId } : {}), ...(holdsFor !== undefined ? { holdsFor } : {}) }
     }
     return { ...rec }
   }
@@ -226,7 +240,9 @@ async function applyToLocal(data: SyncData, replace: boolean) {
         idMap?.set(rec.uid, id)
       } else {
         idMap?.set(rec.uid, cur.id)
-        if (rec.updatedAt > (cur.updatedAt ?? 0)) await t.put({ ...row, id: cur.id })
+        // An older version of the app saves links it doesn't know as they came; those are read again here.
+        const unread = 'asideFromUid' in cur || 'holdsForUid' in cur
+        if (unread || rec.updatedAt > (cur.updatedAt ?? 0)) await t.put({ ...row, id: cur.id })
       }
     }
   }

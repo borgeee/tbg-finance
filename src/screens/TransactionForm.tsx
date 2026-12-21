@@ -11,6 +11,8 @@ import { useCurrency } from '../lib/settings'
 import { FREQUENCY_LABEL, runRecurring } from '../lib/recurring'
 import { checkBudgetAlerts } from '../lib/alerts'
 import { fundFor, postable } from '../lib/funds'
+import { defaultAside, payFundOf } from '../lib/cards'
+import { AsidePicker } from '../components/AsidePicker'
 import { AccountPicker, scrollToPicked } from '../components/AccountPicker'
 import { groupCategories } from '../lib/categories'
 
@@ -39,6 +41,8 @@ function Form({ existing, startType }: { existing?: Transaction; startType?: Ent
   const [toAccountId, setToAccountId] = useState<number | undefined>(existing?.toAccountId)
   /** Once you pick an account yourself, choosing a category no longer switches it to that category's fund. */
   const [accountPicked, setAccountPicked] = useState(!!existing)
+  /** Card purchases: where money is set aside from, once chosen by hand (null for none). */
+  const [asidePicked, setAsidePicked] = useState<number | null | undefined>(undefined)
   const [date, setDate] = useState(existing?.date ?? today())
   const [note, setNote] = useState(existing?.note ?? '')
   const [repeat, setRepeat] = useState<Frequency | 'never'>('never')
@@ -57,6 +61,14 @@ function Form({ existing, startType }: { existing?: Transaction; startType?: Ent
     // Keep a valid destination selected for transfers.
     if (isTransfer && (toAccountId === undefined || toAccountId === accountId) && toChoices.length) setToAccountId(toChoices[0].id)
   }, [isTransfer, toAccountId, accountId, toChoices])
+
+  // Paying by card sets the same amount aside from a fund, to pay the card's bill with.
+  const card = type === 'expense' ? accounts?.find((a) => a.id === accountId && a.card) : undefined
+  const payFund = card && accounts ? payFundOf(accounts, card.id) : undefined
+  const asideChoices = card && accounts ? postable(accounts, [existing?.asideFrom]).filter((a) => !a.card && a.id !== payFund?.id) : []
+  const unchanged = !!existing && existing.accountId === accountId && existing.categoryId === categoryId
+  const asideFrom =
+    asidePicked !== undefined ? (asidePicked ?? undefined) : unchanged ? existing.asideFrom : defaultAside(categoryId, categories ?? [], accounts ?? [], asideChoices)
 
   const visibleCats = categories?.filter((c) => c.kind === type && (!c.archived || c.id === existing?.categoryId)) ?? []
   const catGroups = groupCategories(visibleCats)
@@ -92,7 +104,7 @@ function Form({ existing, startType }: { existing?: Transaction; startType?: Ent
     setSaving(true)
     const data = isTransfer
       ? { type, amount: cents, categoryId: 0, accountId, toAccountId, date, note: note.trim() }
-      : { type, amount: cents, categoryId: categoryId!, accountId, toAccountId: undefined, date, note: note.trim() }
+      : { type, amount: cents, categoryId: categoryId!, accountId, toAccountId: undefined, date, note: note.trim(), ...(card && payFund && asideFrom !== undefined ? { asideFrom, asideTo: payFund.id } : { asideFrom: undefined, asideTo: undefined }) }
     if (existing) await db.transactions.update(existing.id, data)
     else if (repeat !== 'never') {
       // The rule creates this first transaction itself (if the date isn't in the future).
@@ -231,6 +243,8 @@ function Form({ existing, startType }: { existing?: Transaction; startType?: Ent
             />
           )}
         </fieldset>
+
+        {card && accounts && <AsidePicker accounts={accounts} options={asideChoices} card={card} payFund={payFund} value={asideFrom} onChange={setAsidePicked} currency={currency} />}
 
         {isTransfer && (
           <fieldset className="min-w-0">

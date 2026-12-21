@@ -1,7 +1,8 @@
-import type { Category, Transaction } from './db'
+import type { Account, Category, Transaction } from './db'
 import { db } from './db'
 import { withSubs } from './categories'
-import { addDays, parseISODate, shiftMonth, shortDate, toISODate, today } from './dates'
+import { billAmount, cardForBill, paymentsTo } from './cards'
+import { parseISODate, shiftMonth, shortDate, toISODate, today } from './dates'
 
 /** Days before the due date to remind on (0 is the day itself). */
 export const REMIND_DAYS = [7, 3, 1, 0]
@@ -24,82 +25,116 @@ export interface Due {
   date: string
   /** Days from today; negative when overdue. */
   days: number
+  /** Credit card bills: what's owed. */
+  owed?: number
 }
 
-/** Whether a due date is paid: marked "Paid", or an expense in the category (or its subcategories) closest to that date. */
-export function isSettled(c: Category, date: string, categories: Category[], txs: Transaction[]) {
-  if (c.duePaid && c.duePaid >= date) return true
-  return paidOn(c, date, categories, txs) !== undefined
+export interface BillData {
+  categories: Category[]
+  accounts: Account[]
+  txs: Transaction[]
 }
 
-/** The day of the latest expense that pays a due date, if any. */
-function paidOn(c: Category, date: string, categories: Category[], txs: Transaction[]) {
+export interface BillState {
+  paid: boolean
+  /** The day it was paid, when an expense (or for a card, a transfer to it) settled it, not when marked by hand. */
+  paidOn?: string
+  /** A credit card with nothing owed for this date. */
+  nothing?: boolean
+  owed?: number
+}
+
+/**
+ * Whether a due date is paid: marked "Paid", or an expense in the category (or its subcategories) closest to that date.
+ * A credit card's bill is paid by a transfer to the card instead, and needs nothing when nothing's owed.
+ */
+export function billState(c: Category, date: string, { categories, accounts, txs }: BillData, now = today()): BillState {
+  const near = (t: Transaction) => Math.abs(daysUntil(t.date, date)) < NEAR
+  const last = (list: Transaction[]) => list.filter(near).map((t) => t.date).sort().at(-1)
+  const marked = !!c.duePaid && c.duePaid >= date
+  const card = cardForBill(accounts, c.id)
+  if (card) {
+    const paidOn = last(paymentsTo(card, txs))
+    if (paidOn || marked) return { paid: true, paidOn }
+    const owed = billAmount(card, date, txs, now)
+    return { paid: false, nothing: owed === 0, owed }
+  }
   const ids = withSubs(categories, c.id)
-  return txs
-    .filter((t) => t.type === 'expense' && ids.has(t.categoryId) && Math.abs(daysUntil(t.date, date)) < NEAR)
-    .map((t) => t.date)
-    .sort()
-    .at(-1)
+  const paidOn = last(txs.filter((t) => t.type === 'expense' && ids.has(t.categoryId)))
+  return { paid: marked || paidOn !== undefined, paidOn }
+}
+
+/** Nothing left to do for a due date: it's paid, or it's a card with nothing owed. */
+export function isSettled(c: Category, date: string, data: BillData, now = today()) {
+  const s = billState(c, date, data, now)
+  return s.paid || !!s.nothing
 }
 
 /** Unpaid bills due within a week (or overdue), soonest first. A recorded expense in the category, or "Paid", settles one. */
-export function dueSoon(categories: Category[], txs: Transaction[], now = today()): Due[] {
+export function dueSoon(data: BillData, now = today()): Due[] {
   const month = now.slice(0, 7)
   const out: Due[] = []
-  for (const c of categories) {
+  for (const c of data.categories) {
     if (!c.dueDay || c.archived) continue
     for (const m of [shiftMonth(month, -1), month, shiftMonth(month, 1)]) {
       const date = dueDateIn(m, c.dueDay)
       const days = daysUntil(date, now)
       if (days > REMIND_DAYS[0] || days <= -NEAR) continue
-      if (!isSettled(c, date, categories, txs)) out.push({ c, date, days })
+      const s = billState(c, date, data, now)
+      if (!s.paid && !s.nothing) out.push({ c, date, days, owed: s.owed })
     }
   }
   return out.sort((a, b) => a.days - b.days)
 }
 
-export interface Bill extends Due {
-  paid: boolean
-  /** The day it was paid, when an expense settled it (not when marked by hand). */
-  paidOn?: string
+export interface Bill extends Due, BillState {
   /** Not paid, and overdue or due within a week. */
   soon: boolean
 }
 
-/** This month's bills, plus unpaid ones from last month or due early next month. Unpaid first, each group with the latest due date on top. */
-export function monthBills(categories: Category[], txs: Transaction[], now = today()): Bill[] {
+/**
+ * This month's bills, plus unpaid ones from last month or due early next month. Unpaid first, each group with the
+ * latest due date on top. Once a card's due date has passed, what's owed since shows under its next one.
+ */
+export function monthBills(data: BillData, now = today()): Bill[] {
   const month = now.slice(0, 7)
-  const soon = dueSoon(categories, txs, now)
-  const thisMonth = categories
-    .filter((c) => c.dueDay && !c.archived)
-    .map((c): Bill => {
-      const date = dueDateIn(month, c.dueDay!)
+  const out: Bill[] = []
+  for (const c of data.categories) {
+    if (!c.dueDay || c.archived) continue
+    const bill = (m: string): Bill => {
+      const date = dueDateIn(m, c.dueDay!)
       const days = daysUntil(date, now)
-      const paid = isSettled(c, date, categories, txs)
-      return { c, date, days, paid, paidOn: paidOn(c, date, categories, txs), soon: !paid && days <= REMIND_DAYS[0] }
-    })
-  const others = soon.filter((d) => d.date.slice(0, 7) !== month).map((d): Bill => ({ ...d, paid: false, soon: true }))
-  return [...thisMonth, ...others].sort((a, b) => Number(a.paid) - Number(b.paid) || b.days - a.days)
+      const s = billState(c, date, data, now)
+      return { c, date, days, ...s, soon: !s.paid && !s.nothing && days <= REMIND_DAYS[0] }
+    }
+    const open = (b: Bill) => !b.paid && !b.nothing
+    const [last, current, next] = [shiftMonth(month, -1), month, shiftMonth(month, 1)].map(bill)
+    const late = open(last) && last.days > -NEAR
+    if (late) out.push(last)
+    if (cardForBill(data.accounts, c.id)) {
+      // What's owed on a card shows once: under its overdue date, or else the next one.
+      if (late) continue
+      const passed = current.days < 0
+      if (!(passed && current.nothing)) out.push(current)
+      if (passed ? !open(current) && (current.nothing || open(next)) : next.soon && !open(current)) out.push(next)
+    } else {
+      out.push(current)
+      if (next.soon) out.push(next)
+    }
+  }
+  const rank = (b: Bill) => (b.nothing ? 2 : b.paid ? 1 : 0)
+  return out.sort((a, b) => rank(a) - rank(b) || b.days - a.days)
 }
 
-export async function loadBills() {
-  const now = today()
-  const [categories, txs] = await Promise.all([
-    db.categories.toArray(),
-    db.transactions.where('date').between(addDays(now, -50), addDays(now, 50), true, true).toArray(),
-  ])
-  return monthBills(categories, txs, now)
+async function billData(): Promise<BillData> {
+  const [categories, accounts, txs] = await Promise.all([db.categories.toArray(), db.accounts.toArray(), db.transactions.toArray()])
+  return { categories, accounts, txs }
 }
+
+export const loadBills = async () => monthBills(await billData())
 
 /** Unpaid bills from the database, as of now. */
-export async function loadDueSoon() {
-  const now = today()
-  const [categories, txs] = await Promise.all([
-    db.categories.toArray(),
-    db.transactions.where('date').between(addDays(now, -2 * NEAR), addDays(now, 2 * NEAR), true, true).toArray(),
-  ])
-  return dueSoon(categories, txs, now)
-}
+export const loadDueSoon = async () => dueSoon(await billData())
 
 export function dueLabel({ days, date }: Due) {
   const when = days === 0 ? 'Due today' : days === 1 ? 'Due tomorrow' : days > 0 ? `Due in ${days} days` : `Overdue by ${-days} ${days === -1 ? 'day' : 'days'}`

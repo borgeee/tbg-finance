@@ -39,7 +39,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   // What's left of this month's income: take out what left the accounts it landed in
   // (transfers to other accounts or funds, and spending paid from them).
   const incomeAccounts = new Set(txs.filter((t) => t.type === 'income').map((t) => t.accountId))
-  const fromIncome = txs.filter((t) => incomeAccounts.has(t.accountId))
+  const fromIncome = txs.filter((t) => incomeAccounts.has(t.type === 'expense' ? (t.asideFrom ?? t.accountId) : t.accountId))
   const toFunds = fromIncome.filter((t) => t.type === 'transfer' && !incomeAccounts.has(t.toAccountId!)).reduce((s, t) => s + t.amount, 0)
   const remaining = income - toFunds - sumOf(fromIncome, 'expense')
   // Guilt-free money is what was put in the guilt-free account. Without one, it's the income that wasn't moved.

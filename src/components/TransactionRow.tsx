@@ -5,7 +5,7 @@ import { formatMoney } from '../lib/money'
 import { navigate } from '../lib/router'
 import { CategoryIcon } from './ui'
 
-type Entry = { type: EntryType; amount: number; note: string; accountId: number; toAccountId?: number }
+type Entry = { type: EntryType; amount: number; note: string; accountId: number; toAccountId?: number; asideFrom?: number; asideTo?: number }
 
 export const TRANSFER_LOOK = { icon: '↔️' }
 
@@ -14,7 +14,7 @@ export function entryLook(e: Entry, category?: Category, account?: Account, toAc
   const transfer = e.type === 'transfer'
   const delta = displayAmount(e, forAccount)
   // Neutral: a transfer in a plain list, or one between two funds of the bank being viewed.
-  const neutral = transfer && (forAccount === undefined || delta === 0)
+  const neutral = (transfer && forAccount === undefined) || (forAccount !== undefined && delta === 0)
   const amount = neutral ? e.amount : delta
   const route = transfer ? `${account?.name ?? '?'} → ${toAccount?.name ?? '?'}` : null
   return {

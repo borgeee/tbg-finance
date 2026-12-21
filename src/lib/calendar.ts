@@ -109,10 +109,7 @@ export async function syncCalendar() {
   if (!s.on || !s.id || !hasCalendarAccess()) return
   const base = `/${encodeURIComponent(s.id)}/events`
   const now = today()
-  const [categories, txs] = await Promise.all([
-    db.categories.toArray(),
-    db.transactions.where('date').between(addDays(now, -31), addDays(now, 75), true, true).toArray(),
-  ])
+  const [categories, accounts, txs] = await Promise.all([db.categories.toArray(), db.accounts.toArray(), db.transactions.toArray()])
 
   const items: GEvent[] = []
   for (let page = ''; ; ) {
@@ -145,7 +142,7 @@ export async function syncCalendar() {
     // The next due date: stop its reminders once paid, or bring them back if that payment was removed.
     const month = now.slice(0, 7)
     const next = dueDateIn(month, c.dueDay) >= now ? dueDateIn(month, c.dueDay) : dueDateIn(shiftMonth(month, 1), c.dueDay)
-    const paid = isSettled(c, next, categories, txs)
+    const paid = isSettled(c, next, { categories, accounts, txs }, now)
     if (paid === (cleared === next)) continue
     const from = new Date(`${next}T00:00:00`).toISOString()
     const to = new Date(`${addDays(next, 1)}T00:00:00`).toISOString()

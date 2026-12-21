@@ -14,6 +14,8 @@ export function grouped<T extends Account>(accounts: T[]) {
 export function paidFrom(t: Transaction, accounts: Map<number, Account>) {
   if (t.type !== 'expense') return undefined
   const a = accounts.get(t.accountId)
+  // On a card: "Mcc · Grocery", with the fund its money was set aside from.
+  if (t.asideFrom !== undefined) return [a?.name, accounts.get(t.asideFrom)?.name].filter(Boolean).join(' · ')
   return [accounts.get(a?.parentId ?? 0)?.name, a?.name].filter(Boolean).join(' · ')
 }
 

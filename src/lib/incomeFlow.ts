@@ -38,7 +38,8 @@ export function incomeFlows(txs: Transaction[], accounts: Account[]): IncomeFlow
       let spent = 0
       let out = 0
       for (const t of txs) {
-        if (!g.accounts.has(t.accountId)) continue
+        // A card purchase counts where its money was set aside from.
+        if (!g.accounts.has(t.type === 'expense' ? (t.asideFrom ?? t.accountId) : t.accountId)) continue
         if (t.type === 'expense') spent += t.amount
         if (t.type !== 'transfer' || t.toAccountId === undefined || g.accounts.has(t.toAccountId)) continue
         out += t.amount
