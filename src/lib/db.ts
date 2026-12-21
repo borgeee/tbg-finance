@@ -51,6 +51,8 @@ export interface Account extends Synced {
   card?: boolean
   /** Credit cards: the most you want on it, in cents. */
   limit?: number
+  /** Credit cards: shown on Home unless this is false. */
+  onHome?: boolean
   /** Funds only: holds money set aside for paying this card. */
   holdsFor?: number
   archived?: boolean

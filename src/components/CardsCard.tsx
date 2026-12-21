@@ -7,7 +7,7 @@ import { Card, CategoryIcon, ProgressBar, SectionTitle } from './ui'
 /** Home's credit cards: what's been spent on each and not paid yet, and how much of the limit is left. */
 export function CardsCard({ currency }: { currency: string }) {
   const data = useBalances()
-  const cards = data?.accounts.filter((a) => a.card && !a.archived) ?? []
+  const cards = data?.accounts.filter((a) => a.card && !a.archived && a.onHome !== false) ?? []
   if (!data || cards.length === 0) return null
   return (
     <div>

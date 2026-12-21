@@ -158,6 +158,7 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
   /** Follows the name until the switch is used. */
   const [guiltFree, setGuiltFree] = useState<boolean | undefined>(draft.guiltFree)
   const [card, setCard] = useState(!!draft.card)
+  const [onHome, setOnHome] = useState(draft.onHome !== false)
   const [limit, setLimit] = useState(draft.limit ? centsToInput(draft.limit) : '')
   /** The fund that keeps money for this card: its id, or "new-<bank id>" to make one. */
   const [holder, setHolder] = useState(() => String((draft.id && accounts.find((a) => a.holdsFor === draft.id && !a.archived)?.id) || ''))
@@ -201,7 +202,7 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
     if (limitCents === null) return setError('Enter the card limit as a number, e.g. 15000.')
     const data: Partial<Account> = { name: name.trim(), icon: icon.trim() || '🏦', openingBalance }
     if (isFund) data.categoryId = categoryId
-    else if (isCard || draft.card) Object.assign(data, { card: isCard || undefined, limit: limitCents || undefined, categoryId: isCard ? billId : undefined })
+    else if (isCard || draft.card) Object.assign(data, { card: isCard || undefined, limit: limitCents || undefined, onHome: isCard && !onHome ? false : undefined, categoryId: isCard ? billId : undefined })
     /** Points the chosen fund at this card, making it first if asked to. */
     const saveHolder = async (cardId: number) => {
       const chosen = isCard ? holder : ''
@@ -373,6 +374,10 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
       )}
       {!hasFunds && !isFund && card && (
         <div className="space-y-4 rounded-xl p-3 ring-1 ring-slate-200 dark:ring-white/10">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-medium">Show on Home</span>
+            <Switch label="Show on Home" on={onHome} onChange={setOnHome} />
+          </div>
           <label className="block">
             <span className={label}>Card limit</span>
             <div className="relative">
