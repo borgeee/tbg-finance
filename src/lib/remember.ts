@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 const keyOf = (key: string) => `tbg.ui.${key}`
 
@@ -8,6 +8,15 @@ const PRESET = 'tbg.preset'
 export function presetRemembered<T>(key: string, initial: T, update: (prev: T) => T) {
   sessionStorage.setItem(keyOf(key), JSON.stringify(update(read(keyOf(key), initial))))
   window.dispatchEvent(new CustomEvent(PRESET, { detail: keyOf(key) }))
+}
+
+/** Closes every dropdown and puts Home back on its first tab, for when you switch menus. */
+export function startFresh() {
+  for (const k of Object.keys(sessionStorage)) {
+    if (!k.startsWith(keyOf('open.')) && k !== keyOf('home.view')) continue
+    sessionStorage.removeItem(k)
+    window.dispatchEvent(new CustomEvent(PRESET, { detail: k }))
+  }
 }
 
 function read<T>(storageKey: string, initial: T): T {
@@ -21,14 +30,15 @@ function read<T>(storageKey: string, initial: T): T {
 
 /**
  * Like useState, but tabs, filters and opened sections stay as you left them after leaving a
- * screen or refreshing. Closing the app forgets them, so it reopens with everything closed.
+ * screen or refreshing. Closing the app forgets them, and switching menus closes what's open.
  */
 export function useRemembered<T>(key: string, initial: T): [T, (next: T | ((prev: T) => T)) => void] {
   const storageKey = keyOf(key)
   const [value, setValue] = useState<T>(() => read(storageKey, initial))
+  const start = useRef(initial)
   useEffect(() => {
     const onPreset = (e: Event) => {
-      if ((e as CustomEvent<string>).detail === storageKey) setValue((prev) => read(storageKey, prev))
+      if ((e as CustomEvent<string>).detail === storageKey) setValue(read(storageKey, start.current))
     }
     window.addEventListener(PRESET, onPreset)
     return () => window.removeEventListener(PRESET, onPreset)

@@ -1,4 +1,5 @@
 import { ChartColumn, House, PiggyBank, Plus, ReceiptText, Settings } from 'lucide-react'
+import { startFresh } from '../lib/remember'
 import { navigate, switchTab } from '../lib/router'
 import { openActivity } from '../screens/Transactions'
 
@@ -27,7 +28,11 @@ export function BottomNav({ route }: { route: string }) {
             return (
               <li key={path}>
                 <button
-                  onClick={() => (path === '/transactions' ? openActivity() : switchTab(path))}
+                  onClick={() => {
+                    startFresh()
+                    if (path === '/transactions') openActivity()
+                    else switchTab(path)
+                  }}
                   aria-current={active ? 'page' : undefined}
                   className={`flex w-full flex-col items-center gap-0.5 py-2.5 text-xs font-medium ${active ? 'text-accent' : 'text-slate-500 dark:text-slate-400'}`}
                 >
