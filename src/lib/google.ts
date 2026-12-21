@@ -60,9 +60,10 @@ export const accountEmail = () => localStorage.getItem(EMAIL_KEY) ?? ''
 
 /**
  * Leaves the app for Google's sign-in page; Google sends the user back to the app afterwards.
+ * `replace` leaves nothing to go back to, for when the user is closing the app.
  * `silent` tries without any Google screen (works when already signed in and permission was given).
  */
-export function startSignIn({ silent = false, returnTo = '/settings/sync' } = {}) {
+export function startSignIn({ silent = false, returnTo = '/settings/sync', replace = false } = {}) {
   const state = crypto.randomUUID()
   // localStorage, not sessionStorage: on Android the return trip may land in a different browser tab.
   localStorage.setItem(STATE_KEY, JSON.stringify({ state, returnTo, silent, at: Date.now() }))
@@ -77,7 +78,7 @@ export function startSignIn({ silent = false, returnTo = '/settings/sync' } = {}
   if (silent) params.set('prompt', 'none')
   const hint = accountEmail()
   if (hint) params.set('login_hint', hint)
-  location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params}`)
+  location[replace ? 'replace' : 'assign'](`https://accounts.google.com/o/oauth2/v2/auth?${params}`)
 }
 
 /** True when this page load is the return trip from a sign-in the user started moments ago. */

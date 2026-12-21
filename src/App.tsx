@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { LockScreen } from './components/LockScreen'
+import { ExitPrompt } from './components/ExitPrompt'
 import { Toaster } from './components/Toaster'
 import { checkBudgetAlerts, checkDueReminders } from './lib/alerts'
 import { getLock, useLockSetting } from './lib/lock'
@@ -103,6 +104,7 @@ export default function App() {
   return (
     <div className="min-h-dvh">
       <Toaster />
+      <ExitPrompt />
       <main
         key={rises ? route : 'tabs'}
         className={`relative mx-auto max-w-lg ${isTab ? 'pb-36' : 'pb-8'} ${rises ? 'animate-[rise-in_0.32s_cubic-bezier(0.2,0.8,0.2,1)]' : ''}`}

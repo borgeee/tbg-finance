@@ -19,7 +19,8 @@ export function navigate(path: string) {
 
 /** Switch tabs without growing history, so Android's back button leaves the app from a tab. */
 export function switchTab(path: string) {
-  history.replaceState(null, '', `#${path}`)
+  // Keeps the entry's mark (see exitGuard).
+  history.replaceState(history.state, '', `#${path}`)
   window.dispatchEvent(new HashChangeEvent('hashchange'))
 }
 

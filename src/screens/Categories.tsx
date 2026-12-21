@@ -31,7 +31,6 @@ export default function Categories() {
   const list = categories?.filter((c) => c.kind === kind) ?? []
   const groups = groupCategories(list)
   const addSub = (p: Category) => setDraft({ kind: p.kind, parentId: p.id, icon: p.icon, color: p.color, name: '' })
-  const budgetTag = (c: Category) => (c.budget ? <span className="block text-xs tabular-nums text-slate-500 dark:text-slate-400">{formatMoney(c.budget, currency)}/mo</span> : null)
 
   return (
     <>
@@ -62,7 +61,6 @@ export default function Categories() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{c.name}</span>
                       {subs.length > 0 && <span className="block text-xs text-slate-500 dark:text-slate-400">{subs.length} {subs.length === 1 ? 'subcategory' : 'subcategories'}</span>}
-                      {budgetTag(c)}
                     </span>
                     {c.archived && <span className="text-xs text-slate-500">Hidden</span>}
                     {subs.length > 0 && <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />}
@@ -75,7 +73,6 @@ export default function Categories() {
                             <CategoryIcon icon={s.icon} size={30} />
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-sm font-medium">{s.name}</span>
-                              {budgetTag(s)}
                             </span>
                             {s.archived && <span className="text-xs text-slate-500">Hidden</span>}
                           </button>

@@ -442,8 +442,8 @@ export function connect() {
 }
 
 /** Signs in again (usually without any Google screen) and syncs when the app comes back. */
-export function signInAgain(returnTo = location.hash.slice(1) || '/') {
-  google.startSignIn({ silent: true, returnTo })
+export function signInAgain(returnTo = location.hash.slice(1) || '/', replace = false) {
+  google.startSignIn({ silent: true, returnTo, replace })
 }
 
 /** Turns Google Calendar reminders on, asking Google for permission first if this device doesn't have it. */
