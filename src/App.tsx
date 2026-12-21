@@ -8,7 +8,7 @@ import Import from './screens/Import'
 import Security from './screens/Security'
 import { BottomNav } from './components/Nav'
 import { currentMonth } from './lib/dates'
-import { rememberRoute, useRoute } from './lib/router'
+import { useRoute } from './lib/router'
 import type { EntryType } from './lib/db'
 import Accounts from './screens/Accounts'
 import Budgets from './screens/Budgets'
@@ -70,7 +70,6 @@ export default function App() {
 
   useEffect(() => {
     window.scrollTo(0, 0)
-    rememberRoute(route)
   }, [route])
 
   const monthProps = { month, setMonth }

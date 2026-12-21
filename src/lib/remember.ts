@@ -6,13 +6,13 @@ const PRESET = 'tbg.preset'
 
 /** Changes a remembered value from outside the screen that uses it, whether or not that screen is open. */
 export function presetRemembered<T>(key: string, initial: T, update: (prev: T) => T) {
-  localStorage.setItem(keyOf(key), JSON.stringify(update(read(keyOf(key), initial))))
+  sessionStorage.setItem(keyOf(key), JSON.stringify(update(read(keyOf(key), initial))))
   window.dispatchEvent(new CustomEvent(PRESET, { detail: keyOf(key) }))
 }
 
 function read<T>(storageKey: string, initial: T): T {
   try {
-    const saved = localStorage.getItem(storageKey)
+    const saved = sessionStorage.getItem(storageKey)
     return saved === null ? initial : (JSON.parse(saved) as T)
   } catch {
     return initial
@@ -20,8 +20,8 @@ function read<T>(storageKey: string, initial: T): T {
 }
 
 /**
- * Like useState, but the value is saved on this device, so tabs, filters and opened sections
- * stay as you left them after leaving a screen, refreshing or reopening the app.
+ * Like useState, but tabs, filters and opened sections stay as you left them after leaving a
+ * screen or refreshing. Closing the app forgets them, so it reopens with everything closed.
  */
 export function useRemembered<T>(key: string, initial: T): [T, (next: T | ((prev: T) => T)) => void] {
   const storageKey = keyOf(key)
@@ -37,12 +37,17 @@ export function useRemembered<T>(key: string, initial: T): [T, (next: T | ((prev
     (next: T | ((prev: T) => T)) =>
       setValue((prev) => {
         const v = typeof next === 'function' ? (next as (p: T) => T)(prev) : next
-        localStorage.setItem(storageKey, JSON.stringify(v))
+        sessionStorage.setItem(storageKey, JSON.stringify(v))
         return v
       }),
     [storageKey],
   )
   return [value, set]
+}
+
+/** Removes what older versions kept after the app was closed. */
+export function forgetOldState() {
+  for (const k of Object.keys(localStorage)) if (k.startsWith('tbg.ui.') || k === 'tbg.homeView' || k === 'tbg.route') localStorage.removeItem(k)
 }
 
 /** A remembered set of ids, e.g. which sections are expanded. */

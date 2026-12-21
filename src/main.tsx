@@ -4,11 +4,11 @@ import './index.css'
 import App from './App'
 import { handleSignInReturn } from './lib/google'
 import { initSync } from './lib/sync'
-import { restoreRoute } from './lib/router'
+import { forgetOldState } from './lib/remember'
 
 // Must run before the app reads the URL: Google's sign-in returns here with the token in the address.
 initSync(handleSignInReturn())
-restoreRoute()
+forgetOldState()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

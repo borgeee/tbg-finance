@@ -14,6 +14,7 @@ import { budgetLines, paidFrom } from '../lib/funds'
 import { guiltFreeAccounts, guiltFreeAdded, guiltFreeExpenses } from '../lib/guiltFree'
 import { formatMoney } from '../lib/money'
 import { navigate, switchTab } from '../lib/router'
+import { useRemembered } from '../lib/remember'
 import { useCurrency } from '../lib/settings'
 import { openActivity } from './Transactions'
 
@@ -27,11 +28,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const txCount = useLiveQuery(() => db.transactions.count(), [])
   const sync = useSyncStatus()
   const [hideBackup, setHideBackup] = useState(() => Number(sessionStorage.getItem('tbg.hideBackupNudge')) > 0)
-  const [view, setView] = useState<HomeView>(() => (localStorage.getItem('tbg.homeView') as HomeView) || 'left')
-  const pickView = (v: HomeView) => {
-    setView(v)
-    localStorage.setItem('tbg.homeView', v)
-  }
+  const [view, setView] = useRemembered<HomeView>('home.view', 'left')
   const upcoming = useLiveQuery(() => db.recurring.where('nextDate').between(today(), addDays(today(), 7), true, true).filter((r) => r.active).toArray(), [])
   if (!txs || !categories || !accounts || !bal) return <Header title="TBG Finance" />
 
@@ -84,7 +81,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
                 key={v}
                 role="tab"
                 aria-selected={view === v}
-                onClick={() => pickView(v)}
+                onClick={() => setView(v)}
                 className={`py-3 text-sm font-semibold transition-colors ${
                   view === v
                     ? 'text-white'

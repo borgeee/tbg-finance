@@ -66,7 +66,7 @@ export interface Bill extends Due {
   soon: boolean
 }
 
-/** This month's bills, plus unpaid ones from last month or due early next month. Unpaid first, then by due date. */
+/** This month's bills, plus unpaid ones from last month or due early next month. Unpaid first, each group with the latest due date on top. */
 export function monthBills(categories: Category[], txs: Transaction[], now = today()): Bill[] {
   const month = now.slice(0, 7)
   const soon = dueSoon(categories, txs, now)
@@ -79,7 +79,7 @@ export function monthBills(categories: Category[], txs: Transaction[], now = tod
       return { c, date, days, paid, paidOn: paidOn(c, date, categories, txs), soon: !paid && days <= REMIND_DAYS[0] }
     })
   const others = soon.filter((d) => d.date.slice(0, 7) !== month).map((d): Bill => ({ ...d, paid: false, soon: true }))
-  return [...thisMonth, ...others].sort((a, b) => Number(a.paid) - Number(b.paid) || a.days - b.days)
+  return [...thisMonth, ...others].sort((a, b) => Number(a.paid) - Number(b.paid) || b.days - a.days)
 }
 
 export async function loadBills() {
