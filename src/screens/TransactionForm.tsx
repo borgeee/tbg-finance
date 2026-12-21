@@ -4,8 +4,8 @@ import { Check, ChevronDown, Repeat, Trash2 } from 'lucide-react'
 import { CategoryIcon, Header, Segmented, Sheet, btnPrimary, inputCls, TileFace, tileCls, tileRow } from '../components/ui'
 import { db, type Category, type EntryType, type Frequency, type Transaction, removeRecord } from '../lib/db'
 import { today } from '../lib/dates'
-import { useAccounts, useCategories } from '../lib/hooks'
-import { centsToInput, currencySymbol, parseAmount } from '../lib/money'
+import { accountDelta, useAccounts, useBalances, useCategories } from '../lib/hooks'
+import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/money'
 import { goBack, navigate } from '../lib/router'
 import { useCurrency } from '../lib/settings'
 import { FREQUENCY_LABEL, runRecurring } from '../lib/recurring'
@@ -64,6 +64,16 @@ function Form({ existing, startType }: { existing?: Transaction; startType?: Ent
     // Keep a valid destination selected for transfers.
     if (isTransfer && (toAccountId === undefined || toAccountId === accountId) && toChoices.length) setToAccountId(toChoices[0].id)
   }, [isTransfer, toAccountId, accountId, toChoices])
+
+  // What the From account has to give. When editing, this transfer itself is left out so it isn't counted twice.
+  const balances = useBalances()?.balances
+  const from = isTransfer ? accounts?.find((a) => a.id === accountId) : undefined
+  const fromBalance = from && balances?.get(from.id)
+  const available =
+    from === undefined || fromBalance === undefined || (from.card && !from.limit)
+      ? undefined
+      : fromBalance + (from.card ? from.limit! : 0) - (existing && existing.date <= today() ? accountDelta(existing, from.id) : 0)
+  const after = available === undefined ? undefined : available - (parseAmount(amount) ?? 0)
 
   // Paying by card sets the same amount aside from a fund, to pay the card's bill with.
   const card = type === 'expense' ? accounts?.find((a) => a.id === accountId && a.card) : undefined
@@ -171,6 +181,19 @@ function Form({ existing, startType }: { existing?: Transaction; startType?: Ent
             />
           </div>
         </label>
+
+        {available !== undefined && after !== undefined && (
+          <div className="!mt-3 flex justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+            <p>
+              Available
+              <span className={`block text-sm font-medium tabular-nums ${available < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-200'}`}>{formatMoney(available, currency)}</span>
+            </p>
+            <p className="text-right">
+              Balance after
+              <span className={`block text-sm font-medium tabular-nums ${after < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-200'}`}>{formatMoney(after, currency)}</span>
+            </p>
+          </div>
+        )}
 
         {isTransfer && activeAccounts.length < 2 && (
           <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
