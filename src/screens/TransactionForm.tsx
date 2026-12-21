@@ -343,8 +343,11 @@ function Form({ existing, startType, payBack }: { existing?: Transaction; startT
 
         {rule && (
           <button type="button" onClick={() => navigate('/settings/recurring')} className="flex w-full items-center gap-2 rounded-xl bg-soft px-3 py-2.5 text-left text-sm text-on-soft">
-            <Repeat size={16} />
-            <span className="flex-1">Created by a {FREQUENCY_LABEL[rule.frequency].toLowerCase()} repeat. Changes here only affect this one.</span>
+            <Repeat size={16} className="shrink-0" />
+            <span className="flex-1">
+              <span className="block font-medium">{FREQUENCY_LABEL[rule.frequency]} repeat</span>
+              <span className="block text-xs">Changes only affect this one</span>
+            </span>
             <span className="font-semibold">Manage</span>
           </button>
         )}

@@ -117,7 +117,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
               <p className="text-sm text-[#d8e6fc]">Budget</p>
               <p className="mt-1 text-lg font-semibold">No monthly budgets yet</p>
               <button onClick={() => switchTab('/budgets')} className="mt-4 rounded-xl bg-white/15 px-3 py-2 text-sm font-semibold hover:bg-white/25">
-                Set up monthly budgets →
+                Set up budgets
               </button>
             </>
           )}
@@ -228,8 +228,8 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
           <Card className="flex items-center gap-3 p-3 pl-4">
             <DatabaseBackup size={20} className="shrink-0 text-amber-600 dark:text-amber-400" />
             <button onClick={() => navigate('/settings/data')} className="flex-1 text-left text-sm">
-              <span className="font-medium">{lastBackupAt() ? "It's been a while since your last backup." : "You haven't backed up yet."}</span>{' '}
-              <span className="font-semibold text-accent">Back up now</span>
+              <span className="block font-medium">{lastBackupAt() ? 'Time for a new backup' : 'Not backed up yet'}</span>
+              <span className="block font-semibold text-accent">Back up now</span>
             </button>
             <button
               aria-label="Hide for now"

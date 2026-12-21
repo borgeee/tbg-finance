@@ -80,8 +80,7 @@ export default function Data() {
           <SectionTitle>Backup</SectionTitle>
           <Card className="p-4">
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Your data only lives on this phone. A backup file holds everything: transactions, budgets, categories, accounts and repeats.
-              Keep it somewhere safe, such as Google Drive. You can also use it to copy your data to another device.
+              A backup file holds everything in the app. Keep it somewhere safe, such as Google Drive.
             </p>
             <p className={`mt-3 text-sm font-medium ${last && Date.now() - last < 30 * 86_400_000 ? 'text-positive' : 'text-amber-600 dark:text-amber-400'}`}>
               {backupAgeLabel(last)}
@@ -89,17 +88,17 @@ export default function Data() {
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               {share && (
-                <button onClick={() => backup('share')} className={`${btnPrimary} flex-1`}>
-                  <Share2 size={18} /> Share backup
+                <button onClick={() => backup('share')} aria-label="Share backup" className={`${btnPrimary} flex-1`}>
+                  <Share2 size={18} /> Share
                 </button>
               )}
-              <button onClick={() => backup('download')} className={`${share ? btnSecondary : btnPrimary} flex-1`}>
-                <Download size={18} /> Save to phone
+              <button onClick={() => backup('download')} aria-label="Save backup to phone" className={`${share ? btnSecondary : btnPrimary} flex-1`}>
+                <Download size={18} /> Save
               </button>
             </div>
             {share && (
               <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-                Shared backups are named <b>.txt</b> because Android only shares certain file types. It's still your complete backup and restores the same way.
+                Save keeps it in your Downloads. A shared backup is a <b>.txt</b> file and restores the same way.
               </p>
             )}
           </Card>
@@ -126,7 +125,7 @@ export default function Data() {
               <FileUp size={20} className="text-accent" />
               <span className="flex-1">
                 <span className="block font-medium">Import bank statement</span>
-                <span className="block text-sm text-slate-500 dark:text-slate-400">Add transactions from your bank's CSV</span>
+                <span className="block text-sm text-slate-500 dark:text-slate-400">From your bank's CSV file</span>
               </span>
               <ChevronRight size={18} className="text-slate-400" />
             </button>

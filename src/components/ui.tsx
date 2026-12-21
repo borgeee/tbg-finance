@@ -6,12 +6,13 @@ import { goBack } from '../lib/router'
 
 export const inputCls =
   'glass-tile w-full rounded-xl px-3 py-2.5 text-base outline-none ring-1 ring-white/60 placeholder:text-slate-400 focus:ring-2 focus:ring-accent dark:ring-white/10'
+// Button labels stay on one line, so keep them short enough for two side by side on a 360px phone.
 export const btnPrimary =
-  'inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 font-semibold text-white shadow-sm hover:bg-primary-hover active:scale-[.98] disabled:opacity-50'
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-primary px-4 py-3 font-semibold text-white shadow-sm hover:bg-primary-hover active:scale-[.98] disabled:opacity-50'
 export const btnSecondary =
-  'inline-flex items-center justify-center gap-2 rounded-xl bg-slate-100 px-4 py-3 font-medium hover:bg-slate-200 active:scale-[.98] dark:bg-slate-800 dark:hover:bg-slate-700'
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-slate-100 px-4 py-3 font-medium hover:bg-slate-200 active:scale-[.98] dark:bg-slate-800 dark:hover:bg-slate-700'
 export const btnDanger =
-  'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 font-medium text-rose-600 hover:bg-rose-50 active:scale-[.98] dark:text-rose-400 dark:hover:bg-rose-950/40'
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-3 font-medium text-rose-600 hover:bg-rose-50 active:scale-[.98] dark:text-rose-400 dark:hover:bg-rose-950/40'
 
 export function Header({ title, back, right }: { title: string; back?: string; right?: ReactNode }) {
   return (

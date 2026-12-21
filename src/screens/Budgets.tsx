@@ -89,21 +89,14 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
                     <button onClick={() => toggle(c.id)} aria-expanded={isOpen} className="flex w-full items-center gap-3 py-3 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <CategoryIcon icon={c.icon} />
                       <div className="min-w-0 flex-1">
-                        <div className="flex justify-between gap-2">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="truncate font-medium">{c.name}</span>
-                          <span className="shrink-0 text-sm tabular-nums text-slate-500 dark:text-slate-400">
-                            {fmt(s)} / {fmt(budget)}
-                          </span>
+                          <ChevronDown size={16} className={`shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                         </div>
                         <div className="my-1.5">
                           <ProgressBar value={s} max={budget} />
                         </div>
-                        <p className={`flex items-center justify-between gap-2 text-xs ${rem < 0 ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
-                          <span>
-                            {rem < 0 ? `${fmt(-rem)} over in all` : `${fmt(rem)} left in all`} · {all.length} {all.length === 1 ? 'budget' : 'budgets'}
-                          </span>
-                          <ChevronDown size={16} className={`shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-                        </p>
+                        <Amounts over={rem < 0} left={rem < 0 ? `${fmt(-rem)} over` : `${fmt(rem)} left`} used={`${fmt(s)} / ${fmt(budget)}`} />
                       </div>
                     </button>
                     {isOpen && (
@@ -184,6 +177,16 @@ function UnsetRow({ c, name, spent, fmt, small, onClick }: { c: Category; name: 
   )
 }
 
+/** What's left and what's been used, one under the other below a budget's bar. */
+function Amounts({ left, used, over }: { left: string; used: string; over: boolean }) {
+  return (
+    <span className="block text-xs tabular-nums text-slate-500 dark:text-slate-400">
+      <span className={`block ${over ? 'font-semibold text-rose-600 dark:text-rose-400' : ''}`}>{left}</span>
+      <span className="block">{used}</span>
+    </span>
+  )
+}
+
 /** One budget: spent against its amount, or against what's in its fund. */
 function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: string; fmt: (c: number) => string; small?: boolean; onClick: () => void }) {
   const { c, spent: s, budget, left: rem, fund } = line
@@ -191,22 +194,11 @@ function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: 
     <button onClick={onClick} className={`flex w-full items-center gap-3 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${small ? 'py-2.5' : 'py-3'}`}>
       <CategoryIcon icon={c.icon} size={small ? 32 : undefined} />
       <div className="min-w-0 flex-1">
-        <div className="flex justify-between gap-2">
-          <span className={`truncate font-medium ${small ? 'text-sm' : ''}`}>{name}</span>
-          <span className="shrink-0 text-sm tabular-nums text-slate-500 dark:text-slate-400">{fund ? `${fmt(s)} spent` : `${fmt(s)} / ${fmt(budget)}`}</span>
-        </div>
+        <span className={`block truncate font-medium ${small ? 'text-sm' : ''}`}>{name}</span>
         <div className="my-1.5">
           <ProgressBar value={s} max={budget} />
         </div>
-        <p className={`text-xs ${rem < 0 ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
-          {fund
-            ? rem < 0
-              ? `${fund.name} is ${fmt(-rem)} short`
-              : `${fmt(rem)} left in ${fund.name}`
-            : rem < 0
-              ? `${fmt(-rem)} over budget`
-              : `${fmt(rem)} left`}
-        </p>
+        <Amounts over={rem < 0} left={rem < 0 ? `${fmt(-rem)} ${fund ? 'short' : 'over'}` : `${fmt(rem)} left`} used={fund ? `${fmt(s)} spent` : `${fmt(s)} / ${fmt(budget)}`} />
       </div>
     </button>
   )
@@ -267,7 +259,7 @@ function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Cate
           </p>
           <div className="flex gap-2">
             <button type="button" onClick={() => navigate('/settings/accounts')} className={`${btnSecondary} flex-1`}>Change fund</button>
-            <button type="button" onClick={() => navigate(`/accounts/${fund.id}`)} className={`${btnPrimary} flex-1`}>Open {fund.name}</button>
+            <button type="button" onClick={() => navigate(`/accounts/${fund.id}`)} className={`${btnPrimary} flex-1`}>Open fund</button>
           </div>
         </div>
       ) : (

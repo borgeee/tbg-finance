@@ -122,9 +122,8 @@ export default function AccountActivity({ id }: { id: number }) {
           {funds.length > 0 ? (
             <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">The total of its {funds.length} {funds.length === 1 ? 'fund' : 'funds'}.</p>
           ) : account.openingBalance === undefined ? (
-            <button onClick={() => navigate('/settings/accounts')} className="mt-3 text-left text-sm">
-              <span className="text-slate-500 dark:text-slate-400">Doesn't match your bank? </span>
-              <span className="font-semibold text-accent">Set the current balance →</span>
+            <button onClick={() => navigate('/settings/accounts')} className="mt-3 text-sm font-medium text-accent">
+              Set current balance
             </button>
           ) : (
             <button onClick={() => navigate('/settings/accounts')} className="mt-3 text-sm font-medium text-accent">

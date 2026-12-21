@@ -415,7 +415,7 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
         )}
         {draft.id && !isFund && !card && !draft.archived && (
           <button type="button" onClick={() => onAddFund(draft as Account)} className={btnSecondary}>
-            <Plus size={16} /> Add a fund
+            <Plus size={16} /> Add fund
           </button>
         )}
         <button type="submit" className={`${btnPrimary} flex-1`}>Save</button>

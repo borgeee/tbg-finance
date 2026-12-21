@@ -18,9 +18,9 @@ export default function Settings() {
   const sync = useSyncStatus()
   const synced = isConnected()
   const syncLabel = !synced
-    ? 'Off · use your data on more than one device'
+    ? 'Off'
     : sync.phase === 'signin'
-      ? 'Signed out · tap to sign back in'
+      ? 'Signed out · tap to sign in'
       : sync.phase === 'error'
         ? 'Problem syncing · tap for details'
         : sync.phase === 'syncing'

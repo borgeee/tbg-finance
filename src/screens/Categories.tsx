@@ -31,7 +31,7 @@ export default function Categories() {
   const list = categories?.filter((c) => c.kind === kind) ?? []
   const groups = groupCategories(list)
   const addSub = (p: Category) => setDraft({ kind: p.kind, parentId: p.id, icon: p.icon, color: p.color, name: '' })
-  const budgetTag = (c: Category) => (c.budget ? <span className="shrink-0 text-sm tabular-nums text-slate-500 dark:text-slate-400">{formatMoney(c.budget, currency)}/mo</span> : null)
+  const budgetTag = (c: Category) => (c.budget ? <span className="block text-xs tabular-nums text-slate-500 dark:text-slate-400">{formatMoney(c.budget, currency)}/mo</span> : null)
 
   return (
     <>
@@ -62,9 +62,9 @@ export default function Categories() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{c.name}</span>
                       {subs.length > 0 && <span className="block text-xs text-slate-500 dark:text-slate-400">{subs.length} {subs.length === 1 ? 'subcategory' : 'subcategories'}</span>}
+                      {budgetTag(c)}
                     </span>
                     {c.archived && <span className="text-xs text-slate-500">Hidden</span>}
-                    {budgetTag(c)}
                     {subs.length > 0 && <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />}
                   </button>
                   {subs.length > 0 && isOpen && (
@@ -73,9 +73,11 @@ export default function Categories() {
                         {(s) => (
                           <button onClick={() => setDraft(s)} className={`flex w-full items-center gap-3 py-2.5 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${s.archived ? 'opacity-50' : ''}`}>
                             <CategoryIcon icon={s.icon} size={30} />
-                            <span className="min-w-0 flex-1 truncate text-sm font-medium">{s.name}</span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-medium">{s.name}</span>
+                              {budgetTag(s)}
+                            </span>
                             {s.archived && <span className="text-xs text-slate-500">Hidden</span>}
-                            {budgetTag(s)}
                           </button>
                         )}
                       </SortableList>
@@ -200,7 +202,7 @@ function CategoryForm({ draft, categories, currency, nextOrder, onAddSub, onClos
         )}
         {draft.id && !parent && !draft.archived && (
           <button type="button" onClick={() => onAddSub(draft as Category)} className={btnSecondary}>
-            <Plus size={16} /> Add a subcategory
+            <Plus size={16} /> Add subcategory
           </button>
         )}
         <button type="submit" className={`${btnPrimary} flex-1`}>Save</button>
