@@ -3,7 +3,6 @@ import { isGuiltFree } from './guiltFree'
 import { fundFor } from './funds'
 import { computeBalances } from './hooks'
 import { today } from './dates'
-import { formatMoney } from './money'
 
 /**
  * The fund that holds money set aside for paying a card. It has to be the card's own: a fund that also pays for a
@@ -45,11 +44,4 @@ export function cardUse(card: Account, balance: number) {
   const spent = Math.max(0, -balance)
   // A card paid more than it owes has that much extra to spend.
   return { spent, limit: card.limit, available: card.limit ? card.limit + balance : undefined }
-}
-
-/** "₱1,000.00 spent · ₱14,000.00 available" */
-export function cardUseText(card: Account, balance: number, currency: string) {
-  const { spent, available } = cardUse(card, balance)
-  const fmt = (c: number) => formatMoney(c, currency)
-  return [`${fmt(spent)} spent`, available === undefined ? '' : available < 0 ? `${fmt(-available)} over limit` : `${fmt(available)} available`].filter(Boolean).join(' · ')
 }

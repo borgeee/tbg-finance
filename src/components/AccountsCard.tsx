@@ -3,8 +3,9 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useBalances } from '../lib/hooks'
 import { grouped } from '../lib/funds'
 import { formatMoney } from '../lib/money'
-import { cardUseText } from '../lib/cards'
+import { cardUse } from '../lib/cards'
 import { navigate } from '../lib/router'
+import { CardUseLines } from './CardsCard'
 import { Card, SectionTitle } from './ui'
 
 /** What's in each account right now (banks with their funds), and the total. */
@@ -45,7 +46,7 @@ export function AccountsCard({ currency }: { currency: string }) {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{a.name}</span>
                   {funds.length > 0 && <span className="block text-xs text-slate-500 dark:text-slate-400">{funds.length} {funds.length === 1 ? 'fund' : 'funds'}</span>}
-                  {a.card && <span className="block text-xs text-slate-500 dark:text-slate-400">{cardUseText(a, bal, currency)}</span>}
+                  {a.card && <CardUseLines {...cardUse(a, bal)} currency={currency} />}
                 </span>
                 <span className={`shrink-0 font-semibold tabular-nums ${neg(bal)}`}>{formatMoney(bal, currency)}</span>
                 {funds.length > 0 ? (

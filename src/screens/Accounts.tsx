@@ -13,7 +13,8 @@ import { DayPicker } from '../components/DatePicker'
 import { SortableList } from '../components/SortableList'
 import { nextOrder, reorderAccounts } from '../lib/reorder'
 import { grouped } from '../lib/funds'
-import { cardUseText } from '../lib/cards'
+import { cardUse } from '../lib/cards'
+import { CardUseLines } from '../components/CardsCard'
 import { isGuiltFree } from '../lib/guiltFree'
 
 const label = 'mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300'
@@ -78,7 +79,7 @@ export default function Accounts() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{a.name}</span>
                       {funds.length > 0 && <span className="block text-xs text-slate-500 dark:text-slate-400">{funds.length} {funds.length === 1 ? 'fund' : 'funds'}</span>}
-                      {a.card && data && <span className="block text-xs text-slate-500 dark:text-slate-400">{cardUseText(a, data.balances.get(a.id) ?? 0, currency)}</span>}
+                      {a.card && data && <CardUseLines {...cardUse(a, data.balances.get(a.id) ?? 0)} currency={currency} />}
                     </span>
                     {a.archived && <span className="text-xs text-slate-500">Hidden</span>}
                     {amount(a, funds.length > 0)}

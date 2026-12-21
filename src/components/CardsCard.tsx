@@ -42,3 +42,16 @@ export function CardUse({ spent, limit, available, currency }: ReturnType<typeof
     </span>
   )
 }
+
+/** The same in two short lines, for under a card's name in account lists. */
+export function CardUseLines({ spent, available, currency }: ReturnType<typeof cardUse> & { currency: string }) {
+  const fmt = (c: number) => formatMoney(c, currency)
+  return (
+    <span className="mt-0.5 block text-xs tabular-nums text-slate-500 dark:text-slate-400">
+      <span className="block">Spent: {fmt(spent)}</span>
+      {available !== undefined && (
+        <span className={`block ${available < 0 ? 'font-medium text-rose-600 dark:text-rose-400' : ''}`}>{available < 0 ? `Over limit: ${fmt(-available)}` : `Available: ${fmt(available)}`}</span>
+      )}
+    </span>
+  )
+}
