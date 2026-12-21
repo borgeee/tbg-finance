@@ -79,12 +79,12 @@ export default function Categories() {
                           </button>
                         )}
                       </SortableList>
-                      <div className="flex gap-2 border-t border-slate-100 py-2 pl-1 pr-4 dark:border-slate-800">
-                        <button onClick={() => setDraft(c)} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-soft">
-                          <Pencil size={14} /> Edit {c.name}
+                      <div className="flex justify-between gap-2 whitespace-nowrap border-t border-slate-100 py-2 pl-1 pr-2 dark:border-slate-800">
+                        <button onClick={() => setDraft(c)} aria-label={`Edit ${c.name}`} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-soft">
+                          <Pencil size={14} /> Edit
                         </button>
                         <button onClick={() => addSub(c)} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-soft">
-                          <Plus size={14} /> Add a subcategory
+                          <Plus size={14} /> Add subcategory
                         </button>
                       </div>
                     </div>

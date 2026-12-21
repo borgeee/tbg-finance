@@ -88,8 +88,8 @@ export default function Accounts() {
                     <div className="border-t border-slate-100 pt-1 dark:border-slate-800">
                       <CardUseRows {...cardUse(a, data.balances.get(a.id) ?? 0)} currency={currency} className="pl-3 pr-4" />
                       <div className="border-t border-slate-100 py-2 pl-1 pr-4 dark:border-slate-800">
-                        <button onClick={() => setDraft(a)} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-soft">
-                          <Pencil size={14} /> Edit {a.name}
+                        <button onClick={() => setDraft(a)} aria-label={`Edit ${a.name}`} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-soft">
+                          <Pencil size={14} /> Edit
                         </button>
                       </div>
                     </div>
@@ -110,12 +110,12 @@ export default function Accounts() {
                           )
                         }}
                       </SortableList>
-                      <div className="flex gap-2 border-t border-slate-100 py-2 pl-1 pr-4 dark:border-slate-800">
-                        <button onClick={() => setDraft(a)} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-soft">
-                          <Pencil size={14} /> Edit {a.name}
+                      <div className="flex justify-between gap-2 whitespace-nowrap border-t border-slate-100 py-2 pl-1 pr-2 dark:border-slate-800">
+                        <button onClick={() => setDraft(a)} aria-label={`Edit ${a.name}`} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-soft">
+                          <Pencil size={14} /> Edit
                         </button>
                         <button onClick={() => setDraft({ name: `${a.name} `, icon: '💰', parentId: a.id })} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-soft">
-                          <Plus size={14} /> Add a fund
+                          <Plus size={14} /> Add fund
                         </button>
                       </div>
                     </div>
