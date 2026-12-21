@@ -115,8 +115,8 @@ export default function AccountActivity({ id }: { id: number }) {
       />
       <div className="space-y-5 px-4">
         <Card className="p-5">
-          <p className="text-sm text-slate-500 dark:text-slate-400">{bank ? `Fund in ${bank.icon} ${bank.name} · ` : ''}Balance today</p>
-          <p className={`mt-1 text-4xl font-bold tracking-tight tabular-nums ${balance < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>{formatMoney(balance, currency)}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{bank ? `Fund in ${bank.icon} ${bank.name} · ` : ''}{!account.card ? 'Balance today' : balance < 0 ? 'You owe' : balance > 0 ? 'Overpaid' : 'Nothing owed'}</p>
+          <p className={`mt-1 text-4xl font-bold tracking-tight tabular-nums ${balance < 0 && !account.card ? 'text-rose-600 dark:text-rose-400' : ''}`}>{formatMoney(account.card ? Math.abs(balance) : balance, currency)}</p>
           {account.card && <div className="mt-3"><CardUse {...cardUse(account, balance)} currency={currency} /></div>}
           {funds.length > 0 ? (
             <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">The total of its {funds.length} {funds.length === 1 ? 'fund' : 'funds'}.</p>

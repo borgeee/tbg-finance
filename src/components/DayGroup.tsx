@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { dayLabel } from '../lib/dates'
+import { dayLabel, monthLabel } from '../lib/dates'
 import { useRemembered } from '../lib/remember'
 import { Card } from './ui'
 
@@ -8,8 +8,9 @@ import { Card } from './ui'
 export function useDays(name: string) {
   const [more, setMore] = useRemembered(`open.${name}`, false)
   const [dates, setDates] = useRemembered<string[]>(`open.${name}.dates`, [])
+  /** Opens or closes a date ("2026-12-20") or a month ("2026-12"). */
   const toggle = (date: string) => setDates((prev) => (prev.includes(date) ? prev.filter((d) => d !== date) : [...prev, date]))
-  return { more, setMore, isOpen: (date: string) => dates.includes(date), toggle }
+  return { more, setMore, isOpen: (date: string) => dates.includes(date), toggle, closeAll: () => setDates([]) }
 }
 
 /** One day's transactions with its total: always open (today, search results), or a dropdown when `onToggle` is given. */
@@ -35,6 +36,24 @@ export function DayGroup({ date, count, total, open = true, onToggle, children }
       </button>
       {open && children}
     </Card>
+  )
+}
+
+/** A month's dates, as a dropdown. */
+export function MonthGroup({ month, count, total, open, onToggle, children }: { month: string; count: number; total: string; open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <div>
+      <Card>
+        <button onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-3.5 text-left font-semibold">
+          <span className="min-w-0 flex-1 truncate">
+            {monthLabel(month)} <span className="font-normal text-slate-500 dark:text-slate-400">· {count}</span>
+          </span>
+          <span className="shrink-0 text-sm tabular-nums text-slate-500 dark:text-slate-400">{total}</span>
+          <ChevronDown size={18} className={`shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
+      </Card>
+      {open && <div className="mt-2 space-y-2 pl-4">{children}</div>}
+    </div>
   )
 }
 

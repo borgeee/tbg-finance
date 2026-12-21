@@ -3,12 +3,12 @@ import { withFullNames, withSubs } from '../lib/categories'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Search, X } from 'lucide-react'
 import { Picker, accountGroups, categoryGroups } from '../components/Picker'
-import { DayGroup, NothingToday, useDays } from '../components/DayGroup'
+import { DayGroup, MonthGroup, NothingToday, useDays } from '../components/DayGroup'
 import { TransactionRow } from '../components/TransactionRow'
 import { Card, EmptyState, Header, MonthPicker, btnPrimary, btnSecondary } from '../components/ui'
 import { db, type EntryType, type Transaction } from '../lib/db'
 import { today } from '../lib/dates'
-import { byId, sortTransactions, sumOf, useAccounts, useCategories, useMonthTransactions } from '../lib/hooks'
+import { accountDelta, byId, sortTransactions, sumOf, useAccounts, useCategories, useMonthTransactions } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
 import { navigate, switchTab } from '../lib/router'
 import { useCurrency } from '../lib/settings'
@@ -55,7 +55,11 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
   const currency = useCurrency()
   const [f, setF] = useRemembered<Filters>(FILTERS_KEY, EMPTY)
   const days = useDays('activity')
-  const set = (patch: Partial<Filters>) => setF((prev) => ({ ...prev, ...patch }))
+  const set = (patch: Partial<Filters>) => {
+    // A new filter starts with its months and dates closed.
+    if (!('query' in patch)) days.closeAll()
+    setF((prev) => ({ ...prev, ...patch }))
+  }
 
   const monthTxs = useMonthTransactions(month)
   const allTxs = useLiveQuery(() => (f.allTime ? db.transactions.toArray() : []), [f.allTime])
@@ -93,7 +97,32 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
   }
   const now = today()
   const todayFirst = !active && (f.allTime || month === now.slice(0, 7))
-  const shown = todayFirst && !days.more ? groups.filter((g) => g.date === now) : groups
+  /** The dates below today: every one that matches a filter, or the rest once Show more is on. */
+  const listed = !todayFirst ? groups : days.more ? groups.filter((g) => g.date !== now) : []
+  // All time groups the dates by month.
+  const months: { month: string; days: typeof groups; items: Transaction[] }[] = []
+  for (const g of listed) {
+    const m = g.date.slice(0, 7)
+    if (months.at(-1)?.month !== m) months.push({ month: m, days: [], items: [] })
+    months.at(-1)!.days.push(g)
+    months.at(-1)!.items.push(...g.items)
+  }
+  // Transfers move money between your accounts, so they don't change the net. On their own, it's how much was moved.
+  // With an account picked, it's what went in or out of that account.
+  const totalOf = (items: Transaction[]) =>
+    accSet
+      ? formatMoney(items.reduce((s, t) => s + accountDelta(t, accSet), 0), currency, 'exceptZero')
+      : f.type === 'transfer'
+      ? formatMoney(items.reduce((s, t) => s + t.amount, 0), currency)
+      : formatMoney(items.reduce((s, t) => s + (t.type === 'income' ? t.amount : t.type === 'expense' ? -t.amount : 0), 0), currency, 'exceptZero')
+  /** A date's transactions: a dropdown, or always open for today and for search results, so nothing you typed for is hidden. */
+  const day = ({ date, items }: (typeof groups)[number], always = false) => (
+    <DayGroup key={date} date={date} count={items.length} total={totalOf(items)} open={always || days.isOpen(date)} onToggle={always ? undefined : () => days.toggle(date)}>
+      {items.map((t) => (
+        <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} account={accMap.get(t.accountId)} toAccount={t.toAccountId !== undefined ? accMap.get(t.toAccountId) : undefined} currency={currency} forAccount={accSet} detail={paidFrom(t, accMap)} />
+      ))}
+    </DayGroup>
+  )
 
   return (
     <>
@@ -164,22 +193,15 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
           </Card>
         ) : (
           <>
-            {/* This month starts with today only; Show more adds the other dates, each closed until tapped. */}
-            {todayFirst && !groups.some((g) => g.date === now) && <NothingToday />}
-            {shown.map(({ date, items }) => {
-              // Transfers move money between your accounts, so they don't change the day's net.
-              const net = items.reduce((s, t) => s + (t.type === 'income' ? t.amount : t.type === 'expense' ? -t.amount : 0), 0)
-              const rows = items.map((t) => (
-                <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} account={accMap.get(t.accountId)} toAccount={t.toAccountId !== undefined ? accMap.get(t.toAccountId) : undefined} currency={currency} forAccount={accSet} detail={paidFrom(t, accMap)} />
-              ))
-              // Search and filter results are all open, so nothing you're looking for is hidden.
-              const always = active || date === now
-              return (
-                <DayGroup key={date} date={date} count={items.length} total={formatMoney(net, currency, 'exceptZero')} open={always || days.isOpen(date)} onToggle={always ? undefined : () => days.toggle(date)}>
-                  {rows}
-                </DayGroup>
-              )
-            })}
+            {/* Without a filter, it starts with today only; Show more adds the other dates. */}
+            {todayFirst && (groups.some((g) => g.date === now) ? groups.filter((g) => g.date === now).map((g) => day(g, true)) : <NothingToday />)}
+            {f.allTime && !q
+              ? months.map((m) => (
+                  <MonthGroup key={m.month} month={m.month} count={m.items.length} total={totalOf(m.items)} open={days.isOpen(m.month)} onToggle={() => days.toggle(m.month)}>
+                    {m.days.map((g) => day(g))}
+                  </MonthGroup>
+                ))
+              : listed.map((g) => day(g, !!q))}
             {todayFirst && groups.some((g) => g.date !== now) && (
               <button onClick={() => days.setMore(!days.more)} className={`${btnSecondary} w-full`}>{days.more ? 'Show less' : 'Show more'}</button>
             )}
