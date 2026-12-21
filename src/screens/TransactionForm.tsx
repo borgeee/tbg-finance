@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, ChevronDown, Repeat, Trash2 } from 'lucide-react'
-import { CategoryIcon, Header, Segmented, Sheet, btnPrimary, inputCls, TileFace, tileCls, tileRow } from '../components/ui'
+import { CategoryIcon, Header, Segmented, Sheet, Switch, btnPrimary, inputCls, TileFace, tileCls, tileRow } from '../components/ui'
 import { db, type Category, type EntryType, type Frequency, type Transaction, removeRecord } from '../lib/db'
 import { today } from '../lib/dates'
 import { accountDelta, useAccounts, useBalances, useCategories } from '../lib/hooks'
@@ -12,14 +12,19 @@ import { FREQUENCY_LABEL, runRecurring } from '../lib/recurring'
 import { checkBudgetAlerts } from '../lib/alerts'
 import { fundFor, postable } from '../lib/funds'
 import { defaultAside, payFundOf } from '../lib/cards'
+import { guiltFreeAccounts } from '../lib/guiltFree'
+import { allOwed, useLoans } from '../lib/payBack'
 import { useKeyboardHeight } from '../lib/keyboard'
 import { AsidePicker } from '../components/AsidePicker'
 import { DatePicker } from '../components/DatePicker'
-import { Picker } from '../components/Picker'
+import { FieldRow, Picker, accountGroups } from '../components/Picker'
 import { AccountPicker, scrollToPicked } from '../components/AccountPicker'
 import { groupCategories } from '../lib/categories'
 
-export default function TransactionForm({ id, startType }: { id?: number; startType?: EntryType }) {
+/** A transfer that pays back what one account owes another, filled in from Home. */
+type PayBack = { from: number; to: number; amount: number }
+
+export default function TransactionForm({ id, startType, payBack }: { id?: number; startType?: EntryType; payBack?: PayBack }) {
   // undefined = loading, null = not found / new
   const existing = useLiveQuery(async () => (id ? ((await db.transactions.get(id)) ?? null) : null), [id])
   if (id && existing === undefined) return <Header title="Edit transaction" back="/transactions" />
@@ -30,22 +35,26 @@ export default function TransactionForm({ id, startType }: { id?: number; startT
         <p className="px-4 text-slate-500">This transaction no longer exists.</p>
       </>
     )
-  return <Form key={id ?? `new-${startType ?? ''}`} existing={existing ?? undefined} startType={startType} />
+  return <Form key={id ?? `new-${startType ?? ''}`} existing={existing ?? undefined} startType={payBack ? 'transfer' : startType} payBack={payBack} />
 }
 
-function Form({ existing, startType }: { existing?: Transaction; startType?: EntryType }) {
+function Form({ existing, startType, payBack }: { existing?: Transaction; startType?: EntryType; payBack?: PayBack }) {
   const currency = useCurrency()
   const categories = useCategories()
   const accounts = useAccounts()
   const [type, setType] = useState<EntryType>(existing?.type ?? startType ?? lastAddType())
-  const [amount, setAmount] = useState(existing ? centsToInput(existing.amount) : '')
+  const [amount, setAmount] = useState(existing || payBack ? centsToInput((existing ?? payBack)!.amount) : '')
   const [categoryId, setCategoryId] = useState<number | undefined>(existing?.categoryId)
-  const [accountId, setAccountId] = useState<number | undefined>(existing?.accountId)
-  const [toAccountId, setToAccountId] = useState<number | undefined>(existing?.toAccountId)
+  const [accountId, setAccountId] = useState<number | undefined>(existing?.accountId ?? payBack?.from)
+  const [toAccountId, setToAccountId] = useState<number | undefined>(existing?.toAccountId ?? payBack?.to)
   /** Once you pick an account yourself, choosing a category no longer switches it to that category's fund. */
   const [accountPicked, setAccountPicked] = useState(!!existing)
   /** Card purchases: where money is set aside from, once chosen by hand (null for none). */
   const [asidePicked, setAsidePicked] = useState<number | null | undefined>(undefined)
+  /** Spending another fund's money: who pays it back, once chosen by hand (null for nobody). */
+  const [owedPicked, setOwedPicked] = useState<number | null | undefined>(undefined)
+  /** Transfers: whether it pays back what's owed, once switched by hand. */
+  const [paysBackPicked, setPaysBackPicked] = useState<boolean | undefined>(undefined)
   const [date, setDate] = useState(existing?.date ?? today())
   const [note, setNote] = useState(existing?.note ?? '')
   const [repeat, setRepeat] = useState<Frequency | 'never'>('never')
@@ -83,6 +92,26 @@ function Form({ existing, startType }: { existing?: Transaction; startType?: Ent
   const asideFrom =
     asidePicked !== undefined ? (asidePicked ?? undefined) : unchanged ? existing.asideFrom : defaultAside(categoryId, categories ?? [], accounts ?? [], asideChoices)
 
+  // Paying from a fund that isn't the category's own: the category's fund owes it back.
+  const lenders = type === 'expense' && !card && repeat === 'never' && accounts ? postable(accounts, [existing?.owedBy]).filter((a) => !a.card && a.id !== accountId) : []
+  const usual = lenders.length ? defaultAside(categoryId, categories ?? [], accounts ?? [], lenders) : undefined
+  const free = guiltFreeAccounts(accounts ?? [])
+  const shouldPay = usual !== undefined && accountId !== undefined && free.has(usual) && free.has(accountId) ? undefined : usual
+  const owedChoice = owedPicked !== undefined ? (owedPicked ?? undefined) : unchanged ? existing.owedBy : shouldPay
+  const owedBy = lenders.some((a) => a.id === owedChoice) ? owedChoice : undefined
+  const showOwed = lenders.length > 0 && (shouldPay !== undefined || owedBy !== undefined || owedPicked !== undefined)
+  const nameOf = (id?: number) => accounts?.find((a) => a.id === id)?.name
+
+  // A transfer to an account that's owed money can pay it back, whichever account it comes from.
+  const loans = useLoans()
+  const debts = isTransfer && repeat === 'never' && loans && accounts ? allOwed(loans.filter((t) => t.id !== existing?.id), accounts).filter((o) => o.to.id === toAccountId) : []
+  /** The debt this was opened for (from Home, or saved before), or the From account's own, or the biggest. */
+  const askedFor = existing ? (existing.payback ? (existing.paybackFor ?? existing.accountId) : undefined) : payBack?.to === toAccountId ? payBack?.from : undefined
+  const debt = debts.find((o) => o.by.id === askedFor) ?? debts.find((o) => o.by.id === accountId) ?? debts[0]
+  const owedNow = debt?.amount ?? 0
+  // Another account's debt is only paid back if you say so: this may just be topping up the fund.
+  const paysBack = !!debt && (paysBackPicked ?? (existing ? !!existing.payback : debt.by.id === askedFor || debt.by.id === accountId))
+
   const visibleCats = categories?.filter((c) => c.kind === type && (!c.archived || c.id === existing?.categoryId)) ?? []
   const catGroups = groupCategories(visibleCats)
   const catBox = useRef<HTMLDivElement>(null)
@@ -116,8 +145,8 @@ function Form({ existing, startType }: { existing?: Transaction; startType?: Ent
     if (!date) return setError('Pick a date.')
     setSaving(true)
     const data = isTransfer
-      ? { type, amount: cents, categoryId: 0, accountId, toAccountId, date, note: note.trim() }
-      : { type, amount: cents, categoryId: categoryId!, accountId, toAccountId: undefined, date, note: note.trim(), ...(card && payFund && asideFrom !== undefined ? { asideFrom, asideTo: payFund.id } : { asideFrom: undefined, asideTo: undefined }) }
+      ? { type, amount: cents, categoryId: 0, accountId, toAccountId, date, note: note.trim(), ...(repeat === 'never' ? { payback: paysBack ? Math.min(cents, owedNow) : undefined, paybackFor: paysBack && debt.by.id !== accountId ? debt.by.id : undefined, owedBy: undefined } : {}) }
+      : { type, amount: cents, categoryId: categoryId!, accountId, toAccountId: undefined, date, note: note.trim(), ...(card && payFund && asideFrom !== undefined ? { asideFrom, asideTo: payFund.id } : { asideFrom: undefined, asideTo: undefined }), ...(repeat === 'never' ? { owedBy, payback: undefined, paybackFor: undefined } : {}) }
     if (existing) await db.transactions.update(existing.id, data)
     else if (repeat !== 'never') {
       // The rule creates this first transaction itself (if the date isn't in the future).
@@ -272,12 +301,44 @@ function Form({ existing, startType }: { existing?: Transaction; startType?: Ent
 
         {card && accounts && <AsidePicker accounts={accounts} options={asideChoices} payFund={payFund} value={asideFrom} onChange={setAsidePicked} currency={currency} />}
 
+        {showOwed && accounts && (
+          <div>
+            <FieldRow label="Pay back from">
+              <Picker
+                title="Pay back from"
+                value={owedBy === undefined ? '' : String(owedBy)}
+                onChange={(v) => setOwedPicked(v ? Number(v) : null)}
+                groups={[
+                  { options: [{ value: '', label: 'None' }] },
+                  ...accountGroups(accounts, { allowed: new Set(lenders.map((a) => a.id)), extra: (a) => ({ end: balances && formatMoney(balances.get(a.id) ?? 0, currency) }) }),
+                ]}
+              />
+            </FieldRow>
+            {owedBy !== undefined && (
+              <p className="mt-1.5 text-right text-xs text-amber-600 dark:text-amber-400">
+                {nameOf(owedBy)} will owe {nameOf(accountId)}. Home reminds you until it's paid back.
+              </p>
+            )}
+          </div>
+        )}
+
         {isTransfer && (
           <fieldset className="min-w-0">
             <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">To</legend>
             {accounts && <AccountPicker accounts={accounts} options={toChoices} value={toAccountId} currency={currency} onChange={setToAccountId} />}
             <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Doesn't count as income or spending.</p>
           </fieldset>
+        )}
+
+        {debt && (
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">Pays back {nameOf(toAccountId)}</p>
+              <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400">{formatMoney(owedNow, currency)} owed by {debt.by.name}</p>
+              {paysBack && debt.by.id !== accountId && <p className="text-xs text-slate-500 dark:text-slate-400">{nameOf(accountId)} pays it instead of {debt.by.name}.</p>}
+            </div>
+            <Switch on={paysBack} onChange={setPaysBackPicked} label={`Pays back ${nameOf(toAccountId)}`} />
+          </div>
         )}
 
         {rule && (

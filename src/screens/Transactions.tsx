@@ -9,11 +9,12 @@ import { Card, EmptyState, Header, MonthPicker, btnPrimary, btnSecondary } from 
 import { db, type EntryType, type Transaction } from '../lib/db'
 import { today } from '../lib/dates'
 import { accountDelta, byId, sortTransactions, sumOf, useAccounts, useCategories, useMonthTransactions } from '../lib/hooks'
+import { coveredByOthers, useLoans } from '../lib/payBack'
 import { formatMoney } from '../lib/money'
 import { navigate, switchTab } from '../lib/router'
 import { useCurrency } from '../lib/settings'
 import { paidFrom } from '../lib/funds'
-import { guiltFreeExpenses } from '../lib/guiltFree'
+import { guiltFreeAccounts, guiltFreeExpenses } from '../lib/guiltFree'
 
 interface Filters {
   query: string
@@ -65,8 +66,9 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
   const allTxs = useLiveQuery(() => (f.allTime ? db.transactions.toArray() : []), [f.allTime])
   const categories = useCategories()
   const accounts = useAccounts()
+  const loans = useLoans()
   const source = f.allTime ? allTxs : monthTxs
-  if (!source || !categories || !accounts) return <Header title="Activity" />
+  if (!source || !categories || !accounts || !loans) return <Header title="Activity" />
 
   const catMap = byId(withFullNames(categories))
   const catSet = f.categoryId ? withSubs(categories, f.categoryId) : null
@@ -75,7 +77,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
   // Filtering by a bank includes its funds.
   const accSet = f.accountId ? new Set([f.accountId, ...accounts.filter((a) => a.parentId === f.accountId).map((a) => a.id)]) : undefined
   const split = f.type === 'spent' || f.type === 'free'
-  const free = split ? guiltFreeExpenses(source, accounts) : null
+  const free = split ? guiltFreeExpenses(source, accounts, coveredByOthers(loans, guiltFreeAccounts(accounts))) : null
   const kind = split ? 'expense' : f.type
   const filtered = source.filter((t) => {
     if (kind !== 'all' && t.type !== kind) return false

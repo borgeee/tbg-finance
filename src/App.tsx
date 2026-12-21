@@ -78,7 +78,9 @@ export default function App() {
   let screen
   let isTab = true
   const add = route.match(/^\/add(?:\/(expense|income|transfer))?$/)
-  if (add) (screen = <TransactionForm startType={add[1] as EntryType | undefined} />), (isTab = false)
+  const payback = route.match(/^\/add\/payback\/(\d+)\/(\d+)\/(\d+)$/)
+  if (payback) (screen = <TransactionForm payBack={{ from: Number(payback[1]), to: Number(payback[2]), amount: Number(payback[3]) }} />), (isTab = false)
+  else if (add) (screen = <TransactionForm startType={add[1] as EntryType | undefined} />), (isTab = false)
   else if (edit) (screen = <TransactionForm id={Number(edit[1])} />), (isTab = false)
   else if (accountView) (screen = <AccountActivity key={accountView[1]} id={Number(accountView[1])} />), (isTab = false)
   else if (route === '/settings/categories') (screen = <Categories />), (isTab = false)
@@ -95,7 +97,7 @@ export default function App() {
   else screen = <Home {...monthProps} />
 
   // Adding or editing a transaction rises in from below.
-  const rises = !!add || !!edit
+  const rises = !!add || !!edit || !!payback
   if (locked && lock) return <LockScreen length={lock.length} onUnlock={unlock} />
 
   return (

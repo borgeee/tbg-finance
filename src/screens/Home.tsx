@@ -1,5 +1,6 @@
 import { groupCategories } from '../lib/categories'
 import { BillsCard } from '../components/BillsCard'
+import { PayBackCard } from '../components/PayBackCard'
 import { CardsCard } from '../components/CardsCard'
 import { TransactionRow, entryLook } from '../components/TransactionRow'
 import { Card, CategoryIcon, EmptyState, Header, MonthPicker, ProgressBar, SectionTitle, btnPrimary } from '../components/ui'
@@ -13,6 +14,7 @@ import { addDays, currentMonth, daysLeftInMonth, dayLabel, today } from '../lib/
 import { byId, sortTransactions, spendByCategory, sumOf, useAccounts, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
 import { budgetLines, paidFrom } from '../lib/funds'
 import { guiltFreeAccounts, guiltFreeAdded, guiltFreeExpenses } from '../lib/guiltFree'
+import { coveredByOthers, useLoans } from '../lib/payBack'
 import { formatMoney } from '../lib/money'
 import { navigate, switchTab } from '../lib/router'
 import { useRemembered } from '../lib/remember'
@@ -27,11 +29,12 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const monthEnd = `${month}-31`
   const bal = useBalances(monthEnd < today() ? monthEnd : today())
   const txCount = useLiveQuery(() => db.transactions.count(), [])
+  const loans = useLoans()
   const sync = useSyncStatus()
   const [hideBackup, setHideBackup] = useState(() => Number(sessionStorage.getItem('tbg.hideBackupNudge')) > 0)
   const [view, setView] = useRemembered<HomeView>('home.view', 'left')
   const upcoming = useLiveQuery(() => db.recurring.where('nextDate').between(today(), addDays(today(), 7), true, true).filter((r) => r.active).toArray(), [])
-  if (!txs || !categories || !accounts || !bal) return <Header title="TBG Finance" />
+  if (!txs || !categories || !accounts || !bal || !loans) return <Header title="TBG Finance" />
 
   const catMap = byId(categories)
   const accMap = byId(accounts)
@@ -45,12 +48,14 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const remaining = income - toFunds - sumOf(fromIncome, 'expense')
   // Guilt-free money is what was put in the guilt-free account. Without one, it's the income that wasn't moved.
   const freeAccounts = guiltFreeAccounts(accounts)
-  const free = guiltFreeExpenses(txs, accounts)
-  const freeSpent = sumOf(txs.filter((t) => free.has(t.id)), 'expense')
+  // Guilt-free spending that another account paid back counts under Spent instead.
+  const covered = coveredByOthers(loans, freeAccounts)
+  const free = guiltFreeExpenses(txs, accounts, covered)
+  const freeSpent = txs.reduce((s, t) => (free.has(t.id) ? s + t.amount - (covered.get(t.id) ?? 0) : s), 0)
   const freeTotal = freeAccounts.size > 0 ? guiltFreeAdded(txs, freeAccounts) : income - toFunds
   // Spent leaves out guilt-free spending, which the Guilt-free tab counts.
-  const spentTxs = txs.filter((t) => t.type === 'expense' && !free.has(t.id))
-  const spent = sumOf(spentTxs, 'expense')
+  const spentTxs = txs.filter((t) => t.type === 'expense' && (!free.has(t.id) || covered.has(t.id)))
+  const spent = sumOf(txs, 'expense') - freeSpent
   const expenseCount = spentTxs.length
   // Categories paid from a fund count what's in the fund as what's left (it rolls over).
   const lines = budgetLines(categories, spentBy, bal.accounts, bal.balances)
@@ -176,6 +181,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
         </section>
 
         {month === currentMonth() && <BillsCard />}
+        {month === currentMonth() && <PayBackCard />}
 
         {watch.length > 0 && (
           <div>

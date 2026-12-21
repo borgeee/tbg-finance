@@ -235,6 +235,8 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
         await db.transactions.where('accountId').equals(b).modify({ accountId: id })
         await db.transactions.where('toAccountId').equals(b).modify({ toAccountId: id })
         await db.transactions.filter((t) => t.asideFrom === b).modify({ asideFrom: id })
+        await db.transactions.filter((t) => t.owedBy === b).modify({ owedBy: id })
+        await db.transactions.filter((t) => t.paybackFor === b).modify({ paybackFor: id })
         await db.recurring.filter((r) => r.asideFrom === b).modify({ asideFrom: id })
         await db.recurring.filter((r) => r.accountId === b).modify({ accountId: id })
         await db.recurring.filter((r) => r.toAccountId === b).modify({ toAccountId: id })

@@ -19,8 +19,8 @@ type SCategory = Omit<Category, 'id' | 'parentId'> & Meta & { parentUid?: string
 type SAccount = Omit<Account, 'id' | 'parentId' | 'categoryId' | 'holdsFor'> & Meta & { parentUid?: string; categoryUid?: string; holdsForUid?: string }
 type SAside = { asideFromUid?: string; asideToUid?: string }
 type SRecurring = Omit<Recurring, 'id' | 'categoryId' | 'accountId' | 'toAccountId' | 'asideFrom' | 'asideTo'> & Meta & SAside & { categoryUid: string; accountUid: string; toAccountUid?: string }
-type STransaction = Omit<Transaction, 'id' | 'categoryId' | 'accountId' | 'toAccountId' | 'recurringId' | 'asideFrom' | 'asideTo'> &
-  Meta & SAside & { categoryUid: string; accountUid: string; toAccountUid?: string; recurringUid?: string }
+type STransaction = Omit<Transaction, 'id' | 'categoryId' | 'accountId' | 'toAccountId' | 'recurringId' | 'asideFrom' | 'asideTo' | 'owedBy' | 'paybackFor'> &
+  Meta & SAside & { owedByUid?: string; paybackForUid?: string; categoryUid: string; accountUid: string; toAccountUid?: string; recurringUid?: string }
 
 export interface SyncData {
   categories: SCategory[]
@@ -120,7 +120,7 @@ async function readLocal(): Promise<SyncData> {
       ...toUid(toAccountId),
       ...toAside(asideFrom, asideTo),
     })),
-    transactions: txs.map(({ id, categoryId, accountId, toAccountId, recurringId, asideFrom, asideTo, ...t }) => {
+    transactions: txs.map(({ id, categoryId, accountId, toAccountId, recurringId, asideFrom, asideTo, owedBy, paybackFor, ...t }) => {
       const recurringUid = recurringId !== undefined ? recUid.get(recurringId) : undefined
       return {
         ...t,
@@ -129,6 +129,8 @@ async function readLocal(): Promise<SyncData> {
         accountUid: accUid.get(accountId) ?? '',
         ...toUid(toAccountId),
         ...toAside(asideFrom, asideTo),
+        ...(owedBy !== undefined && accUid.has(owedBy) ? { owedByUid: accUid.get(owedBy)! } : {}),
+        ...(paybackFor !== undefined && accUid.has(paybackFor) ? { paybackForUid: accUid.get(paybackFor)! } : {}),
         ...(recurringUid ? { recurringUid } : {}),
       }
     }),
@@ -189,7 +191,9 @@ async function applyToLocal(data: SyncData, replace: boolean) {
       return { ...r, categoryId: categoryFor(categoryUid, r.type), accountId: accountFor(accountUid), ...(toAccountUid ? { toAccountId: accountFor(toAccountUid) } : {}), ...asideFor({ asideFromUid, asideToUid }) }
     }
     if (table === 'transactions') {
-      const { categoryUid, accountUid, toAccountUid, recurringUid, asideFromUid, asideToUid, ...t } = rec as STransaction
+      const { categoryUid, accountUid, toAccountUid, recurringUid, asideFromUid, asideToUid, owedByUid, paybackForUid, ...t } = rec as STransaction
+      const owedBy = ids.accounts.get(owedByUid ?? '')
+      const paybackFor = ids.accounts.get(paybackForUid ?? '')
       const recurringId = recurringUid ? ids.recurring.get(recurringUid) : undefined
       return {
         ...t,
@@ -197,6 +201,8 @@ async function applyToLocal(data: SyncData, replace: boolean) {
         accountId: accountFor(accountUid),
         ...(toAccountUid ? { toAccountId: accountFor(toAccountUid) } : {}),
         ...asideFor({ asideFromUid, asideToUid }),
+        ...(owedBy !== undefined ? { owedBy } : {}),
+        ...(paybackFor !== undefined ? { paybackFor } : {}),
         ...(recurringId !== undefined ? { recurringId } : {}),
       }
     }
@@ -241,7 +247,7 @@ async function applyToLocal(data: SyncData, replace: boolean) {
       } else {
         idMap?.set(rec.uid, cur.id)
         // An older version of the app saves links it doesn't know as they came; those are read again here.
-        const unread = 'asideFromUid' in cur || 'holdsForUid' in cur
+        const unread = 'asideFromUid' in cur || 'holdsForUid' in cur || 'owedByUid' in cur || 'paybackForUid' in cur
         if (unread || rec.updatedAt > (cur.updatedAt ?? 0)) await t.put({ ...row, id: cur.id })
       }
     }

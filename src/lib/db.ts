@@ -74,6 +74,12 @@ export interface Transaction extends Synced {
   /** Card purchases: the account or fund whose money is set aside to pay for it, and the fund it's held in. */
   asideFrom?: number
   asideTo?: number
+  /** Expenses paid from another fund's money: the account or fund that should pay it back. */
+  owedBy?: number
+  /** Transfers: how much of it pays back what's owed, in cents. */
+  payback?: number
+  /** Which account's debt that was, when another account paid it. */
+  paybackFor?: number
   /** Local date, YYYY-MM-DD. */
   date: string
   note: string
