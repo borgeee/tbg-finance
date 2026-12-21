@@ -3,6 +3,7 @@ import { Check, ChevronDown } from 'lucide-react'
 import type { Account, Category } from '../lib/db'
 import { groupCategories } from '../lib/categories'
 import { grouped } from '../lib/funds'
+import { useKeyboardHeight } from '../lib/keyboard'
 import { CategoryIcon, Sheet, inputCls } from './ui'
 
 export interface PickOption {
@@ -35,6 +36,7 @@ export function Picker({ title, value, groups, onChange, placeholder = 'Choose o
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const list = useRef<HTMLDivElement>(null)
+  const keyboard = useKeyboardHeight()
   useEffect(() => {
     if (open) list.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [open])
@@ -44,9 +46,9 @@ export function Picker({ title, value, groups, onChange, placeholder = 'Choose o
   }
   const picked = groups.flatMap((g) => g.options).find((o) => o.value === value)
   const text = picked ? (picked.short ?? picked.label) : placeholder
-  const long = open && groups.reduce((n, g) => n + g.options.length, 0) > 40
+  const long = open && groups.reduce((n, g) => n + g.options.length, 0) > 8
   const q = query.trim().toLowerCase()
-  const shown = open ? groups.map((g) => ({ ...g, options: q ? g.options.filter((o) => o.label.toLowerCase().includes(q)) : g.options })).filter((g) => g.options.length > 0) : []
+  const shown = open ? groups.map((g) => ({ ...g, options: q ? g.title?.toLowerCase().includes(q) ? g.options : g.options.filter((o) => `${o.label} ${o.note ?? ''}`.toLowerCase().includes(q)) : g.options })).filter((g) => g.options.length > 0) : []
   return (
     <>
       <button type="button" aria-haspopup="dialog" aria-label={`${title}: ${text}`} onClick={() => setOpen(true)} className={className ?? `${inputCls} flex items-center gap-2 text-left`}>
@@ -57,8 +59,9 @@ export function Picker({ title, value, groups, onChange, placeholder = 'Choose o
         <ChevronDown size={className ? 14 : 18} className="shrink-0 text-slate-400" />
       </button>
       <Sheet open={open} onClose={close} title={title}>
-        {long && <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label={`Search ${title}`} className={`${inputCls} mb-3`} />}
-        <div ref={list} className="-mx-2">
+        {long && <input value={query} onChange={(e) => setQuery(e.target.value)} type="search" enterKeyHint="search" placeholder="Search" aria-label={`Search ${title}`} className={`${inputCls} mb-3`} />}
+        {/* A long list scrolls by itself, so the search box stays in view and the popup keeps its size as you type. */}
+        <div ref={list} className={`-mx-2 ${long ? 'overflow-y-auto overscroll-contain' : ''}`} style={long ? { height: `min(55dvh, calc(90dvh - ${keyboard}px - 10.5rem))` } : undefined}>
           {shown.map((g, i) => (
             <div key={g.title ?? `group-${i}`} className={g.title ? 'mt-3 first:mt-0' : ''}>
               {g.title && <p className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{g.title}</p>}
@@ -86,6 +89,7 @@ export function Picker({ title, value, groups, onChange, placeholder = 'Choose o
           ))}
           {shown.length === 0 && open && <p className="px-2 py-3 text-sm text-slate-500 dark:text-slate-400">Nothing found.</p>}
         </div>
+        {long && <div style={{ height: keyboard }} />}
       </Sheet>
     </>
   )

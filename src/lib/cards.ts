@@ -5,8 +5,11 @@ import { computeBalances } from './hooks'
 import { today } from './dates'
 import { formatMoney } from './money'
 
-/** The fund that holds money set aside for paying a card. */
-export const payFundOf = (accounts: Account[], cardId: number) => accounts.find((a) => a.holdsFor === cardId && !a.archived)
+/**
+ * The fund that holds money set aside for paying a card. It has to be the card's own: a fund that also pays for a
+ * category (say Grocery) can't set money aside into itself, and what's left to spend would mix with the bill.
+ */
+export const payFundOf = (accounts: Account[], cardId: number) => accounts.find((a) => a.holdsFor === cardId && !a.archived && a.categoryId === undefined)
 
 /** The card a bill (its category) is for, if any. */
 export const cardForBill = (accounts: Account[], categoryId: number) => accounts.find((a) => a.card && !a.archived && a.categoryId === categoryId)

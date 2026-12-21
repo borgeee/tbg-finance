@@ -8,6 +8,7 @@ import { computeBalances, txsTouching, useAccounts, useBalances, useCategories }
 import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/money'
 import { useCurrency } from '../lib/settings'
 import { FieldRow, Picker, categoryGroups } from '../components/Picker'
+import { payFundOf } from '../lib/cards'
 import { SortableList } from '../components/SortableList'
 import { nextOrder, reorderAccounts } from '../lib/reorder'
 import { grouped } from '../lib/funds'
@@ -161,7 +162,9 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
   const [onHome, setOnHome] = useState(draft.onHome !== false)
   const [limit, setLimit] = useState(draft.limit ? centsToInput(draft.limit) : '')
   /** The fund that keeps money for this card: its id, or "new-<bank id>" to make one. */
-  const [holder, setHolder] = useState(() => String((draft.id && accounts.find((a) => a.holdsFor === draft.id && !a.archived)?.id) || ''))
+  /** A fund chosen for this card's bill that also pays for a category: the card gets its own fund in that bank instead. */
+  const sharedHolder = draft.id && !payFundOf(accounts, draft.id) ? accounts.find((a) => a.holdsFor === draft.id && !a.archived) : undefined
+  const [holder, setHolder] = useState(() => (sharedHolder ? `new-${sharedHolder.parentId}` : String((draft.id && payFundOf(accounts, draft.id)?.id) || '')))
   const [error, setError] = useState('')
 
   const isFund = draft.parentId !== undefined
@@ -258,7 +261,7 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
     ...grouped(accounts.filter((a) => !a.archived))
       .filter((g) => g.funds.length > 0)
       .map(({ account: b, funds: fs }) => {
-        const usable = fs.filter((f) => (f.holdsFor !== undefined ? f.holdsFor === draft.id : f.categoryId === undefined))
+        const usable = fs.filter((f) => f.categoryId === undefined && (f.holdsFor === undefined || f.holdsFor === draft.id))
         const mine = usable.some((f) => f.holdsFor !== undefined)
         const fresh = `${name.trim() || 'Card'} payment`
         return {
@@ -373,6 +376,9 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
           <FieldRow label="Set aside in">
             <Picker title="Set aside in" value={holder} onChange={setHolder} groups={holderGroups} />
           </FieldRow>
+          {sharedHolder && holder.startsWith('new-') && (
+            <p role="status" className={`text-sm ${amber}`}>{sharedHolder.name} already pays for {categories.find((c) => c.id === sharedHolder.categoryId)?.name ?? 'something else'}, so {name.trim() || 'the card'} gets its own fund. Tap Save.</p>
+          )}
         </div>
       )}
 

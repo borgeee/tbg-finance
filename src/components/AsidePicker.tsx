@@ -16,9 +16,12 @@ export function AsidePicker({ accounts, options, payFund, value, onChange, curre
   const balances = useBalances()?.balances
   if (!payFund)
     return (
-      <FieldRow label="Set aside from">
-        <button type="button" onClick={() => navigate('/settings/accounts')} className="w-full text-right text-sm font-semibold text-accent">Set up in Accounts</button>
-      </FieldRow>
+      <div>
+        <FieldRow label="Set aside from">
+          <button type="button" onClick={() => navigate('/settings/accounts')} className="w-full text-right text-sm font-semibold text-accent">Set up in Accounts</button>
+        </FieldRow>
+        <p className="mt-1.5 text-right text-xs text-slate-500 dark:text-slate-400">This card needs its own fund for the bill first.</p>
+      </div>
     )
   const from = accounts.find((a) => a.id === value)
   const bank = (a: Account) => accounts.find((x) => x.id === (a.parentId ?? a.id))

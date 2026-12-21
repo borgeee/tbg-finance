@@ -12,6 +12,7 @@ import { FREQUENCY_LABEL, runRecurring } from '../lib/recurring'
 import { checkBudgetAlerts } from '../lib/alerts'
 import { fundFor, postable } from '../lib/funds'
 import { defaultAside, payFundOf } from '../lib/cards'
+import { useKeyboardHeight } from '../lib/keyboard'
 import { AsidePicker } from '../components/AsidePicker'
 import { Picker } from '../components/Picker'
 import { AccountPicker, scrollToPicked } from '../components/AccountPicker'
@@ -287,23 +288,6 @@ function Form({ existing, startType }: { existing?: Transaction; startType?: Ent
       </form>
     </>
   )
-}
-
-/** How far the on-screen keyboard covers the bottom of the page, so the save button can sit just above it. */
-function useKeyboardHeight() {
-  const [height, setHeight] = useState(0)
-  useEffect(() => {
-    const vv = window.visualViewport
-    if (!vv) return
-    const update = () => setHeight(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)))
-    vv.addEventListener('resize', update)
-    vv.addEventListener('scroll', update)
-    return () => {
-      vv.removeEventListener('resize', update)
-      vv.removeEventListener('scroll', update)
-    }
-  }, [])
-  return height
 }
 
 const ADD_TYPE_KEY = 'tbg.addType'
