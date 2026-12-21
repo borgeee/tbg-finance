@@ -128,7 +128,6 @@ function CategoryForm({ draft, categories, currency, nextOrder, onAddSub, onClos
   const hasSubs = !!draft.id && categories.some((c) => c.parentId === draft.id)
   const [name, setName] = useState(draft.name ?? '')
   const [icon, setIcon] = useState(draft.icon ?? '🏷️')
-  const [color, setColor] = useState(draft.color ?? COLORS[0])
   const [error, setError] = useState('')
   /** Adding the first subcategory to a category that has a budget: ask what that budget is for. */
   const [asking, setAsking] = useState(false)
@@ -138,7 +137,7 @@ function CategoryForm({ draft, categories, currency, nextOrder, onAddSub, onClos
   const save = async (budget?: 'move' | 'remove') => {
     if (!name.trim()) return setError('Give it a name.')
     if (askAboutBudget && !budget) return setAsking(true)
-    const data = { name: name.trim(), icon: icon.trim() || '🏷️', color }
+    const data = { name: name.trim(), icon: icon.trim() || '🏷️', color: draft.color ?? COLORS[0] }
     if (draft.id) await db.categories.update(draft.id, data)
     else {
       const moved = budget === 'move' && parent?.budget ? { budget: parent.budget } : {}
@@ -192,14 +191,6 @@ function CategoryForm({ draft, categories, currency, nextOrder, onAddSub, onClos
           <input autoFocus={!draft.id} value={name} onChange={(e) => { setName(e.target.value); setError('') }} maxLength={30} className={inputCls} />
         </label>
       </div>
-      <fieldset>
-        <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">Colour</legend>
-        <div className="flex flex-wrap gap-2">
-          {COLORS.map((c) => (
-            <button type="button" key={c} aria-label={`Colour ${c}`} aria-pressed={c === color} onClick={() => setColor(c)} className={`size-9 rounded-full ring-offset-2 ring-offset-white dark:ring-offset-slate-900 ${c === color ? 'ring-2 ring-slate-900 dark:ring-white' : ''}`} style={{ backgroundColor: c }} />
-          ))}
-        </div>
-      </fieldset>
       {error && <p className="text-sm text-rose-600">{error}</p>}
       <div className="flex flex-wrap gap-2">
         {draft.id && (

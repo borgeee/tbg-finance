@@ -18,6 +18,7 @@ export interface Category extends Synced {
   name: string
   kind: TxType
   icon: string
+  /** Not shown any more. Still saved, so copies of the app that haven't updated keep working. */
   color: string
   /** Monthly budget in cents (expense categories only). */
   budget?: number
