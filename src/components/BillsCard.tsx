@@ -59,10 +59,10 @@ function BillRow({ bill: b }: { bill: Bill }) {
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{b.c.name}</p>
         {b.nothing ? (
-          <p className="truncate text-sm text-slate-500 dark:text-slate-400">Nothing to pay · due {shortDate(b.date)}</p>
+          <p className="truncate text-sm text-slate-500 dark:text-slate-400">Due {shortDate(b.date)} · Nothing to pay</p>
         ) : b.paid ? (
           <p className="truncate text-sm text-slate-500 dark:text-slate-400">
-            {b.paidOn ? `Paid ${shortDate(b.paidOn)}` : 'Marked paid'} · due {shortDate(b.date)}
+            Due {shortDate(b.date)} · {b.paidOn ? `Paid ${shortDate(b.paidOn)}` : 'Marked paid'}
           </p>
         ) : (
           <p className={`truncate text-sm ${tone(b.days)}`}>{b.owed ? `${formatMoney(b.owed, currency)} · ` : ''}{dueLabel(b)}</p>
