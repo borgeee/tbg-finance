@@ -70,6 +70,18 @@ export interface BudgetLine {
   movedOut?: number
 }
 
+/**
+ * Spent from a category's fund under another category (e.g. "Other" paid from the Bankerohan fund): it counts against
+ * that category's budget too. Not when another fund is to pay it back.
+ */
+export const paidFromFundFor = (c: Category, fundId: number, t: Transaction) =>
+  t.type === 'expense' && t.categoryId !== c.id && t.owedBy === undefined && (t.asideFrom ?? t.accountId) === fundId
+
+/** What a category spent in these transactions: its own expenses, and others paid from its fund. */
+export const spentFor = (c: Category, fund: Account | undefined, txs: Transaction[], spentBy?: Map<number, number>) =>
+  (spentBy ? (spentBy.get(c.id) ?? 0) : txs.reduce((s, t) => (t.type === 'expense' && t.categoryId === c.id ? s + t.amount : s), 0)) +
+  (fund ? txs.reduce((s, t) => (paidFromFundFor(c, fund.id, t) ? s + t.amount : s), 0) : 0)
+
 /** What was transferred out of a fund to another account in these transactions, from `from` to `to` (dates, inclusive). */
 export const movedOutOf = (fundId: number, txs: Transaction[], from = '', to = '9999') =>
   txs.reduce((s, t) => (t.type === 'transfer' && t.accountId === fundId && t.toAccountId !== fundId && t.date >= from && t.date <= to ? s + t.amount : s), 0)
@@ -119,8 +131,8 @@ export function halfBudget(c: Category, txs: Transaction[], accounts: Account[],
   const share = (k: string) => (inMonth(c, k.slice(0, 7)) ? (k.endsWith('-a') ? Math.floor(B / 2) : B - Math.floor(B / 2)) : 0)
   const key = halfOf(now)
   const start = halfStart(key)
-  const spentIn = (k: string) => txs.reduce((s, t) => (t.type === 'expense' && t.categoryId === c.id && t.date <= now && halfOf(t.date) === k ? s + t.amount : s), 0)
   const fund = fundFor(accounts, c.id)
+  const spentIn = (k: string) => spentFor(c, fund, txs.filter((t) => t.date <= now && halfOf(t.date) === k))
   let carry = 0
   let movedOut = 0
   let plan = share(key)
@@ -161,8 +173,8 @@ export function budgetLines(categories: Category[], spentBy: Map<number, number>
   const lines: BudgetLine[] = []
   for (const c of categories) {
     if (c.kind !== 'expense' || c.archived || !inMonth(c, month)) continue
-    const spent = spentBy.get(c.id) ?? 0
     const fund = fundFor(accounts, c.id)
+    const spent = spentFor(c, fund, monthTxs, spentBy)
     if (fund) {
       const fundLeft = balances.get(fund.id) ?? 0
       // Money moved out of the fund (e.g. what's left of a loan payment, sent to savings) is used up too.

@@ -5,7 +5,7 @@ import { dueLabel, loadDueSoon, REMIND_DAYS } from './due'
 import { currentMonth, monthRange, today } from './dates'
 import { spendByCategory } from './hooks'
 import { formatMoney } from './money'
-import { HALF, halfBudget } from './funds'
+import { HALF, fundFor, halfBudget, spentFor } from './funds'
 import { getCurrency } from './settings'
 import { showToast } from './toast'
 
@@ -86,7 +86,7 @@ export async function checkBudgetAlerts() {
   const spent = spendByCategory(txs)
   // Split budgets carry over what's left in their fund (or from earlier halves).
   const split = categories.some((c) => c.split === 'half')
-  const [allTxs, accounts] = split ? await Promise.all([db.transactions.toArray(), db.accounts.toArray()]) : [txs, []]
+  const [allTxs, accounts] = await Promise.all([split ? db.transactions.toArray() : txs, db.accounts.toArray()])
   const second = Number(today().slice(8)) > HALF
   const key = `tbg.alerts.sent.${month}`
   const sent = new Set<string>(JSON.parse(localStorage.getItem(key) ?? '[]'))
@@ -97,7 +97,8 @@ export async function checkBudgetAlerts() {
     if (c.kind !== 'expense' || c.archived || !c.budget || !inMonth(c, month)) continue
     // A budget split in halves is checked against the half we're in, each half alerting once.
     const h = c.split === 'half' ? halfBudget(c, allTxs, accounts) : null
-    const s = h ? h.spent : (spent.get(c.id) ?? 0)
+    // Its own expenses, and others paid from its fund.
+    const s = h ? h.spent : spentFor(c, fundFor(accounts, c.id), txs, spent)
     const limit = h ? Math.max(h.budget, 0) : c.budget
     const id = !h ? `${c.id}` : `${c.id}:${second ? 'b' : 'a'}`
     const when = !h ? 'this month' : second ? `since the ${HALF + 1}th` : `from the 1st to the ${HALF}th`
