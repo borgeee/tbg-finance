@@ -1,4 +1,5 @@
-import { today, shiftMonth } from './dates'
+import { computeBalances } from './hooks'
+import { addDays, shiftMonth, today } from './dates'
 import { inMonth } from './categories'
 import type { Account, Category, Transaction } from './db'
 import { sortAccounts } from './reorder'
@@ -90,37 +91,55 @@ export const splitStart = (c: Category, now = today()) => {
   return start > halfOf(now) ? halfOf(now) : start
 }
 
-/** The earliest day any split budget needs spending from. */
-export const splitSince = (categories: Category[] | undefined, now = today()) =>
-  (categories ?? []).filter((c) => c.split === 'half' && c.budget).map((c) => halfStart(splitStart(c, now))).reduce((a, b) => (b < a ? b : a), `${now.slice(0, 7)}-01`)
+/** The half a top-up is for: one on payday (the 15th, or the last day of a month) is for the half that starts next. */
+export function topUpHalf(date: string) {
+  const day = Number(date.slice(8, 10))
+  const [y, m] = date.slice(0, 7).split('-').map(Number)
+  if (day === HALF) return `${date.slice(0, 7)}-b`
+  if (day === new Date(y, m, 0).getDate()) return `${shiftMonth(date.slice(0, 7), 1)}-a`
+  return halfOf(date)
+}
 
 /**
- * A split budget in the half `now` is in. Each half gets half the monthly budget (the first rounded down) plus what
- * was left over before it started (`splitCarry`) and what every half since `splitFrom` left over, less what they went over. Halves in months it doesn't apply in are skipped.
- * `txs` must reach back to the start (see `splitSince`).
+ * A split budget in the half `now` is in. Each half gets half the monthly budget (the first rounded down), or what was
+ * topped up for it if that's more, plus what was carried over:
+ * - paid from a fund: what was in the fund when the half started, i.e. the money really left over (a payday top-up for
+ *   this half doesn't count as left over);
+ * - otherwise: what every half since it was split left over, less what they went over.
+ * `txs` is every transaction, and `accounts` every account, for the fund's balance.
  */
-export function halfBudget(c: Category, txs: Transaction[], now = today()) {
+export function halfBudget(c: Category, txs: Transaction[], accounts: Account[], now = today()) {
   const B = c.budget ?? 0
   const share = (k: string) => (inMonth(c, k.slice(0, 7)) ? (k.endsWith('-a') ? Math.floor(B / 2) : B - Math.floor(B / 2)) : 0)
-  const spentIn = new Map<string, number>()
-  for (const t of txs) if (t.type === 'expense' && t.categoryId === c.id && t.date <= now) spentIn.set(halfOf(t.date), (spentIn.get(halfOf(t.date)) ?? 0) + t.amount)
   const key = halfOf(now)
-  let carry = c.splitCarry ?? 0
-  for (let k = splitStart(c, now), i = 0; k < key && i < 60; k = nextHalf(k), i++) if (inMonth(c, k.slice(0, 7))) carry += share(k) - (spentIn.get(k) ?? 0)
-  const spent = spentIn.get(key) ?? 0
-  const budget = share(key) + carry
+  const start = halfStart(key)
+  const spentIn = (k: string) => txs.reduce((s, t) => (t.type === 'expense' && t.categoryId === c.id && t.date <= now && halfOf(t.date) === k ? s + t.amount : s), 0)
+  const fund = fundFor(accounts, c.id)
+  let carry = 0
+  let plan = share(key)
+  if (fund) {
+    const into = (t: Transaction) => (t.type === 'transfer' && t.toAccountId === fund.id) || (t.type === 'income' && t.accountId === fund.id)
+    const topUps = txs.filter((t) => into(t) && t.date <= now && topUpHalf(t.date) === key)
+    const early = topUps.filter((t) => t.date < start).reduce((s, t) => s + t.amount, 0)
+    carry = (computeBalances(accounts, txs, addDays(start, -1)).get(fund.id) ?? 0) - early
+    plan = Math.max(plan, topUps.reduce((s, t) => s + t.amount, 0))
+  } else {
+    for (let k = splitStart(c, now), i = 0; k < key && i < 60; k = nextHalf(k), i++) if (inMonth(c, k.slice(0, 7))) carry += share(k) - spentIn(k)
+  }
+  const spent = spentIn(key)
+  const budget = plan + carry
   return { key, spent, carry, budget, left: budget - spent }
 }
 
 /**
  * Budget lines for the current month with split budgets narrowed to the half we're in, leftovers carried over.
- * `txs` reaches back to `splitSince`. Other months are shown whole.
+ * `txs` is every transaction. Other months are shown whole.
  */
-export function inHalves(lines: BudgetLine[], txs: Transaction[], month: string, now = today()): BudgetLine[] {
+export function inHalves(lines: BudgetLine[], txs: Transaction[], accounts: Account[], month: string, now = today()): BudgetLine[] {
   if (month !== now.slice(0, 7)) return lines
   return lines.map((l) => {
     if (l.c.split !== 'half' || !l.c.budget) return l
-    const h = halfBudget(l.c, txs, now)
+    const h = halfBudget(l.c, txs, accounts, now)
     return { ...l, period: halfLabel(h.key), spent: h.spent, budget: Math.max(h.budget, 0), left: h.left, carry: h.carry }
   })
 }

@@ -38,8 +38,6 @@ export interface Category extends Synced {
   split?: 'half'
   /** Split budgets: the half leftovers carry over from ("2026-12-a" is Dec 1–15). The month it was split in when unset. */
   splitFrom?: string
-  /** Split budgets: what was left over before `splitFrom` (in cents, below zero when over), carried into it. */
-  splitCarry?: number
 }
 
 export interface Account extends Synced {

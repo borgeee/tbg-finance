@@ -12,7 +12,7 @@ import { hasUnsyncedChanges, isConnected, lastSyncAt, signInAgain, syncAgeLabel,
 import { useState } from 'react'
 import { addDays, currentMonth, daysLeftInMonth, dayLabel, today } from '../lib/dates'
 import { byId, sortTransactions, spendByCategory, sumOf, useAccounts, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
-import { budgetLines, inHalves, paidFrom, splitSince } from '../lib/funds'
+import { budgetLines, inHalves, paidFrom } from '../lib/funds'
 import { guiltFreeAccounts, guiltFreeAdded, guiltFreeExpenses } from '../lib/guiltFree'
 import { coveredByOthers, useLoans } from '../lib/payBack'
 import { formatMoney } from '../lib/money'
@@ -25,9 +25,8 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const currency = useCurrency()
   const txs = useMonthTransactions(month)
   const categories = useCategories()
-  // Split budgets carry leftovers over from earlier halves, maybe from earlier months.
-  const since = splitSince(categories)
-  const sinceTxs = useLiveQuery(() => db.transactions.where('date').between(since, today(), true, true).toArray(), [since])
+  // Split budgets carry over what's left in their fund (or from earlier halves), so they look at every transaction.
+  const allTxs = useLiveQuery(() => (categories?.some((c) => c.split === 'half') ? db.transactions.toArray() : []), [categories])
   const accounts = useAccounts()
   const monthEnd = `${month}-31`
   const bal = useBalances(monthEnd < today() ? monthEnd : today())
@@ -63,7 +62,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   // Categories paid from a fund count what's in the fund as what's left (it rolls over).
   const lines = budgetLines(categories, spentBy, bal.accounts, bal.balances, month)
   // The budgets listed show the half we're in when split; the totals are for the whole month.
-  const halfLineOf = new Map(inHalves(lines, sinceTxs ?? [], month).map((l) => [l.c.id, l]))
+  const halfLineOf = new Map(inHalves(lines, allTxs ?? [], bal.accounts, month).map((l) => [l.c.id, l]))
   const totalBudget = lines.reduce((s, l) => s + l.budget, 0)
   const budgetSpent = lines.reduce((s, l) => s + l.spent, 0)
   const left = totalBudget - budgetSpent
