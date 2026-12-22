@@ -44,7 +44,6 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
   const allGroups = groupCategories(categories.filter((c) => c.kind === 'expense' && !c.archived))
   // Totals and main categories are for the whole month; a budget split in halves shows the half we're in.
   const monthLines = budgetLines(categories, spentBy, bal.accounts, bal.balances, month, txs)
-  const monthLineOf = new Map(monthLines.map((l) => [l.c.id, l]))
   const lines = inHalves(monthLines, allTxs ?? [], bal.accounts, month)
   const lineOf = new Map(lines.map((l) => [l.c.id, l]))
   const fullName = new Map(withFullNames(categories).map((c) => [c.id, c]))
@@ -98,7 +97,8 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
                 const g = groupOf.get(c.id)!
                 // A category without subcategories: one row, as before.
                 if (g.subs.length === 0) return <LineRow line={g.own!} name={c.name} fmt={fmt} onClick={() => edit(g.own!)} />
-                const all = [...(g.own ? [g.own] : []), ...g.subLines].map((l) => monthLineOf.get(l.c.id)!)
+                // The sum of the rows beneath it, so a budget split in halves counts its half (with carry-over), as its row shows.
+                const all = [...(g.own ? [g.own] : []), ...g.subLines]
                 const s = all.reduce((a, l) => a + l.spent, 0)
                 const budget = all.reduce((a, l) => a + l.budget, 0)
                 const rem = all.reduce((a, l) => a + l.left, 0)

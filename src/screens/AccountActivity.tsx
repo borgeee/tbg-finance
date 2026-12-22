@@ -19,6 +19,8 @@ import { useCurrency } from '../lib/settings'
 
 /** Dates listed at a time under Show more. */
 const PAGE = 60
+/** How many earlier dates show under today before Show more. */
+const RECENT_DAYS = 3
 
 /** One account's statement: its balance, today's transactions with the balance after each, and earlier dates under Show more. */
 export default function AccountActivity({ id }: { id: number }) {
@@ -172,8 +174,15 @@ export default function AccountActivity({ id }: { id: number }) {
             {todays ? (
               <DayGroup date={now} count={todays.items.length} total={formatMoney(todays.net, currency, 'exceptZero')}>{todays.items.map((r) => row(r.t, r.after))}</DayGroup>
             ) : (
-              <NothingToday />
+              earlier.length === 0 && <NothingToday />
             )}
+            {/* The last few days show too, so it never opens on an empty page; Show more lists every date. */}
+            {!days.more &&
+              earlier.slice(0, RECENT_DAYS).map((g) => (
+                <DayGroup key={g.date} date={g.date} count={g.items.length} total={formatMoney(g.net, currency, 'exceptZero')}>
+                  {g.items.map((r) => row(r.t, r.after))}
+                </DayGroup>
+              ))}
             {days.more &&
               months.map(({ month, list }) => (
                 <div key={month}>
@@ -203,10 +212,10 @@ export default function AccountActivity({ id }: { id: number }) {
             Show older
           </button>
         )}
-        {opening !== undefined && rows.length > 0 && (days.more || earlier.length === 0) && earlier.length <= shown && (
+        {opening !== undefined && rows.length > 0 && (days.more || earlier.length <= RECENT_DAYS) && earlier.length <= shown && (
           <p className="pb-4 text-center text-xs text-slate-500 dark:text-slate-400">Starting balance {formatMoney(opening, currency)}</p>
         )}
-        {earlier.length > 0 && (
+        {(days.more || earlier.length > RECENT_DAYS) && (
           <button onClick={() => days.setMore(!days.more)} className={`${btnSecondary} w-full`}>{days.more ? 'Show less' : 'Show more'}</button>
         )}
       </div>

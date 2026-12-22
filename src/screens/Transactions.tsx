@@ -33,6 +33,9 @@ const FILTERS_KEY = 'activity.filters'
  * what that tab counts, or, from Home's To pay back, with every payback. Other filters are cleared for those.
  * `open` are months and dates to start with open.
  */
+/** How many earlier dates show under today before Show more. */
+const RECENT_DAYS = 3
+
 export function openActivity(type: 'all' | 'spent' | 'free' | 'payback' = 'all', open?: string[]) {
   presetRemembered<Filters>(FILTERS_KEY, EMPTY, (prev) => ({ ...(type === 'all' && prev.type !== 'payback' ? prev : EMPTY), type, ...(type === 'payback' ? { allTime: true } : {}) }))
   if (open) presetRemembered<string[]>('open.activity.dates', [], () => [...new Set(open)])
@@ -104,8 +107,10 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
   }
   const now = today()
   const todayFirst = !active && (f.allTime || month === now.slice(0, 7))
-  /** The dates below today: every one that matches a filter, or the rest once Show more is on. */
-  const listed = !todayFirst ? groups : days.more ? groups.filter((g) => g.date !== now) : []
+  // Without a filter, the last few days before today show too, so it never opens on an empty page.
+  const recent = f.allTime ? [] : groups.filter((g) => g.date < now).slice(0, RECENT_DAYS)
+  /** The dates below today: every one that matches a filter, the last few, or the rest once Show more is on. */
+  const listed = !todayFirst ? groups : days.more ? groups.filter((g) => g.date !== now) : recent
   // All time groups the dates by month.
   const months: { month: string; days: typeof groups; items: Transaction[] }[] = []
   for (const g of listed) {
@@ -204,16 +209,16 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
           </Card>
         ) : (
           <>
-            {/* Without a filter, it starts with today only; Show more adds the other dates. */}
-            {todayFirst && (groups.some((g) => g.date === now) ? groups.filter((g) => g.date === now).map((g) => day(g, true)) : <NothingToday />)}
+            {/* Without a filter, it starts with today and the last few days; Show more adds the other dates. */}
+            {todayFirst && (groups.some((g) => g.date === now) ? groups.filter((g) => g.date === now).map((g) => day(g, true)) : recent.length === 0 && <NothingToday />)}
             {f.allTime && !q
               ? months.map((m) => (
                   <MonthGroup key={m.month} month={m.month} count={m.items.length} total={totalOf(m.items)} open={days.isOpen(m.month)} onToggle={() => days.toggle(m.month)}>
                     {m.days.map((g) => day(g))}
                   </MonthGroup>
                 ))
-              : listed.map((g) => day(g, !!q))}
-            {todayFirst && groups.some((g) => g.date !== now) && (
+              : listed.map((g) => day(g, !!q || (todayFirst && !days.more)))}
+            {todayFirst && (days.more || groups.filter((g) => g.date !== now).length > recent.length) && (
               <button onClick={() => days.setMore(!days.more)} className={`${btnSecondary} w-full`}>{days.more ? 'Show less' : 'Show more'}</button>
             )}
           </>

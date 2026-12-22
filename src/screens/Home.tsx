@@ -178,6 +178,8 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
               <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(spent)}</p>
               <p className="mt-2 text-sm text-[#d8e6fc]">
                 {expenseCount === 0 ? 'Nothing spent yet this month' : `${expenseCount} ${expenseCount === 1 ? 'expense' : 'expenses'}`}
+                {/* Insights' Spent counts guilt-free spending too: say what's left out, so the two add up. */}
+                {freeSpent > 0 && ` · plus ${fmt(freeSpent)} guilt-free`}
               </p>
             </>
           )}
@@ -228,7 +230,8 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
           </Card>
         )}
 
-        {!hideBackup && (txCount ?? 0) >= 20 && Date.now() - lastBackupAt() > 30 * 86_400_000 && (
+        {/* Synced to Google Drive in the last week: the data is safe there, so no backup nudge. */}
+        {!hideBackup && !(isConnected() && Date.now() - lastSyncAt() < 7 * 86_400_000) && (txCount ?? 0) >= 20 && Date.now() - lastBackupAt() > 30 * 86_400_000 && (
           <Card className="flex items-center gap-3 p-3 pl-4">
             <DatabaseBackup size={20} className="shrink-0 text-amber-600 dark:text-amber-400" />
             <button onClick={() => navigate('/settings/data')} className="flex-1 text-left text-sm">

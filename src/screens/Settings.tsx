@@ -27,7 +27,8 @@ export default function Settings() {
           ? 'Syncing…'
           : syncAgeLabel(lastSyncAt())
   const backupAge = lastBackupAt()
-  const backupStale = !backupAge || Date.now() - backupAge > 30 * 86_400_000
+  // Not flagged while Google Drive sync has a copy from the last week.
+  const backupStale = (!backupAge || Date.now() - backupAge > 30 * 86_400_000) && !(isConnected() && Date.now() - lastSyncAt() < 7 * 86_400_000)
   const options = useMemo(() => currencyOptions(), [])
   const [storage, setStorage] = useState<{ persisted: boolean; used?: number } | null>(null)
 
@@ -137,7 +138,7 @@ export default function Settings() {
               <Bell size={20} className="shrink-0 text-accent" />
               <span className="flex-1">
                 <span className="block font-medium">Budget alerts</span>
-                <span className="block text-sm text-slate-500 dark:text-slate-400">When a category reaches 80% and 100%</span>
+                <span className="block text-sm text-slate-500 dark:text-slate-400">When a budget reaches 80% and 100%</span>
               </span>
               <Switch label="Budget alerts" on={alertsEnabled()} onChange={setAlertsEnabled} />
             </div>

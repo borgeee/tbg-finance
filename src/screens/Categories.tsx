@@ -4,7 +4,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronDown, Pencil, Plus } from 'lucide-react'
 import { Card, CategoryIcon, Header, Segmented, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import { db, type Category, type TxType, removeRecord } from '../lib/db'
-import { useCategories } from '../lib/hooks'
+import { useAccounts, useCategories } from '../lib/hooks'
+import { cardForBill } from '../lib/cards'
 import { formatMoney } from '../lib/money'
 import { useCurrency } from '../lib/settings'
 import { SortableList } from '../components/SortableList'
@@ -19,6 +20,10 @@ type Draft = Partial<Category> & { kind: TxType }
 export default function Categories() {
   const currency = useCurrency()
   const categories = useCategories()
+  const accounts = useAccounts()
+  /** A card's bill category (e.g. Mcc) holds the bill's due date, so it's tagged with its card. */
+  const billFor = (id: number) => (accounts ? cardForBill(accounts, id) : undefined)
+  const billTag = (id: number) => billFor(id) && <span className="block text-xs text-slate-500 dark:text-slate-400">Card bill · {billFor(id)!.name}</span>
   const [kind, setKind] = useRemembered<TxType>('categories.kind', 'expense')
   const [draft, setDraft] = useState<Draft | null>(null)
   /** Categories whose subcategories are showing (all collapsed to start). */
@@ -62,6 +67,7 @@ export default function Categories() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{c.name}</span>
                       {subs.length > 0 && <span className="block text-xs text-slate-500 dark:text-slate-400">{subs.length} {subs.length === 1 ? 'subcategory' : 'subcategories'}</span>}
+                      {billTag(c.id)}
                     </span>
                     {c.archived && <span className="text-xs text-slate-500">Hidden</span>}
                     {subs.length > 0 && <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />}
@@ -74,6 +80,7 @@ export default function Categories() {
                             <CategoryIcon icon={s.icon} size={30} />
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-sm font-medium">{s.name}</span>
+                              {billTag(s.id)}
                             </span>
                             {s.archived && <span className="text-xs text-slate-500">Hidden</span>}
                           </button>
