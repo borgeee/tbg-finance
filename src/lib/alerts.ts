@@ -5,7 +5,7 @@ import { dueLabel, loadDueSoon, REMIND_DAYS } from './due'
 import { currentMonth, monthRange, today } from './dates'
 import { spendByCategory } from './hooks'
 import { formatMoney } from './money'
-import { HALF, halves } from './funds'
+import { HALF, halfBudget, splitSince } from './funds'
 import { getCurrency } from './settings'
 import { showToast } from './toast'
 
@@ -84,7 +84,9 @@ export async function checkBudgetAlerts() {
   // A category paid from a fund is checked against its monthly budget too, even while the fund still covers it.
   const [categories, txs] = await Promise.all([db.categories.toArray(), db.transactions.where('date').between(from, to, true, true).toArray()])
   const spent = spendByCategory(txs)
-  const firstSpent = spendByCategory(txs.filter((t) => t.date <= `${month}-${HALF}`))
+  // Split budgets carry leftovers over from earlier halves, maybe earlier months.
+  const since = splitSince(categories)
+  const earlier = since < from ? await db.transactions.where('date').between(since, to, true, true).toArray() : txs
   const second = Number(today().slice(8)) > HALF
   const key = `tbg.alerts.sent.${month}`
   const sent = new Set<string>(JSON.parse(localStorage.getItem(key) ?? '[]'))
@@ -95,10 +97,9 @@ export async function checkBudgetAlerts() {
     if (c.kind !== 'expense' || c.archived || !c.budget || !inMonth(c, month)) continue
     // A budget split in halves is checked against the half we're in, each half alerting once.
     const split = c.split === 'half'
-    const s1 = firstSpent.get(c.id) ?? 0
-    const h = halves(c.budget, s1)
-    const s = !split ? (spent.get(c.id) ?? 0) : second ? (spent.get(c.id) ?? 0) - s1 : s1
-    const limit = !split ? c.budget : second ? h.second : h.first
+    const h = split ? halfBudget(c, earlier) : null
+    const s = h ? h.spent : (spent.get(c.id) ?? 0)
+    const limit = h ? Math.max(h.budget, 0) : c.budget
     const id = !split ? `${c.id}` : `${c.id}:${second ? 'b' : 'a'}`
     const when = !split ? 'this month' : second ? `since the ${HALF + 1}th` : `from the 1st to the ${HALF}th`
     const level = s > 0 && s >= limit ? 100 : s >= limit * 0.8 && s > 0 ? 80 : 0

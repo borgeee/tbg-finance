@@ -1,17 +1,18 @@
 import { useRememberedSet } from '../lib/remember'
 import { groupCategories, inMonth, monthsLabel, withFullNames } from '../lib/categories'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CalendarPlus, ChevronDown } from 'lucide-react'
 import { DayPicker, MonthsPicker } from '../components/DatePicker'
 import { Picker } from '../components/Picker'
 import { Card, CategoryIcon, Header, MonthPicker, ProgressBar, SectionTitle, Sheet, Switch, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import { db, type Category } from '../lib/db'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { spendByCategory, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
 import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/money'
 import { useCurrency } from '../lib/settings'
 import { SortableList } from '../components/SortableList'
 import { reorderCategories } from '../lib/reorder'
-import { HALF, budgetLines, fundFor, inHalves, type BudgetLine } from '../lib/funds'
+import { budgetLines, fundFor, halfLabel, inHalves, splitStart, splitSince, type BudgetLine } from '../lib/funds'
 import { today } from '../lib/dates'
 import { calendarState } from '../lib/calendar'
 import { calendarLink, previousDue, REMIND_DAYS } from '../lib/due'
@@ -21,6 +22,13 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
   const currency = useCurrency()
   const txs = useMonthTransactions(month)
   const categories = useCategories()
+  // Split budgets carry leftovers over from earlier halves, maybe from earlier months.
+  const since = splitSince(categories)
+  const sinceTxs = useLiveQuery(() => db.transactions.where('date').between(since, today(), true, true).toArray(), [since])
+  // A budget split before its start was saved: it starts in the month it was split in, so leftovers carry on into next month.
+  useEffect(() => {
+    for (const c of categories ?? []) if (c.split === 'half' && !c.splitFrom) db.categories.update(c.id, { splitFrom: splitStart(c) })
+  }, [categories])
   // Fund balances as of the end of this month (or today, for the current month).
   const monthEnd = `${month}-31`
   const bal = useBalances(monthEnd < today() ? monthEnd : today())
@@ -37,7 +45,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
   // Totals and main categories are for the whole month; a budget split in halves shows the half we're in.
   const monthLines = budgetLines(categories, spentBy, bal.accounts, bal.balances, month)
   const monthLineOf = new Map(monthLines.map((l) => [l.c.id, l]))
-  const lines = inHalves(monthLines, spendByCategory(txs.filter((t) => t.date <= `${month}-${HALF}`)), month)
+  const lines = inHalves(monthLines, sinceTxs ?? [], month)
   const lineOf = new Map(lines.map((l) => [l.c.id, l]))
   const fullName = new Map(withFullNames(categories).map((c) => [c.id, c]))
   // Each main category with a budget of its own or on any of its subcategories, subcategories beneath.
@@ -236,7 +244,8 @@ function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: 
   const signed = (n: number) => (n < 0 ? `-${fmt(-n)}` : fmt(n))
   const inFund: Row = { label: 'In fund', value: signed(fundLeft), red: fundLeft < 0 }
   // Second half: what the first half left (or took, when it went over).
-  const carried: Row[] = carry !== undefined ? [{ label: carry < 0 ? `Over in 1–${HALF}` : `From 1–${HALF}`, value: carry < 0 ? `-${fmt(-carry)}` : `+${fmt(carry)}`, red: carry < 0 }] : []
+  // What earlier halves left over (or went over), already counted in this half's budget.
+  const carried: Row[] = carry ? [{ label: carry < 0 ? 'Over before' : 'Carried over', value: carry < 0 ? `-${fmt(-carry)}` : `+${fmt(carry)}`, red: carry < 0 }] : []
   const rows: Row[] = !fund ? [...budgetRows(rem, s, budget, fmt), ...carried] : c.budget ? [...budgetRows(rem, s, budget, fmt), ...carried, inFund] : [inFund, { label: 'Spent', value: fmt(s) }]
   // There's budget left, but not that much money in the fund to spend it with.
   const topUp = fund && c.budget && rem > 0 && fundLeft < rem ? rem - Math.max(fundLeft, 0) : 0
@@ -286,13 +295,22 @@ function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Cate
                 <Picker
                   title="Split the budget"
                   value={saved.split ?? 'month'}
-                  onChange={(v) => db.categories.update(c.id, { split: v === 'half' ? 'half' : undefined })}
+                  onChange={(v) => db.categories.update(c.id, v === 'half' ? { split: 'half', splitFrom: `${today().slice(0, 7)}-a` } : { split: undefined, splitFrom: undefined, splitCarry: undefined })}
                   groups={[{ options: [
                     { value: 'month', label: 'Whole month', note: `${formatMoney(saved.budget, currency)} for the month` },
                     { value: 'half', label: 'Two halves', note: `${formatMoney(Math.floor(saved.budget / 2), currency)} each, leftovers carry over` },
                   ] }]}
                 />
               </div>
+            </div>
+          ) : null}
+          {saved?.budget && saved.split === 'half' ? (
+            <div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm font-medium">Left over before</span>
+                <div className="w-40 shrink-0"><CarryInput key={saved.id} category={saved} currency={currency} /></div>
+              </div>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Added to {halfLabel(splitStart(saved), true)}. Leftovers carry on from there.</p>
             </div>
           ) : null}
           <div className="flex items-center justify-between gap-3">
@@ -343,6 +361,22 @@ function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Cate
       </Sheet>
       {c && <BudgetForm key={c.id} category={saved ?? c} currency={currency} onClose={onClose} />}
     </Sheet>
+  )
+}
+
+/** What a split budget had left over before its first half, e.g. from the half before. Saved as you type. */
+function CarryInput({ category, currency }: { category: Category; currency: string }) {
+  const [value, setValue] = useState(category.splitCarry ? centsToInput(category.splitCarry) : '')
+  const change = (v: string) => {
+    setValue(v)
+    const cents = v.trim() ? parseAmount(v) : 0
+    if (cents !== null && cents !== (category.splitCarry ?? 0)) db.categories.update(category.id, { splitCarry: cents || undefined, splitFrom: splitStart(category) })
+  }
+  return (
+    <div className="relative">
+      <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-slate-500">{currencySymbol(currency)}</span>
+      <input inputMode="decimal" aria-label="Left over before" value={value} onChange={(e) => change(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} placeholder="0.00" className={`${inputCls} pl-9 tabular-nums`} />
+    </div>
   )
 }
 

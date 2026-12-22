@@ -1,4 +1,4 @@
-import { today } from './dates'
+import { today, shiftMonth } from './dates'
 import { inMonth } from './categories'
 import type { Account, Category, Transaction } from './db'
 import { sortAccounts } from './reorder'
@@ -63,35 +63,65 @@ export interface BudgetLine {
   fundLeft?: number
   /** For a budget split in halves, this month: which half ("1–15" or "16–31"). The amounts are then for that half. */
   period?: string
-  /** Second half only: what was left from the first half (below zero when it went over), already in `budget`. */
+  /** Split budgets: what earlier halves left over (below zero when they went over), already in `budget`. */
   carry?: number
 }
 
 /** Last day of the first half of a month. */
 export const HALF = 15
 
-/** A split budget's two halves: the first gets half (rounded down), the second the rest plus what the first didn't use. */
-export function halves(budget: number, firstSpent: number) {
-  const first = Math.floor(budget / 2)
-  return { first, carry: first - firstSpent, second: Math.max(budget - firstSpent, 0) }
+/** A half month: "2026-12-a" is Dec 1–15, "2026-12-b" Dec 16–end. */
+export const halfOf = (date: string) => `${date.slice(0, 7)}-${Number(date.slice(8, 10)) <= HALF ? 'a' : 'b'}`
+export const nextHalf = (k: string) => (k.endsWith('-a') ? `${k.slice(0, 7)}-b` : `${shiftMonth(k.slice(0, 7), 1)}-a`)
+export const prevHalf = (k: string) => (k.endsWith('-b') ? `${k.slice(0, 7)}-a` : `${shiftMonth(k.slice(0, 7), -1)}-b`)
+/** First day of a half. */
+export const halfStart = (k: string) => `${k.slice(0, 7)}-${k.endsWith('-a') ? '01' : String(HALF + 1)}`
+
+/** "1–15", or "Dec 16–31" with the month. */
+export function halfLabel(k: string, withMonth = false) {
+  const [y, m] = k.slice(0, 7).split('-').map(Number)
+  const days = k.endsWith('-a') ? `1–${HALF}` : `${HALF + 1}–${new Date(y, m, 0).getDate()}`
+  return withMonth ? `${new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'short' })} ${days}` : days
+}
+
+/** Where a split budget's carry-over starts. */
+export const splitStart = (c: Category, now = today()) => {
+  const start = c.splitFrom ?? `${now.slice(0, 7)}-a`
+  return start > halfOf(now) ? halfOf(now) : start
+}
+
+/** The earliest day any split budget needs spending from. */
+export const splitSince = (categories: Category[] | undefined, now = today()) =>
+  (categories ?? []).filter((c) => c.split === 'half' && c.budget).map((c) => halfStart(splitStart(c, now))).reduce((a, b) => (b < a ? b : a), `${now.slice(0, 7)}-01`)
+
+/**
+ * A split budget in the half `now` is in. Each half gets half the monthly budget (the first rounded down) plus what
+ * was left over before it started (`splitCarry`) and what every half since `splitFrom` left over, less what they went over. Halves in months it doesn't apply in are skipped.
+ * `txs` must reach back to the start (see `splitSince`).
+ */
+export function halfBudget(c: Category, txs: Transaction[], now = today()) {
+  const B = c.budget ?? 0
+  const share = (k: string) => (inMonth(c, k.slice(0, 7)) ? (k.endsWith('-a') ? Math.floor(B / 2) : B - Math.floor(B / 2)) : 0)
+  const spentIn = new Map<string, number>()
+  for (const t of txs) if (t.type === 'expense' && t.categoryId === c.id && t.date <= now) spentIn.set(halfOf(t.date), (spentIn.get(halfOf(t.date)) ?? 0) + t.amount)
+  const key = halfOf(now)
+  let carry = c.splitCarry ?? 0
+  for (let k = splitStart(c, now), i = 0; k < key && i < 60; k = nextHalf(k), i++) if (inMonth(c, k.slice(0, 7))) carry += share(k) - (spentIn.get(k) ?? 0)
+  const spent = spentIn.get(key) ?? 0
+  const budget = share(key) + carry
+  return { key, spent, carry, budget, left: budget - spent }
 }
 
 /**
- * Budget lines for the current month with split budgets narrowed to the half we're in. `firstSpent` is each
- * category's spending from the 1st to the 15th. Other months are shown whole.
+ * Budget lines for the current month with split budgets narrowed to the half we're in, leftovers carried over.
+ * `txs` reaches back to `splitSince`. Other months are shown whole.
  */
-export function inHalves(lines: BudgetLine[], firstSpent: Map<number, number>, month: string, now = today()): BudgetLine[] {
+export function inHalves(lines: BudgetLine[], txs: Transaction[], month: string, now = today()): BudgetLine[] {
   if (month !== now.slice(0, 7)) return lines
-  const second = Number(now.slice(8)) > HALF
-  const [y, m] = month.split('-').map(Number)
-  const last = new Date(y, m, 0).getDate()
   return lines.map((l) => {
     if (l.c.split !== 'half' || !l.c.budget) return l
-    const s1 = firstSpent.get(l.c.id) ?? 0
-    const h = halves(l.c.budget, s1)
-    if (!second) return { ...l, period: `1–${HALF}`, spent: s1, budget: h.first, left: h.first - s1 }
-    const s2 = l.spent - s1
-    return { ...l, period: `${HALF + 1}–${last}`, spent: s2, budget: h.second, left: l.c.budget - l.spent, carry: h.carry }
+    const h = halfBudget(l.c, txs, now)
+    return { ...l, period: halfLabel(h.key), spent: h.spent, budget: Math.max(h.budget, 0), left: h.left, carry: h.carry }
   })
 }
 
