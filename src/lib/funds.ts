@@ -1,3 +1,4 @@
+import { inMonth } from './categories'
 import type { Account, Category, Transaction } from './db'
 import { sortAccounts } from './reorder'
 
@@ -62,14 +63,14 @@ export interface BudgetLine {
 }
 
 /**
- * Budget lines for expense categories: ones with a monthly budget, and ones paid from a linked fund.
+ * Budget lines for a month (YYYY-MM), for expense categories that apply in it: ones with a monthly budget, and ones paid from a linked fund.
  * A linked fund rolls over by itself. With a monthly budget too, the month is measured against the budget,
  * so going over shows even while the fund still covers it; without one, what's in the fund is what's left.
  */
-export function budgetLines(categories: Category[], spentBy: Map<number, number>, accounts: Account[], balances: Map<number, number>): BudgetLine[] {
+export function budgetLines(categories: Category[], spentBy: Map<number, number>, accounts: Account[], balances: Map<number, number>, month: string): BudgetLine[] {
   const lines: BudgetLine[] = []
   for (const c of categories) {
-    if (c.kind !== 'expense' || c.archived) continue
+    if (c.kind !== 'expense' || c.archived || !inMonth(c, month)) continue
     const spent = spentBy.get(c.id) ?? 0
     const fund = fundFor(accounts, c.id)
     if (fund) {

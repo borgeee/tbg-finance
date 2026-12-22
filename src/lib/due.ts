@@ -1,6 +1,6 @@
 import type { Account, Category, Transaction } from './db'
 import { db } from './db'
-import { withSubs } from './categories'
+import { inMonth, monthName, withSubs } from './categories'
 import { billAmount, cardForBill, paymentsTo } from './cards'
 import { computeBalances } from './hooks'
 import { addDays, parseISODate, shiftMonth, shortDate, toISODate, today } from './dates'
@@ -105,6 +105,7 @@ export function dueSoon(data: BillData, now = today()): Due[] {
   for (const c of data.categories) {
     if (!c.dueDay || c.archived) continue
     for (const m of [shiftMonth(month, -1), month, shiftMonth(month, 1)]) {
+      if (!inMonth(c, m)) continue
       const date = dueDateIn(m, c.dueDay)
       const days = daysUntil(date, now)
       if (days > REMIND_DAYS[0] || days <= -NEAR) continue
@@ -153,7 +154,8 @@ export function monthBills(data: BillData, now = today()): Bill[] {
     }
   }
   const rank = (b: Bill) => (b.nothing ? 2 : b.paid ? 1 : 0)
-  return out.sort((a, b) => rank(a) - rank(b) || b.days - a.days)
+  // Bills only in some months (e.g. Oct – Dec) don't show in the others.
+  return out.filter((b) => inMonth(b.c, b.date)).sort((a, b) => rank(a) - rank(b) || b.days - a.days)
 }
 
 export interface CardBill extends BillState {
@@ -187,6 +189,15 @@ async function billData(): Promise<BillData> {
   return { categories, accounts, txs }
 }
 
+/** The next due date from today on, in a month it applies in. */
+export function nextDue(c: Category, now = today()) {
+  for (let i = 0; i <= 12; i++) {
+    const m = shiftMonth(now.slice(0, 7), i)
+    if (inMonth(c, m) && dueDateIn(m, c.dueDay!) >= now) return dueDateIn(m, c.dueDay!)
+  }
+  return dueDateIn(now.slice(0, 7), c.dueDay!)
+}
+
 export const loadBills = async () => monthBills(await billData())
 
 /** Unpaid bills from the database, as of now. */
@@ -203,19 +214,21 @@ export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 't
  * Opens Google Calendar with one monthly event, `before` days ahead of the due day, for you to save.
  * One event per reminder: Google drops all but the first day when a link repeats on several days of the month.
  */
-export function calendarLink(c: Pick<Category, 'name' | 'icon'>, day: number, before: number, now = today()) {
+export function calendarLink(c: Pick<Category, 'name' | 'icon' | 'months'>, day: number, before: number, now = today()) {
   // A fixed day to repeat on. Reminders that fall in the month before stay on the 28th or earlier, so no month is skipped.
   const monthDay = day > before ? day - before : Math.min(31 + day - before, 28)
-  // Start in the next month that has that day.
+  // With only some months, a reminder that falls in the month before the due date repeats in the months before them.
+  const months = c.months?.length && c.months.length < 12 ? c.months.map((m) => (day > before ? m : m === 1 ? 12 : m - 1)).sort((a, b) => a - b) : null
+  // Start in the next month that has that day (and that it repeats in).
   let month = now.slice(0, 7)
-  while (dueDateIn(month, monthDay) <= now || Number(dueDateIn(month, monthDay).slice(8)) !== monthDay) month = shiftMonth(month, 1)
+  for (let i = 0; i < 24 && (dueDateIn(month, monthDay) <= now || Number(dueDateIn(month, monthDay).slice(8)) !== monthDay || (months && !months.includes(Number(month.slice(5))))); i++) month = shiftMonth(month, 1)
   const stamp = dueDateIn(month, monthDay).replace(/-/g, '')
   const q = new URLSearchParams({
     action: 'TEMPLATE',
-    text: `${c.icon} ${c.name} is due on the ${ordinal(day)}`,
+    text: `${c.icon} ${c.name} is due on the ${ordinal(day)}${months ? ` (${c.months!.map(monthName).join(', ')})` : ''}`,
     details: 'Reminder from TBG Finance.',
     dates: `${stamp}T090000/${stamp}T091500`,
-    recur: 'RRULE:FREQ=MONTHLY',
+    recur: `RRULE:FREQ=MONTHLY${months ? `;BYMONTH=${months.join(',')}` : ''}`,
   })
   return `https://calendar.google.com/calendar/render?${q}`
 }

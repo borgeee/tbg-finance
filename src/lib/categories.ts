@@ -34,3 +34,23 @@ export function topLevel(categories: Category[]) {
 export function inPickingOrder<T extends Category>(categories: T[]): T[] {
   return withFullNames(groupCategories(categories).flatMap((g) => [g.category, ...g.subs]))
 }
+
+/** Whether a category's budget and due date apply in a month (YYYY-MM). */
+export const inMonth = (c: Pick<Category, 'months'>, month: string) => !c.months?.length || c.months.includes(Number(month.slice(5, 7)))
+
+const MONTH_NAMES = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(undefined, { month: 'short' }))
+export const monthName = (n: number) => MONTH_NAMES[n - 1]
+
+/** "Every month", "Oct", "Oct – Dec", "Nov – Jan", "Jan, Apr, Jul" or "5 months". */
+export function monthsLabel(months?: number[]) {
+  const set = new Set(months ?? [])
+  if (set.size === 0 || set.size === 12) return 'Every month'
+  // One run of months in a row, possibly across the new year: it starts at the month whose previous one isn't picked.
+  const starts = [...set].filter((m) => !set.has(m === 1 ? 12 : m - 1))
+  if (starts.length === 1) {
+    let end = starts[0]
+    while (set.has(end === 12 ? 1 : end + 1)) end = end === 12 ? 1 : end + 1
+    return end === starts[0] ? monthName(end) : `${monthName(starts[0])} – ${monthName(end)}`
+  }
+  return set.size <= 3 ? [...set].sort((a, b) => a - b).map(monthName).join(', ') : `${set.size} months`
+}

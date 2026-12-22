@@ -58,7 +58,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const spent = sumOf(txs, 'expense') - freeSpent
   const expenseCount = spentTxs.length
   // Categories paid from a fund count what's in the fund as what's left (it rolls over).
-  const lines = budgetLines(categories, spentBy, bal.accounts, bal.balances)
+  const lines = budgetLines(categories, spentBy, bal.accounts, bal.balances, month)
   const totalBudget = lines.reduce((s, l) => s + l.budget, 0)
   const budgetSpent = lines.reduce((s, l) => s + l.spent, 0)
   const left = totalBudget - budgetSpent

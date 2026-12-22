@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { addDays, dayLabel, monthLabel, parseISODate, shiftMonth, today } from '../lib/dates'
 import { dueDateIn, ordinal } from '../lib/due'
-import { Sheet, btnSecondary, inputCls } from './ui'
+import { monthName, monthsLabel } from '../lib/categories'
+import { Sheet, btnPrimary, btnSecondary, inputCls } from './ui'
 
 const cell = (on: boolean) => `h-11 rounded-xl font-medium tabular-nums transition active:scale-95 ${on ? 'bg-primary text-white' : 'glass-tile'}`
 
@@ -89,6 +90,38 @@ export function DayPicker({ title, value, onChange, none = 'Not set' }: { title:
         </div>
         <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Shorter months use their last day.</p>
         {value && <button type="button" onClick={() => pick(undefined)} className={`${btnSecondary} mt-3 w-full`}>{none}</button>}
+      </Sheet>
+    </>
+  )
+}
+
+/** Which months something applies in: shows "Every month" or "Oct – Dec", and opens the twelve months to tap on or off. */
+export function MonthsPicker({ title, value, onChange }: { title: string; value?: number[]; onChange: (months?: number[]) => void }) {
+  const [open, setOpen] = useState(false)
+  const all = !value?.length || value.length === 12
+  const on = (m: number) => all || value!.includes(m)
+  const toggle = (m: number) => {
+    const next = all ? [m] : on(m) ? value!.filter((x) => x !== m) : [...value!, m].sort((a, b) => a - b)
+    // At least one month; picking all twelve is the same as every month.
+    if (next.length > 0) onChange(next.length === 12 ? undefined : next)
+  }
+  return (
+    <>
+      <button type="button" aria-haspopup="dialog" aria-label={`${title}: ${monthsLabel(value)}`} onClick={() => setOpen(true)} className={`${inputCls} flex items-center gap-2 text-left`}>
+        <span className="min-w-0 flex-1 truncate">{monthsLabel(value)}</span>
+        <ChevronDown size={18} className="shrink-0 text-slate-400" />
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={title}>
+        <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">{all ? 'Every month. Tap a month to pick only that one, then add others.' : `${monthsLabel(value)}. Tap to add or take away a month.`}</p>
+        <div className="grid grid-cols-4 gap-1.5">
+          {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+            <button type="button" key={m} aria-pressed={!all && on(m)} onClick={() => toggle(m)} className={cell(!all && on(m))}>{monthName(m)}</button>
+          ))}
+        </div>
+        <div className="mt-4 flex gap-2">
+          {!all && <button type="button" onClick={() => onChange(undefined)} className={`${btnSecondary} flex-1`}>Every month</button>}
+          <button type="button" onClick={() => setOpen(false)} className={`${btnPrimary} flex-1`}>Done</button>
+        </div>
       </Sheet>
     </>
   )

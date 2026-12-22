@@ -1,8 +1,8 @@
 import { useRememberedSet } from '../lib/remember'
-import { groupCategories, withFullNames } from '../lib/categories'
+import { groupCategories, inMonth, monthsLabel, withFullNames } from '../lib/categories'
 import { useState } from 'react'
 import { CalendarPlus, ChevronDown } from 'lucide-react'
-import { DayPicker } from '../components/DatePicker'
+import { DayPicker, MonthsPicker } from '../components/DatePicker'
 import { Card, CategoryIcon, Header, MonthPicker, ProgressBar, SectionTitle, Sheet, Switch, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import { db, type Category } from '../lib/db'
 import { spendByCategory, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
@@ -10,7 +10,7 @@ import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/m
 import { useCurrency } from '../lib/settings'
 import { SortableList } from '../components/SortableList'
 import { reorderCategories } from '../lib/reorder'
-import { budgetLines, type BudgetLine } from '../lib/funds'
+import { budgetLines, fundFor, type BudgetLine } from '../lib/funds'
 import { today } from '../lib/dates'
 import { calendarState } from '../lib/calendar'
 import { calendarLink, previousDue, REMIND_DAYS } from '../lib/due'
@@ -33,7 +33,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
 
   const spentBy = spendByCategory(txs)
   const allGroups = groupCategories(categories.filter((c) => c.kind === 'expense' && !c.archived))
-  const lines = budgetLines(categories, spentBy, bal.accounts, bal.balances)
+  const lines = budgetLines(categories, spentBy, bal.accounts, bal.balances, month)
   const lineOf = new Map(lines.map((l) => [l.c.id, l]))
   const fullName = new Map(withFullNames(categories).map((c) => [c.id, c]))
   // Each main category with a budget of its own or on any of its subcategories, subcategories beneath.
@@ -43,9 +43,14 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
   const budgeted = groups.map((g) => g.category)
   const groupOf = new Map(groups.map((g) => [g.category.id, g]))
   const edit = (line: BudgetLine) => setEditing({ c: fullName.get(line.c.id) ?? line.c, line })
+  // Budgets (and funds) only for other months, e.g. Oct – Dec.
+  const offMonth = allGroups
+    .flatMap((g) => (g.subs.length ? g.subs : [g.category]))
+    .filter((c) => (c.budget || fundFor(bal.accounts, c.id)) && !inMonth(c, month))
+  const off = new Set(offMonth.map((c) => c.id))
   // The same grouping for what has no budget yet. With subcategories, budgets go on those, not on the main category.
   const unbudgeted = allGroups
-    .map((g) => ({ ...g, unset: (g.subs.length ? g.subs : [g.category]).filter((c) => !lineOf.has(c.id)) }))
+    .map((g) => ({ ...g, unset: (g.subs.length ? g.subs : [g.category]).filter((c) => !lineOf.has(c.id) && !off.has(c.id)) }))
     .filter((g) => g.unset.length > 0)
   const setBudget = (c: Category) => setEditing({ c: fullName.get(c.id) ?? c })
   const total = lines.reduce((s, l) => s + l.budget, 0)
@@ -96,7 +101,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
                         <div className="my-1.5">
                           <ProgressBar value={s} max={budget} />
                         </div>
-                        <Amounts over={rem < 0} left={rem < 0 ? `${fmt(-rem)} over` : `${fmt(rem)} left`} used={`${fmt(s)} / ${fmt(budget)}`} />
+                        <Amounts rows={budgetRows(rem, s, budget, fmt)} />
                       </div>
                     </button>
                     {isOpen && (
@@ -118,6 +123,25 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
                 )
               }}
               </SortableList>
+            </Card>
+          </div>
+        )}
+
+        {offMonth.length > 0 && (
+          <div>
+            <SectionTitle>Not this month</SectionTitle>
+            <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
+              {offMonth.map((c) => (
+                <button key={c.id} onClick={() => setBudget(c)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                  <CategoryIcon icon={c.icon} size={36} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{c.name}</span>
+                    <span className="block text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                      {monthsLabel(c.months)}{c.budget ? ` · ${fmt(c.budget)}` : ''}
+                    </span>
+                  </span>
+                </button>
+              ))}
             </Card>
           </div>
         )}
@@ -177,19 +201,38 @@ function UnsetRow({ c, name, spent, fmt, small, onClick }: { c: Category; name: 
   )
 }
 
-/** What's left and what's been used, one under the other below a budget's bar. */
-function Amounts({ left, used, over }: { left: string; used: string; over: boolean }) {
+/** "Grocery fund", but "Utility & Condo fund" as it is. */
+const fundName = (name: string) => (/\bfunds?$/i.test(name.trim()) ? name.trim() : `${name.trim()} fund`)
+
+type Row = { label: string; value: string; red?: boolean; amber?: boolean }
+
+/** "Budget left" (or "Over budget") and "Spent ₱x of ₱y". */
+const budgetRows = (left: number, spent: number, budget: number, fmt: (c: number) => string): Row[] => [
+  left < 0 ? { label: 'Over budget', value: fmt(-left), red: true } : { label: 'Budget left', value: fmt(left) },
+  { label: 'Spent', value: `${fmt(spent)} of ${fmt(budget)}` },
+]
+
+/** Labelled amounts below a budget's bar, the amounts lined up on the right. */
+function Amounts({ rows }: { rows: Row[] }) {
   return (
-    <span className="block text-xs tabular-nums text-slate-500 dark:text-slate-400">
-      <span className={`block ${over ? 'font-semibold text-rose-600 dark:text-rose-400' : ''}`}>{left}</span>
-      <span className="block">{used}</span>
+    <span className="block space-y-0.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">
+      {rows.map((r) => (
+        <span key={r.label} className={`flex justify-between gap-2 whitespace-nowrap ${r.red ? 'font-semibold text-rose-600 dark:text-rose-400' : r.amber ? 'font-medium text-amber-600 dark:text-amber-400' : ''}`}>
+          <span>{r.label}</span>
+          <span className={r.red || r.amber ? '' : 'text-slate-700 dark:text-slate-200'}>{r.value}</span>
+        </span>
+      ))}
     </span>
   )
 }
 
 /** One budget: spent against its amount (or, for a fund without one, against what's in the fund), and what the fund holds. */
 function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: string; fmt: (c: number) => string; small?: boolean; onClick: () => void }) {
-  const { c, spent: s, budget, left: rem, fund } = line
+  const { c, spent: s, budget, left: rem, fund, fundLeft = 0 } = line
+  const inFund: Row = { label: 'In fund', value: fundLeft < 0 ? `-${fmt(-fundLeft)}` : fmt(fundLeft), red: fundLeft < 0 }
+  const rows: Row[] = !fund ? budgetRows(rem, s, budget, fmt) : c.budget ? [...budgetRows(rem, s, budget, fmt), inFund] : [inFund, { label: 'Spent', value: fmt(s) }]
+  // There's budget left, but not that much money in the fund to spend it with.
+  const topUp = fund && c.budget && rem > 0 && fundLeft < rem ? rem - Math.max(fundLeft, 0) : 0
   return (
     <button onClick={onClick} className={`flex w-full items-center gap-3 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${small ? 'py-2.5' : 'py-3'}`}>
       <CategoryIcon icon={c.icon} size={small ? 32 : undefined} />
@@ -198,16 +241,7 @@ function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: 
         <div className="my-1.5">
           <ProgressBar value={s} max={budget} />
         </div>
-        {fund && !c.budget ? (
-          <Amounts over={rem < 0} left={rem < 0 ? `${fmt(-rem)} short` : `${fmt(rem)} left`} used={`${fmt(s)} spent`} />
-        ) : (
-          <Amounts over={rem < 0} left={rem < 0 ? `${fmt(-rem)} over` : `${fmt(rem)} left`} used={`${fmt(s)} / ${fmt(budget)}`} />
-        )}
-        {fund && c.budget ? (
-          <span className={`block text-xs tabular-nums ${line.fundLeft! < 0 ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
-            {fmt(line.fundLeft!)} in {fund.name} fund
-          </span>
-        ) : null}
+        <Amounts rows={topUp > 0 ? [...rows, { label: 'Top up to spend it', value: fmt(topUp), amber: true }] : rows} />
       </div>
     </button>
   )
@@ -215,6 +249,7 @@ function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: 
 
 function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Category; line?: BudgetLine } | null; saved?: Category; currency: string; onClose: () => void }) {
   const c = editing?.c
+  const [reminders, setReminders] = useState(false)
   const fund = editing?.line?.fund
   const dueDay = saved?.dueDay
   const pickDay = (day?: number) => {
@@ -231,8 +266,12 @@ function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Cate
             <Switch label="Show on Home" on={!!saved?.onHome} onChange={(on) => db.categories.update(c.id, { onHome: on })} />
           </div>}
           <div className="flex items-center justify-between gap-3">
-            <span className="text-sm font-medium">Due every month on</span>
-            <div className="w-32 shrink-0"><DayPicker title="Due every month on" value={dueDay} onChange={pickDay} none="No due date" /></div>
+            <span className="text-sm font-medium">Months</span>
+            <div className="w-40 shrink-0"><MonthsPicker title="Which months?" value={saved?.months} onChange={(months) => db.categories.update(c.id, { months })} /></div>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-medium">Due day</span>
+            <div className="w-40 shrink-0"><DayPicker title="Due day" value={dueDay} onChange={pickDay} none="No due date" /></div>
           </div>
           {dueDay && calendarState().on && (
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -240,20 +279,14 @@ function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Cate
             </p>
           )}
           {dueDay && !calendarState().on && (
-            <div>
-              <p className="mb-1.5 text-sm font-medium">Add to Google Calendar</p>
-              <div className="grid grid-cols-2 gap-2">
-                {REMIND_DAYS.map((n) => (
-                  <a key={n} href={calendarLink(c, dueDay, n)} target="_blank" rel="noreferrer" className={`${btnSecondary} !px-2 !py-2 text-sm`}>
-                    <CalendarPlus size={16} /> {n === 0 ? 'Due day' : n === 1 ? '1 day before' : `${n} days before`}
-                  </a>
-                ))}
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm font-medium">Reminders</span>
+              <div className="w-40 shrink-0">
+                <button type="button" onClick={() => setReminders(true)} className={`${inputCls} flex items-center gap-2 text-left`}>
+                  <span className="min-w-0 flex-1 truncate">Calendar</span>
+                  <CalendarPlus size={18} className="shrink-0 text-slate-400" />
+                </button>
               </div>
-              <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                Tap one, then Save. Or{' '}
-                <button type="button" onClick={() => navigate('/settings/sync')} className="font-semibold text-accent">connect Google Calendar</button>{' '}
-                to add them all.
-              </p>
             </div>
           )}
         </div>
@@ -261,12 +294,27 @@ function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Cate
       {c && fund && (
         <div className="mb-4 space-y-1 text-sm">
           <p>
-            Paid from the <b>{fund.name}</b> fund, which has <b className="tabular-nums">{formatMoney(editing!.line!.fundLeft!, currency)}</b>.{' '}
+            Paid from <b>{fundName(fund.name)}</b>, which has <b className="tabular-nums">{formatMoney(editing!.line!.fundLeft!, currency)}</b>.{' '}
             <button type="button" onClick={() => navigate(`/accounts/${fund.id}`)} className="font-semibold text-accent">Open fund</button>
           </p>
           <p className="text-slate-500 dark:text-slate-400">What you don't spend stays in the fund. Top it up with a <b>Transfer</b>.</p>
         </div>
       )}
+      <Sheet open={reminders && !!c && !!dueDay} onClose={() => setReminders(false)} title="Add to Google Calendar">
+        <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">Tap one, then Save in Google Calendar. Each repeats every month it's due.</p>
+        <div className="grid grid-cols-2 gap-2">
+          {c && dueDay && REMIND_DAYS.map((n) => (
+            <a key={n} href={calendarLink(saved ?? c, dueDay, n)} target="_blank" rel="noreferrer" className={`${btnSecondary} !px-2 !py-2 text-sm`}>
+              <CalendarPlus size={16} /> {n === 0 ? 'Due day' : n === 1 ? '1 day before' : `${n} days before`}
+            </a>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+          Or{' '}
+          <button type="button" onClick={() => navigate('/settings/sync')} className="font-semibold text-accent">connect Google Calendar</button>{' '}
+          to add them all, and stop them once it's paid.
+        </p>
+      </Sheet>
       {c && <BudgetForm key={c.id} category={saved ?? c} currency={currency} onClose={onClose} />}
     </Sheet>
   )
@@ -291,7 +339,7 @@ function BudgetForm({ category, currency, onClose }: { category: Category; curre
         <span className="mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300">Monthly budget</span>
         <div className="relative">
           <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-slate-500">{currencySymbol(currency)}</span>
-          <input autoFocus inputMode="decimal" value={value} onChange={(e) => { setValue(e.target.value); setError('') }} placeholder="0.00" className={`${inputCls} pl-10 text-lg tabular-nums`} />
+          <input inputMode="decimal" value={value} onChange={(e) => { setValue(e.target.value); setError('') }} placeholder="0.00" className={`${inputCls} pl-10 text-lg tabular-nums`} />
         </div>
         {error && <span className="mt-1 block text-sm text-rose-600">{error}</span>}
       </label>

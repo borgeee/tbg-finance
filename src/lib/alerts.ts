@@ -1,4 +1,4 @@
-import { withFullNames } from './categories'
+import { inMonth, withFullNames } from './categories'
 import { useSyncExternalStore } from 'react'
 import { db } from './db'
 import { dueLabel, loadDueSoon, REMIND_DAYS } from './due'
@@ -89,7 +89,7 @@ export async function checkBudgetAlerts() {
   const fmt = (c: number) => formatMoney(c, currency)
 
   for (const c of withFullNames(categories)) {
-    if (c.kind !== 'expense' || c.archived || !c.budget) continue
+    if (c.kind !== 'expense' || c.archived || !c.budget || !inMonth(c, month)) continue
     const s = spent.get(c.id) ?? 0
     const level = s >= c.budget ? 100 : s >= c.budget * 0.8 ? 80 : 0
     if (!level || sent.has(`${c.id}:${level}`)) continue

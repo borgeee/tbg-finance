@@ -32,6 +32,8 @@ export interface Category extends Synced {
   dueDay?: number
   /** Latest due date already settled (YYYY-MM-DD), when marked paid by hand. */
   duePaid?: string
+  /** Months (1-12) its budget and due date apply in, e.g. [10, 11, 12]. Every month when unset. */
+  months?: number[]
 }
 
 export interface Account extends Synced {

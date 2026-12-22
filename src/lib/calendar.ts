@@ -7,8 +7,8 @@
  * Runs at the end of each sync. Everything is worked out from the app's data, so running it twice is harmless.
  */
 import { db, type Category } from './db'
-import { addDays, shiftMonth, today } from './dates'
-import { dueDateIn, isSettled, ordinal, REMIND_DAYS } from './due'
+import { addDays, today } from './dates'
+import { isSettled, nextDue, ordinal, REMIND_DAYS } from './due'
 import { GoogleError, googleApi, hasCalendarAccess } from './google'
 
 const API = 'https://www.googleapis.com/calendar/v3/calendars'
@@ -85,8 +85,9 @@ export const eventId = (uid: string) => `tbg${[...new TextEncoder().encode(uid)]
 
 function eventFor(c: Category, sig: string) {
   const day = c.dueDay!
-  const month = today().slice(0, 7)
-  const start = dueDateIn(month, day) >= today() ? dueDateIn(month, day) : dueDateIn(shiftMonth(month, 1), day)
+  const start = nextDue(c)
+  // Only in some months (e.g. Oct – Dec): repeat in those.
+  const months = c.months?.length && c.months.length < 12 ? `;BYMONTH=${[...c.months].sort((a, b) => a - b).join(',')}` : ''
   // The 29th–31st fall on the last day of shorter months, as in the app.
   const days = Array.from({ length: Math.max(day - 27, 1) }, (_, i) => day - i).reverse()
   return {
@@ -96,7 +97,7 @@ function eventFor(c: Category, sig: string) {
     description: 'From TBG Finance. Mark it paid or record the expense in the app to stop this month’s reminders.',
     start: { dateTime: `${start}T09:00:00`, timeZone: timeZone() },
     end: { dateTime: `${start}T09:15:00`, timeZone: timeZone() },
-    recurrence: [`RRULE:FREQ=MONTHLY;BYMONTHDAY=${days.join(',')}${days.length > 1 ? ';BYSETPOS=-1' : ''}`],
+    recurrence: [`RRULE:FREQ=MONTHLY;BYMONTHDAY=${days.join(',')}${days.length > 1 ? ';BYSETPOS=-1' : ''}${months}`],
     transparency: 'transparent',
     reminders: { useDefault: false, overrides: REMIND_DAYS.map((d) => ({ method: 'popup', minutes: d * 24 * 60 })) },
     extendedProperties: { private: { app: 'tbg', sig, cleared: '' } },
@@ -122,7 +123,7 @@ export async function syncCalendar() {
   for (const c of categories) {
     if (!c.dueDay || c.archived || !c.uid) continue
     const id = eventId(c.uid)
-    const sig = `1|${c.icon}|${c.name}|${c.dueDay}`
+    const sig = `1|${c.icon}|${c.name}|${c.dueDay}${c.months?.length && c.months.length < 12 ? `|${[...c.months].sort((a, b) => a - b)}` : ''}`
     let cleared = ours.get(id)?.extendedProperties?.private?.cleared ?? ''
     if (ours.get(id)?.extendedProperties?.private?.sig !== sig) {
       const event = eventFor(c, sig)
@@ -140,8 +141,7 @@ export async function syncCalendar() {
     ours.delete(id)
 
     // The next due date: stop its reminders once paid, or bring them back if that payment was removed.
-    const month = now.slice(0, 7)
-    const next = dueDateIn(month, c.dueDay) >= now ? dueDateIn(month, c.dueDay) : dueDateIn(shiftMonth(month, 1), c.dueDay)
+    const next = nextDue(c, now)
     const paid = isSettled(c, next, { categories, accounts, txs }, now)
     if (paid === (cleared === next)) continue
     const from = new Date(`${next}T00:00:00`).toISOString()
