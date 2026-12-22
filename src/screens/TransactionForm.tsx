@@ -74,15 +74,15 @@ function Form({ existing, startType, payBack }: { existing?: Transaction; startT
     if (isTransfer && (toAccountId === undefined || toAccountId === accountId) && toChoices.length) setToAccountId(toChoices[0].id)
   }, [isTransfer, toAccountId, accountId, toChoices])
 
-  // What the From account has to give. When editing, this transfer itself is left out so it isn't counted twice.
+  // What the account (a transfer's From account) has now, and after this. When editing, this entry itself is left out so it isn't counted twice.
   const balances = useBalances()?.balances
-  const from = isTransfer ? accounts?.find((a) => a.id === accountId) : undefined
+  const from = accounts?.find((a) => a.id === accountId)
   const fromBalance = from && balances?.get(from.id)
   const available =
     from === undefined || fromBalance === undefined || (from.card && !from.limit)
       ? undefined
       : fromBalance + (from.card ? from.limit! : 0) - (existing && existing.date <= today() ? accountDelta(existing, from.id) : 0)
-  const after = available === undefined ? undefined : available - (parseAmount(amount) ?? 0)
+  const after = available === undefined ? undefined : available + (type === 'income' ? 1 : -1) * (parseAmount(amount) ?? 0)
 
   // Paying by card sets the same amount aside from a fund, to pay the card's bill with.
   const card = type === 'expense' ? accounts?.find((a) => a.id === accountId && a.card) : undefined
