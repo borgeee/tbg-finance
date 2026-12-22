@@ -257,7 +257,7 @@ function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: 
     ? []
     : g.short === 0
     ? [{ label: `Ready for ${g.dueLabel}`, value: fmt(g.amount) }]
-    : [{ label: `Goal for ${g.dueLabel}`, value: fmt(g.amount) }, g.months === 1 ? { label: 'Short this month', value: fmt(g.short), red: true } : { label: 'Put in each month', value: fmt(g.perMonth) }]
+    : [{ label: `Goal for ${g.dueLabel}`, value: fmt(g.amount) }, g.months === 0 ? { label: 'Short this month', value: fmt(g.short), red: true } : { label: 'Put in each month', value: fmt(g.perMonth) }]
   const rows: Row[] = !fund ? [...budgetRows(rem, s, budget, fmt), ...carried] : c.budget ? [...budgetRows(rem, s, budget, fmt), ...moved, ...carried, inFund, ...goal] : [inFund, { label: 'Spent', value: fmt(s) }, ...goal]
   return (
     <button onClick={onClick} className={`flex w-full items-center gap-3 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${small ? 'py-2.5' : 'py-3'}`}>

@@ -30,17 +30,18 @@ export interface GoalState {
   saved: number
   /** What's still needed (0 when it's ready). */
   short: number
-  /** What to put in each month until it's due, the due month included; 0 when it's ready. */
+  /** What to put in each month from next month until it's due, the due month included; 0 when it's ready. */
   perMonth: number
-  /** Months to go, the due month included. */
+  /** Top-ups left before it's due: the months after this one, up to and including the due month (0 when it's due this month). */
   months: number
 }
 
 /** How a fund is doing on its goal: what's in the fund against what's due, and what to put in each month to be ready. */
 export function goalState(goal: NonNullable<Category['goal']>, saved: number, now = today()): GoalState {
   const due = goalDue(goal, now)
-  const months = monthsApart(now.slice(0, 7), due) + 1
+  // This month's top-up is usually in already, so what's missing is spread over the months after it.
+  const months = monthsApart(now.slice(0, 7), due)
   const short = Math.max(goal.amount - Math.max(saved, 0), 0)
-  const dueLabel = `${monthName(Number(due.slice(5, 7)))}${months > 12 ? ` ${due.slice(0, 4)}` : ''}`
-  return { amount: goal.amount, due, dueLabel, saved, short, perMonth: Math.ceil(short / months), months }
+  const dueLabel = `${monthName(Number(due.slice(5, 7)))}${months >= 12 ? ` ${due.slice(0, 4)}` : ''}`
+  return { amount: goal.amount, due, dueLabel, saved, short, perMonth: Math.ceil(short / Math.max(months, 1)), months }
 }
