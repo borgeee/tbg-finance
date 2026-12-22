@@ -52,15 +52,19 @@ export const fundFor = (accounts: Account[] | undefined, categoryId: number) =>
 export interface BudgetLine {
   c: Category
   spent: number
-  /** What was available this month: the budget, or for a linked fund, spent + what's still in the fund. */
+  /** The monthly budget; for a fund without one, spent + what's still in the fund. */
   budget: number
+  /** What's left of the budget this month (below zero when over it). */
   left: number
   fund?: Account
+  /** What's in the fund now, leftovers from past months included. */
+  fundLeft?: number
 }
 
 /**
  * Budget lines for expense categories: ones with a monthly budget, and ones paid from a linked fund.
- * A linked fund rolls over by itself: whatever is still in it is what's left.
+ * A linked fund rolls over by itself. With a monthly budget too, the month is measured against the budget,
+ * so going over shows even while the fund still covers it; without one, what's in the fund is what's left.
  */
 export function budgetLines(categories: Category[], spentBy: Map<number, number>, accounts: Account[], balances: Map<number, number>): BudgetLine[] {
   const lines: BudgetLine[] = []
@@ -69,8 +73,9 @@ export function budgetLines(categories: Category[], spentBy: Map<number, number>
     const spent = spentBy.get(c.id) ?? 0
     const fund = fundFor(accounts, c.id)
     if (fund) {
-      const left = balances.get(fund.id) ?? 0
-      lines.push({ c, spent, budget: Math.max(spent + left, 0), left, fund })
+      const fundLeft = balances.get(fund.id) ?? 0
+      if (c.budget) lines.push({ c, spent, budget: c.budget, left: c.budget - spent, fund, fundLeft })
+      else lines.push({ c, spent, budget: Math.max(spent + fundLeft, 0), left: fundLeft, fund, fundLeft })
     } else if (c.budget) lines.push({ c, spent, budget: c.budget, left: c.budget - spent })
   }
   return lines

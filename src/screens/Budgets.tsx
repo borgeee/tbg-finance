@@ -187,7 +187,7 @@ function Amounts({ left, used, over }: { left: string; used: string; over: boole
   )
 }
 
-/** One budget: spent against its amount, or against what's in its fund. */
+/** One budget: spent against its amount (or, for a fund without one, against what's in the fund), and what the fund holds. */
 function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: string; fmt: (c: number) => string; small?: boolean; onClick: () => void }) {
   const { c, spent: s, budget, left: rem, fund } = line
   return (
@@ -198,7 +198,16 @@ function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: 
         <div className="my-1.5">
           <ProgressBar value={s} max={budget} />
         </div>
-        <Amounts over={rem < 0} left={rem < 0 ? `${fmt(-rem)} ${fund ? 'short' : 'over'}` : `${fmt(rem)} left`} used={fund ? `${fmt(s)} spent` : `${fmt(s)} / ${fmt(budget)}`} />
+        {fund && !c.budget ? (
+          <Amounts over={rem < 0} left={rem < 0 ? `${fmt(-rem)} short` : `${fmt(rem)} left`} used={`${fmt(s)} spent`} />
+        ) : (
+          <Amounts over={rem < 0} left={rem < 0 ? `${fmt(-rem)} over` : `${fmt(rem)} left`} used={`${fmt(s)} / ${fmt(budget)}`} />
+        )}
+        {fund && c.budget ? (
+          <span className={`block text-xs tabular-nums ${line.fundLeft! < 0 ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
+            {fmt(line.fundLeft!)} in {fund.name} fund
+          </span>
+        ) : null}
       </div>
     </button>
   )
@@ -249,22 +258,16 @@ function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Cate
           )}
         </div>
       )}
-      {c && fund ? (
-        <div className="space-y-4 text-sm">
+      {c && fund && (
+        <div className="mb-4 space-y-1 text-sm">
           <p>
-            Paid from <b>{fund.name}</b>, which has <b className="tabular-nums">{formatMoney(editing!.line!.left, currency)}</b>.
+            Paid from the <b>{fund.name}</b> fund, which has <b className="tabular-nums">{formatMoney(editing!.line!.fundLeft!, currency)}</b>.{' '}
+            <button type="button" onClick={() => navigate(`/accounts/${fund.id}`)} className="font-semibold text-accent">Open fund</button>
           </p>
-          <p className="text-slate-500 dark:text-slate-400">
-            What's in the fund is what's left to spend, and anything you don't spend stays for next month. To top it up, add a <b>Transfer</b> into {fund.name}.
-          </p>
-          <div className="flex gap-2">
-            <button type="button" onClick={() => navigate('/settings/accounts')} className={`${btnSecondary} flex-1`}>Change fund</button>
-            <button type="button" onClick={() => navigate(`/accounts/${fund.id}`)} className={`${btnPrimary} flex-1`}>Open fund</button>
-          </div>
+          <p className="text-slate-500 dark:text-slate-400">What you don't spend stays in the fund. Top it up with a <b>Transfer</b>.</p>
         </div>
-      ) : (
-        c && <BudgetForm key={c.id} category={c} currency={currency} onClose={onClose} />
       )}
+      {c && <BudgetForm key={c.id} category={saved ?? c} currency={currency} onClose={onClose} />}
     </Sheet>
   )
 }
@@ -285,7 +288,7 @@ function BudgetForm({ category, currency, onClose }: { category: Category; curre
   return (
     <form onSubmit={(e) => { e.preventDefault(); save() }} className="space-y-4">
       <label className="block">
-        <span className="mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300">Monthly limit</span>
+        <span className="mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300">Monthly budget</span>
         <div className="relative">
           <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-slate-500">{currencySymbol(currency)}</span>
           <input autoFocus inputMode="decimal" value={value} onChange={(e) => { setValue(e.target.value); setError('') }} placeholder="0.00" className={`${inputCls} pl-10 text-lg tabular-nums`} />

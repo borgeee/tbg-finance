@@ -10,6 +10,7 @@ import { useCurrency } from '../lib/settings'
 import { SortableList } from '../components/SortableList'
 import { nextOrder, reorderCategories } from '../lib/reorder'
 import { groupCategories } from '../lib/categories'
+import { showToast } from '../lib/toast'
 
 export const COLORS = ['#10b981', '#14b8a6', '#0ea5e9', '#6366f1', '#8b5cf6', '#d946ef', '#ec4899', '#f43f5e', '#ef4444', '#f97316', '#eab308', '#64748b']
 
@@ -128,43 +129,23 @@ function CategoryForm({ draft, categories, currency, nextOrder, onAddSub, onClos
   const [name, setName] = useState(draft.name ?? '')
   const [icon, setIcon] = useState(draft.icon ?? '🏷️')
   const [error, setError] = useState('')
-  /** Adding the first subcategory to a category that has a budget: ask what that budget is for. */
-  const [asking, setAsking] = useState(false)
-  const askAboutBudget = !draft.id && !!parent?.budget && parent.kind === 'expense' && !categories.some((c) => c.parentId === parent.id && !c.archived)
+  /** Adding the first subcategory to a category that has a budget: budgets go on subcategories, so it moves there. */
+  const moveBudget = !draft.id && !!parent?.budget && parent.kind === 'expense' && !categories.some((c) => c.parentId === parent.id && !c.archived)
   const used = useLiveQuery(() => (draft.id ? db.transactions.where('categoryId').equals(draft.id).count() : 0), [draft.id]) ?? 0
 
-  const save = async (budget?: 'move' | 'remove') => {
+  const save = async () => {
     if (!name.trim()) return setError('Give it a name.')
-    if (askAboutBudget && !budget) return setAsking(true)
     const data = { name: name.trim(), icon: icon.trim() || '🏷️', color: draft.color ?? COLORS[0] }
     if (draft.id) await db.categories.update(draft.id, data)
     else {
-      const moved = budget === 'move' && parent?.budget ? { budget: parent.budget } : {}
+      const moved = moveBudget ? { budget: parent!.budget } : {}
       await db.categories.add({ ...data, ...moved, kind: draft.kind, order: nextOrder, ...(parent ? { parentId: parent.id } : {}) })
-      if (parent && budget) await db.categories.update(parent.id, { budget: undefined })
+      if (moveBudget) {
+        await db.categories.update(parent!.id, { budget: undefined })
+        showToast(`${parent!.name}'s ${formatMoney(parent!.budget!, currency)} monthly budget is now on ${data.name}. Change it in Budgets.`, 'info', 7000)
+      }
     }
     onClose()
-  }
-
-  if (asking && parent?.budget) {
-    const amt = formatMoney(parent.budget, currency)
-    const choice = 'flex w-full flex-col items-start gap-0.5 rounded-xl px-3 py-2.5 text-left ring-1 ring-slate-200 hover:bg-slate-50 dark:ring-slate-700 dark:hover:bg-slate-800/50'
-    return (
-      <div className="space-y-3">
-        <p className="text-sm">
-          {parent.icon} <b>{parent.name}</b> has a {amt} monthly budget. Budgets go on subcategories, so what should happen to it?
-        </p>
-        <button type="button" onClick={() => save('move')} className={choice}>
-          <span className="font-medium">Move it to {name.trim()}</span>
-          <span className="text-xs text-slate-500 dark:text-slate-400">{name.trim()} gets the {amt}; {parent.name} has none of its own.</span>
-        </button>
-        <button type="button" onClick={() => save('remove')} className={choice}>
-          <span className="font-medium">Remove it</span>
-          <span className="text-xs text-slate-500 dark:text-slate-400">Set budgets on each subcategory instead.</span>
-        </button>
-        <button type="button" onClick={() => setAsking(false)} className={`${btnSecondary} w-full`}>Back</button>
-      </div>
-    )
   }
 
   const remove = async () => {

@@ -80,9 +80,8 @@ export async function checkBudgetAlerts() {
   if (!alertsEnabled()) return
   const month = currentMonth()
   const [from, to] = monthRange(month)
-  const [categories, accounts, txs] = await Promise.all([db.categories.toArray(), db.accounts.toArray(), db.transactions.where('date').between(from, to, true, true).toArray()])
-  // Categories paid from a fund roll over, so a monthly limit doesn't apply to them.
-  const linked = new Set(accounts.filter((a) => a.parentId !== undefined && !a.archived && a.categoryId !== undefined).map((a) => a.categoryId!))
+  // A category paid from a fund is checked against its monthly budget too, even while the fund still covers it.
+  const [categories, txs] = await Promise.all([db.categories.toArray(), db.transactions.where('date').between(from, to, true, true).toArray()])
   const spent = spendByCategory(txs)
   const key = `tbg.alerts.sent.${month}`
   const sent = new Set<string>(JSON.parse(localStorage.getItem(key) ?? '[]'))
@@ -90,7 +89,7 @@ export async function checkBudgetAlerts() {
   const fmt = (c: number) => formatMoney(c, currency)
 
   for (const c of withFullNames(categories)) {
-    if (c.kind !== 'expense' || c.archived || !c.budget || linked.has(c.id)) continue
+    if (c.kind !== 'expense' || c.archived || !c.budget) continue
     const s = spent.get(c.id) ?? 0
     const level = s >= c.budget ? 100 : s >= c.budget * 0.8 ? 80 : 0
     if (!level || sent.has(`${c.id}:${level}`)) continue
