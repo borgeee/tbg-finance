@@ -42,7 +42,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
   const spentBy = spendByCategory(txs)
   const allGroups = groupCategories(categories.filter((c) => c.kind === 'expense' && !c.archived))
   // Totals and main categories are for the whole month; a budget split in halves shows the half we're in.
-  const monthLines = budgetLines(categories, spentBy, bal.accounts, bal.balances, month)
+  const monthLines = budgetLines(categories, spentBy, bal.accounts, bal.balances, month, txs)
   const monthLineOf = new Map(monthLines.map((l) => [l.c.id, l]))
   const lines = inHalves(monthLines, allTxs ?? [], bal.accounts, month)
   const lineOf = new Map(lines.map((l) => [l.c.id, l]))
@@ -110,7 +110,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
                           <ChevronDown size={16} className={`shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                         </div>
                         <div className="my-1.5">
-                          <ProgressBar value={s} max={budget} />
+                          <ProgressBar value={budget - rem} max={budget} />
                         </div>
                         <Amounts rows={budgetRows(rem, s, budget, fmt)} />
                       </div>
@@ -215,7 +215,7 @@ function UnsetRow({ c, name, spent, fmt, small, onClick }: { c: Category; name: 
 /** "Grocery fund", but "Utility & Condo fund" as it is. */
 const fundName = (name: string) => (/\bfunds?$/i.test(name.trim()) ? name.trim() : `${name.trim()} fund`)
 
-type Row = { label: string; value: string; red?: boolean; amber?: boolean }
+type Row = { label: string; value: string; red?: boolean }
 
 /** "Budget left" (or "Over budget") and "Spent ₱x / ₱y". */
 const budgetRows = (left: number, spent: number, budget: number, fmt: (c: number) => string): Row[] => [
@@ -228,9 +228,9 @@ function Amounts({ rows }: { rows: Row[] }) {
   return (
     <span className="block space-y-0.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">
       {rows.map((r) => (
-        <span key={r.label} className={`flex justify-between gap-2 whitespace-nowrap ${r.red ? 'font-semibold text-rose-600 dark:text-rose-400' : r.amber ? 'font-medium text-amber-600 dark:text-amber-400' : ''}`}>
+        <span key={r.label} className={`flex justify-between gap-2 whitespace-nowrap ${r.red ? 'font-semibold text-rose-600 dark:text-rose-400' : ''}`}>
           <span>{r.label}</span>
-          <span className={r.red || r.amber ? '' : 'text-slate-700 dark:text-slate-200'}>{r.value}</span>
+          <span className={r.red ? '' : 'text-slate-700 dark:text-slate-200'}>{r.value}</span>
         </span>
       ))}
     </span>
@@ -239,15 +239,15 @@ function Amounts({ rows }: { rows: Row[] }) {
 
 /** One budget: spent against its amount (or, for a fund without one, against what's in the fund), and what the fund holds. */
 function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: string; fmt: (c: number) => string; small?: boolean; onClick: () => void }) {
-  const { c, spent: s, budget, left: rem, fund, fundLeft = 0, period, carry } = line
+  const { c, spent: s, budget, left: rem, fund, fundLeft = 0, period, carry, movedOut } = line
   const signed = (n: number) => (n < 0 ? `-${fmt(-n)}` : fmt(n))
   const inFund: Row = { label: 'In fund', value: signed(fundLeft), red: fundLeft < 0 }
   // Second half: what the first half left (or took, when it went over).
   // What earlier halves left over (or went over), already counted in this half's budget.
   const carried: Row[] = carry ? [{ label: carry < 0 ? 'Over before' : 'Carried over', value: carry < 0 ? `-${fmt(-carry)}` : `+${fmt(carry)}`, red: carry < 0 }] : []
-  const rows: Row[] = !fund ? [...budgetRows(rem, s, budget, fmt), ...carried] : c.budget ? [...budgetRows(rem, s, budget, fmt), ...carried, inFund] : [inFund, { label: 'Spent', value: fmt(s) }]
-  // There's budget left, but not that much money in the fund to spend it with.
-  const topUp = fund && c.budget && rem > 0 && fundLeft < rem ? rem - Math.max(fundLeft, 0) : 0
+  // Transferred out of the fund to another account: used up, like spending.
+  const moved: Row[] = movedOut ? [{ label: 'Moved out', value: fmt(movedOut) }] : []
+  const rows: Row[] = !fund ? [...budgetRows(rem, s, budget, fmt), ...carried] : c.budget ? [...budgetRows(rem, s, budget, fmt), ...moved, ...carried, inFund] : [inFund, { label: 'Spent', value: fmt(s) }]
   return (
     <button onClick={onClick} className={`flex w-full items-center gap-3 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${small ? 'py-2.5' : 'py-3'}`}>
       <CategoryIcon icon={c.icon} size={small ? 32 : undefined} />
@@ -257,9 +257,9 @@ function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: 
           {period && <span className="shrink-0 rounded-md bg-soft px-1.5 py-0.5 text-xs font-medium tabular-nums text-on-soft">{period}</span>}
         </span>
         <div className="my-1.5">
-          <ProgressBar value={s} max={budget} />
+          <ProgressBar value={c.budget ? budget - rem : s} max={budget} />
         </div>
-        <Amounts rows={topUp > 0 ? [...rows, { label: 'Top up to spend it', value: fmt(topUp), amber: true }] : rows} />
+        <Amounts rows={rows} />
       </div>
     </button>
   )

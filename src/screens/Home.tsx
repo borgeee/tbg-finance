@@ -60,12 +60,12 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const spent = sumOf(txs, 'expense') - freeSpent
   const expenseCount = spentTxs.length
   // Categories paid from a fund count what's in the fund as what's left (it rolls over).
-  const lines = budgetLines(categories, spentBy, bal.accounts, bal.balances, month)
+  const lines = budgetLines(categories, spentBy, bal.accounts, bal.balances, month, txs)
   // The budgets listed show the half we're in when split; the totals are for the whole month.
   const halfLineOf = new Map(inHalves(lines, allTxs ?? [], bal.accounts, month).map((l) => [l.c.id, l]))
   const totalBudget = lines.reduce((s, l) => s + l.budget, 0)
   const budgetSpent = lines.reduce((s, l) => s + l.spent, 0)
-  const left = totalBudget - budgetSpent
+  const left = lines.reduce((s, l) => s + l.left, 0)
   const daysLeft = daysLeftInMonth(month)
   const ratio = (l: (typeof lines)[number]) => (l.budget > 0 ? l.spent / l.budget : l.spent > 0 ? Infinity : 0)
   // The budgets switched on for Home, in the Budgets order. Until any are, the four closest to their limit.

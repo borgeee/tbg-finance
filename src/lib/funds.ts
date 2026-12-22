@@ -66,7 +66,13 @@ export interface BudgetLine {
   period?: string
   /** Split budgets: what earlier halves left over (below zero when they went over), already in `budget`. */
   carry?: number
+  /** Paid from a fund with a budget: what was transferred out of the fund this month (or half), taken off what's left. */
+  movedOut?: number
 }
+
+/** What was transferred out of a fund to another account in these transactions, from `from` to `to` (dates, inclusive). */
+export const movedOutOf = (fundId: number, txs: Transaction[], from = '', to = '9999') =>
+  txs.reduce((s, t) => (t.type === 'transfer' && t.accountId === fundId && t.toAccountId !== fundId && t.date >= from && t.date <= to ? s + t.amount : s), 0)
 
 /** Last day of the first half of a month. */
 export const HALF = 15
@@ -116,6 +122,7 @@ export function halfBudget(c: Category, txs: Transaction[], accounts: Account[],
   const spentIn = (k: string) => txs.reduce((s, t) => (t.type === 'expense' && t.categoryId === c.id && t.date <= now && halfOf(t.date) === k ? s + t.amount : s), 0)
   const fund = fundFor(accounts, c.id)
   let carry = 0
+  let movedOut = 0
   let plan = share(key)
   if (fund) {
     const into = (t: Transaction) => (t.type === 'transfer' && t.toAccountId === fund.id) || (t.type === 'income' && t.accountId === fund.id)
@@ -123,12 +130,13 @@ export function halfBudget(c: Category, txs: Transaction[], accounts: Account[],
     const early = topUps.filter((t) => t.date < start).reduce((s, t) => s + t.amount, 0)
     carry = (computeBalances(accounts, txs, addDays(start, -1)).get(fund.id) ?? 0) - early
     plan = Math.max(plan, topUps.reduce((s, t) => s + t.amount, 0))
+    movedOut = movedOutOf(fund.id, txs, start, now)
   } else {
     for (let k = splitStart(c, now), i = 0; k < key && i < 60; k = nextHalf(k), i++) if (inMonth(c, k.slice(0, 7))) carry += share(k) - spentIn(k)
   }
   const spent = spentIn(key)
   const budget = plan + carry
-  return { key, spent, carry, budget, left: budget - spent }
+  return { key, spent, carry, budget, left: budget - spent - movedOut, movedOut }
 }
 
 /**
@@ -140,7 +148,7 @@ export function inHalves(lines: BudgetLine[], txs: Transaction[], accounts: Acco
   return lines.map((l) => {
     if (l.c.split !== 'half' || !l.c.budget) return l
     const h = halfBudget(l.c, txs, accounts, now)
-    return { ...l, period: halfLabel(h.key), spent: h.spent, budget: Math.max(h.budget, 0), left: h.left, carry: h.carry }
+    return { ...l, period: halfLabel(h.key), spent: h.spent, budget: Math.max(h.budget, 0), left: h.left, carry: h.carry, movedOut: h.movedOut }
   })
 }
 
@@ -149,7 +157,7 @@ export function inHalves(lines: BudgetLine[], txs: Transaction[], accounts: Acco
  * A linked fund rolls over by itself. With a monthly budget too, the month is measured against the budget,
  * so going over shows even while the fund still covers it; without one, what's in the fund is what's left.
  */
-export function budgetLines(categories: Category[], spentBy: Map<number, number>, accounts: Account[], balances: Map<number, number>, month: string): BudgetLine[] {
+export function budgetLines(categories: Category[], spentBy: Map<number, number>, accounts: Account[], balances: Map<number, number>, month: string, monthTxs: Transaction[] = []): BudgetLine[] {
   const lines: BudgetLine[] = []
   for (const c of categories) {
     if (c.kind !== 'expense' || c.archived || !inMonth(c, month)) continue
@@ -157,7 +165,9 @@ export function budgetLines(categories: Category[], spentBy: Map<number, number>
     const fund = fundFor(accounts, c.id)
     if (fund) {
       const fundLeft = balances.get(fund.id) ?? 0
-      if (c.budget) lines.push({ c, spent, budget: c.budget, left: c.budget - spent, fund, fundLeft })
+      // Money moved out of the fund (e.g. what's left of a loan payment, sent to savings) is used up too.
+      const movedOut = c.budget ? movedOutOf(fund.id, monthTxs) : 0
+      if (c.budget) lines.push({ c, spent, budget: c.budget, left: c.budget - spent - movedOut, fund, fundLeft, movedOut })
       else lines.push({ c, spent, budget: Math.max(spent + fundLeft, 0), left: fundLeft, fund, fundLeft })
     } else if (c.budget) lines.push({ c, spent, budget: c.budget, left: c.budget - spent })
   }
