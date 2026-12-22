@@ -3,6 +3,7 @@ import { groupCategories, inMonth, monthsLabel, withFullNames } from '../lib/cat
 import { useState } from 'react'
 import { CalendarPlus, ChevronDown } from 'lucide-react'
 import { DayPicker, MonthsPicker } from '../components/DatePicker'
+import { Picker } from '../components/Picker'
 import { Card, CategoryIcon, Header, MonthPicker, ProgressBar, SectionTitle, Sheet, Switch, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import { db, type Category } from '../lib/db'
 import { spendByCategory, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
@@ -10,7 +11,7 @@ import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/m
 import { useCurrency } from '../lib/settings'
 import { SortableList } from '../components/SortableList'
 import { reorderCategories } from '../lib/reorder'
-import { budgetLines, fundFor, type BudgetLine } from '../lib/funds'
+import { HALF, budgetLines, fundFor, inHalves, type BudgetLine } from '../lib/funds'
 import { today } from '../lib/dates'
 import { calendarState } from '../lib/calendar'
 import { calendarLink, previousDue, REMIND_DAYS } from '../lib/due'
@@ -33,7 +34,10 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
 
   const spentBy = spendByCategory(txs)
   const allGroups = groupCategories(categories.filter((c) => c.kind === 'expense' && !c.archived))
-  const lines = budgetLines(categories, spentBy, bal.accounts, bal.balances, month)
+  // Totals and main categories are for the whole month; a budget split in halves shows the half we're in.
+  const monthLines = budgetLines(categories, spentBy, bal.accounts, bal.balances, month)
+  const monthLineOf = new Map(monthLines.map((l) => [l.c.id, l]))
+  const lines = inHalves(monthLines, spendByCategory(txs.filter((t) => t.date <= `${month}-${HALF}`)), month)
   const lineOf = new Map(lines.map((l) => [l.c.id, l]))
   const fullName = new Map(withFullNames(categories).map((c) => [c.id, c]))
   // Each main category with a budget of its own or on any of its subcategories, subcategories beneath.
@@ -53,8 +57,8 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
     .map((g) => ({ ...g, unset: (g.subs.length ? g.subs : [g.category]).filter((c) => !lineOf.has(c.id) && !off.has(c.id)) }))
     .filter((g) => g.unset.length > 0)
   const setBudget = (c: Category) => setEditing({ c: fullName.get(c.id) ?? c })
-  const total = lines.reduce((s, l) => s + l.budget, 0)
-  const totalSpent = lines.reduce((s, l) => s + l.spent, 0)
+  const total = monthLines.reduce((s, l) => s + l.budget, 0)
+  const totalSpent = monthLines.reduce((s, l) => s + l.spent, 0)
   const fmt = (c: number) => formatMoney(c, currency)
 
   return (
@@ -84,7 +88,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
                 const g = groupOf.get(c.id)!
                 // A category without subcategories: one row, as before.
                 if (g.subs.length === 0) return <LineRow line={g.own!} name={c.name} fmt={fmt} onClick={() => edit(g.own!)} />
-                const all = [...(g.own ? [g.own] : []), ...g.subLines]
+                const all = [...(g.own ? [g.own] : []), ...g.subLines].map((l) => monthLineOf.get(l.c.id)!)
                 const s = all.reduce((a, l) => a + l.spent, 0)
                 const budget = all.reduce((a, l) => a + l.budget, 0)
                 const rem = all.reduce((a, l) => a + l.left, 0)
@@ -228,16 +232,22 @@ function Amounts({ rows }: { rows: Row[] }) {
 
 /** One budget: spent against its amount (or, for a fund without one, against what's in the fund), and what the fund holds. */
 function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: string; fmt: (c: number) => string; small?: boolean; onClick: () => void }) {
-  const { c, spent: s, budget, left: rem, fund, fundLeft = 0 } = line
-  const inFund: Row = { label: 'In fund', value: fundLeft < 0 ? `-${fmt(-fundLeft)}` : fmt(fundLeft), red: fundLeft < 0 }
-  const rows: Row[] = !fund ? budgetRows(rem, s, budget, fmt) : c.budget ? [...budgetRows(rem, s, budget, fmt), inFund] : [inFund, { label: 'Spent', value: fmt(s) }]
+  const { c, spent: s, budget, left: rem, fund, fundLeft = 0, period, carry } = line
+  const signed = (n: number) => (n < 0 ? `-${fmt(-n)}` : fmt(n))
+  const inFund: Row = { label: 'In fund', value: signed(fundLeft), red: fundLeft < 0 }
+  // Second half: what the first half left (or took, when it went over).
+  const carried: Row[] = carry !== undefined ? [{ label: carry < 0 ? `Over in 1–${HALF}` : `From 1–${HALF}`, value: carry < 0 ? `-${fmt(-carry)}` : `+${fmt(carry)}`, red: carry < 0 }] : []
+  const rows: Row[] = !fund ? [...budgetRows(rem, s, budget, fmt), ...carried] : c.budget ? [...budgetRows(rem, s, budget, fmt), ...carried, inFund] : [inFund, { label: 'Spent', value: fmt(s) }]
   // There's budget left, but not that much money in the fund to spend it with.
   const topUp = fund && c.budget && rem > 0 && fundLeft < rem ? rem - Math.max(fundLeft, 0) : 0
   return (
     <button onClick={onClick} className={`flex w-full items-center gap-3 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${small ? 'py-2.5' : 'py-3'}`}>
       <CategoryIcon icon={c.icon} size={small ? 32 : undefined} />
       <div className="min-w-0 flex-1">
-        <span className={`block truncate font-medium ${small ? 'text-sm' : ''}`}>{name}</span>
+        <span className="flex items-center justify-between gap-2">
+          <span className={`min-w-0 truncate font-medium ${small ? 'text-sm' : ''}`}>{name}</span>
+          {period && <span className="shrink-0 rounded-md bg-soft px-1.5 py-0.5 text-xs font-medium tabular-nums text-on-soft">{period}</span>}
+        </span>
         <div className="my-1.5">
           <ProgressBar value={s} max={budget} />
         </div>
@@ -269,6 +279,22 @@ function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Cate
             <span className="text-sm font-medium">Months</span>
             <div className="w-40 shrink-0"><MonthsPicker title="Which months?" value={saved?.months} onChange={(months) => db.categories.update(c.id, { months })} /></div>
           </div>
+          {saved?.budget ? (
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm font-medium">Split</span>
+              <div className="w-40 shrink-0">
+                <Picker
+                  title="Split the budget"
+                  value={saved.split ?? 'month'}
+                  onChange={(v) => db.categories.update(c.id, { split: v === 'half' ? 'half' : undefined })}
+                  groups={[{ options: [
+                    { value: 'month', label: 'Whole month', note: `${formatMoney(saved.budget, currency)} for the month` },
+                    { value: 'half', label: 'Two halves', note: `${formatMoney(Math.floor(saved.budget / 2), currency)} each, leftovers carry over` },
+                  ] }]}
+                />
+              </div>
+            </div>
+          ) : null}
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm font-medium">Due day</span>
             <div className="w-40 shrink-0"><DayPicker title="Due day" value={dueDay} onChange={pickDay} none="No due date" /></div>

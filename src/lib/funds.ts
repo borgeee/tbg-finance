@@ -1,3 +1,4 @@
+import { today } from './dates'
 import { inMonth } from './categories'
 import type { Account, Category, Transaction } from './db'
 import { sortAccounts } from './reorder'
@@ -60,6 +61,38 @@ export interface BudgetLine {
   fund?: Account
   /** What's in the fund now, leftovers from past months included. */
   fundLeft?: number
+  /** For a budget split in halves, this month: which half ("1–15" or "16–31"). The amounts are then for that half. */
+  period?: string
+  /** Second half only: what was left from the first half (below zero when it went over), already in `budget`. */
+  carry?: number
+}
+
+/** Last day of the first half of a month. */
+export const HALF = 15
+
+/** A split budget's two halves: the first gets half (rounded down), the second the rest plus what the first didn't use. */
+export function halves(budget: number, firstSpent: number) {
+  const first = Math.floor(budget / 2)
+  return { first, carry: first - firstSpent, second: Math.max(budget - firstSpent, 0) }
+}
+
+/**
+ * Budget lines for the current month with split budgets narrowed to the half we're in. `firstSpent` is each
+ * category's spending from the 1st to the 15th. Other months are shown whole.
+ */
+export function inHalves(lines: BudgetLine[], firstSpent: Map<number, number>, month: string, now = today()): BudgetLine[] {
+  if (month !== now.slice(0, 7)) return lines
+  const second = Number(now.slice(8)) > HALF
+  const [y, m] = month.split('-').map(Number)
+  const last = new Date(y, m, 0).getDate()
+  return lines.map((l) => {
+    if (l.c.split !== 'half' || !l.c.budget) return l
+    const s1 = firstSpent.get(l.c.id) ?? 0
+    const h = halves(l.c.budget, s1)
+    if (!second) return { ...l, period: `1–${HALF}`, spent: s1, budget: h.first, left: h.first - s1 }
+    const s2 = l.spent - s1
+    return { ...l, period: `${HALF + 1}–${last}`, spent: s2, budget: h.second, left: l.c.budget - l.spent, carry: h.carry }
+  })
 }
 
 /**

@@ -12,7 +12,7 @@ import { hasUnsyncedChanges, isConnected, lastSyncAt, signInAgain, syncAgeLabel,
 import { useState } from 'react'
 import { addDays, currentMonth, daysLeftInMonth, dayLabel, today } from '../lib/dates'
 import { byId, sortTransactions, spendByCategory, sumOf, useAccounts, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
-import { budgetLines, paidFrom } from '../lib/funds'
+import { HALF, budgetLines, inHalves, paidFrom } from '../lib/funds'
 import { guiltFreeAccounts, guiltFreeAdded, guiltFreeExpenses } from '../lib/guiltFree'
 import { coveredByOthers, useLoans } from '../lib/payBack'
 import { formatMoney } from '../lib/money'
@@ -59,6 +59,8 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const expenseCount = spentTxs.length
   // Categories paid from a fund count what's in the fund as what's left (it rolls over).
   const lines = budgetLines(categories, spentBy, bal.accounts, bal.balances, month)
+  // The budgets listed show the half we're in when split; the totals are for the whole month.
+  const halfLineOf = new Map(inHalves(lines, spendByCategory(txs.filter((t) => t.date <= `${month}-${HALF}`)), month).map((l) => [l.c.id, l]))
   const totalBudget = lines.reduce((s, l) => s + l.budget, 0)
   const budgetSpent = lines.reduce((s, l) => s + l.spent, 0)
   const left = totalBudget - budgetSpent
@@ -69,7 +71,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const picked = groupCategories(categories)
     .flatMap((g) => [g.category, ...g.subs])
     .flatMap((c) => (c.onHome && lineOf.has(c.id) ? [lineOf.get(c.id)!] : []))
-  const watch = picked.length > 0 ? picked : [...lines].sort((a, b) => ratio(b) - ratio(a)).slice(0, 4)
+  const watch = (picked.length > 0 ? picked : [...lines].sort((a, b) => ratio(b) - ratio(a)).slice(0, 4)).map((l) => halfLineOf.get(l.c.id) ?? l)
   const recent = sortTransactions(txs).slice(0, 6)
   const fmt = (c: number) => formatMoney(c, currency)
 
@@ -188,7 +190,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
               Budgets
             </SectionTitle>
             <Card className="divide-y divide-slate-100 dark:divide-slate-800">
-              {watch.map(({ c, spent: s, budget, left: rem, fund }) => {
+              {watch.map(({ c, spent: s, budget, left: rem, fund, period }) => {
                 return (
                   <div key={c.id} className="flex items-center gap-3 px-4 py-3">
                     <CategoryIcon icon={c.icon} size={36} />
@@ -196,7 +198,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
                       <div className="mb-1.5 flex justify-between gap-2 text-sm">
                         <span className="truncate font-medium">{c.name}</span>
                         <span className={`shrink-0 tabular-nums ${rem < 0 ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
-                          {rem < 0 ? `${fmt(-rem)} ${fund ? 'short' : 'over'}` : `${fmt(rem)} left`}
+                          {rem < 0 ? `${fmt(-rem)} ${fund && !c.budget ? 'short' : 'over'}` : `${fmt(rem)} left`}{period ? ` · ${period}` : ''}
                         </span>
                       </div>
                       <ProgressBar value={s} max={budget} />

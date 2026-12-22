@@ -34,6 +34,8 @@ export interface Category extends Synced {
   duePaid?: string
   /** Months (1-12) its budget and due date apply in, e.g. [10, 11, 12]. Every month when unset. */
   months?: number[]
+  /** 'half': its monthly budget is shared between the 1st–15th and the 16th–end, leftovers carried into the second half. */
+  split?: 'half'
 }
 
 export interface Account extends Synced {

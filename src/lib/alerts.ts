@@ -2,9 +2,10 @@ import { inMonth, withFullNames } from './categories'
 import { useSyncExternalStore } from 'react'
 import { db } from './db'
 import { dueLabel, loadDueSoon, REMIND_DAYS } from './due'
-import { currentMonth, monthRange } from './dates'
+import { currentMonth, monthRange, today } from './dates'
 import { spendByCategory } from './hooks'
 import { formatMoney } from './money'
+import { HALF, halves } from './funds'
 import { getCurrency } from './settings'
 import { showToast } from './toast'
 
@@ -83,6 +84,8 @@ export async function checkBudgetAlerts() {
   // A category paid from a fund is checked against its monthly budget too, even while the fund still covers it.
   const [categories, txs] = await Promise.all([db.categories.toArray(), db.transactions.where('date').between(from, to, true, true).toArray()])
   const spent = spendByCategory(txs)
+  const firstSpent = spendByCategory(txs.filter((t) => t.date <= `${month}-${HALF}`))
+  const second = Number(today().slice(8)) > HALF
   const key = `tbg.alerts.sent.${month}`
   const sent = new Set<string>(JSON.parse(localStorage.getItem(key) ?? '[]'))
   const currency = getCurrency()
@@ -90,13 +93,20 @@ export async function checkBudgetAlerts() {
 
   for (const c of withFullNames(categories)) {
     if (c.kind !== 'expense' || c.archived || !c.budget || !inMonth(c, month)) continue
-    const s = spent.get(c.id) ?? 0
-    const level = s >= c.budget ? 100 : s >= c.budget * 0.8 ? 80 : 0
-    if (!level || sent.has(`${c.id}:${level}`)) continue
-    sent.add(`${c.id}:80`)
-    if (level === 100) sent.add(`${c.id}:100`)
-    const title = level === 100 ? `${c.icon} ${c.name} is over budget` : `${c.icon} ${c.name} is at ${Math.round((s / c.budget) * 100)}% of its budget`
-    const body = level === 100 ? `${fmt(s)} spent of ${fmt(c.budget)} this month (${fmt(s - c.budget)} over).` : `${fmt(c.budget - s)} left of ${fmt(c.budget)} this month.`
+    // A budget split in halves is checked against the half we're in, each half alerting once.
+    const split = c.split === 'half'
+    const s1 = firstSpent.get(c.id) ?? 0
+    const h = halves(c.budget, s1)
+    const s = !split ? (spent.get(c.id) ?? 0) : second ? (spent.get(c.id) ?? 0) - s1 : s1
+    const limit = !split ? c.budget : second ? h.second : h.first
+    const id = !split ? `${c.id}` : `${c.id}:${second ? 'b' : 'a'}`
+    const when = !split ? 'this month' : second ? `since the ${HALF + 1}th` : `from the 1st to the ${HALF}th`
+    const level = s > 0 && s >= limit ? 100 : s >= limit * 0.8 && s > 0 ? 80 : 0
+    if (!level || sent.has(`${id}:${level}`)) continue
+    sent.add(`${id}:80`)
+    if (level === 100) sent.add(`${id}:100`)
+    const title = level === 100 ? `${c.icon} ${c.name} is over budget` : `${c.icon} ${c.name} is at ${Math.round((s / limit) * 100)}% of its budget`
+    const body = level === 100 ? `${fmt(s)} spent of ${fmt(limit)} ${when} (${fmt(s - limit)} over).` : `${fmt(limit - s)} left of ${fmt(limit)} ${when}.`
     showToast(`${title}. ${body}`, level === 100 ? 'error' : 'warning', 7000)
     notifyPhone(title, body, `budget-${c.id}`).catch(() => {})
   }
