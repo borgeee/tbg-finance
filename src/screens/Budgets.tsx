@@ -14,6 +14,7 @@ import { SortableList } from '../components/SortableList'
 import { reorderCategories } from '../lib/reorder'
 import { HALF, budgetLines, fundFor, inHalves, splitStart, type BudgetLine } from '../lib/funds'
 import { today } from '../lib/dates'
+import { cardForBill } from '../lib/cards'
 import { calendarState } from '../lib/calendar'
 import { calendarLink, previousDue, REMIND_DAYS } from '../lib/due'
 import { navigate } from '../lib/router'
@@ -60,8 +61,10 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
     .filter((c) => (c.budget || fundFor(bal.accounts, c.id)) && !inMonth(c, month))
   const off = new Set(offMonth.map((c) => c.id))
   // The same grouping for what has no budget yet. With subcategories, budgets go on those, not on the main category.
+  // A card's bill category (e.g. Mcc) is left out: it only holds the bill's due date, and the card's payment fund covers it.
+  const cardBill = (c: Category) => !!cardForBill(bal.accounts, c.id) && !spentBy.get(c.id)
   const unbudgeted = allGroups
-    .map((g) => ({ ...g, unset: (g.subs.length ? g.subs : [g.category]).filter((c) => !lineOf.has(c.id) && !off.has(c.id)) }))
+    .map((g) => ({ ...g, unset: (g.subs.length ? g.subs : [g.category]).filter((c) => !lineOf.has(c.id) && !off.has(c.id) && !cardBill(c)) }))
     .filter((g) => g.unset.length > 0)
   const setBudget = (c: Category) => setEditing({ c: fullName.get(c.id) ?? c })
   const total = monthLines.reduce((s, l) => s + l.budget, 0)
