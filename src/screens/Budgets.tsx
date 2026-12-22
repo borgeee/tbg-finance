@@ -206,10 +206,10 @@ const fundName = (name: string) => (/\bfunds?$/i.test(name.trim()) ? name.trim()
 
 type Row = { label: string; value: string; red?: boolean; amber?: boolean }
 
-/** "Budget left" (or "Over budget") and "Spent ₱x of ₱y". */
+/** "Budget left" (or "Over budget") and "Spent ₱x / ₱y". */
 const budgetRows = (left: number, spent: number, budget: number, fmt: (c: number) => string): Row[] => [
   left < 0 ? { label: 'Over budget', value: fmt(-left), red: true } : { label: 'Budget left', value: fmt(left) },
-  { label: 'Spent', value: `${fmt(spent)} of ${fmt(budget)}` },
+  { label: 'Spent', value: `${fmt(spent)} / ${fmt(budget)}` },
 ]
 
 /** Labelled amounts below a budget's bar, the amounts lined up on the right. */
