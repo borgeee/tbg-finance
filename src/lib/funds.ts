@@ -66,7 +66,7 @@ export interface BudgetLine {
   period?: string
   /** Split budgets: what earlier halves left over (below zero when they went over), already in `budget`. */
   carry?: number
-  /** Paid from a fund with a budget: what was transferred out of the fund this month (or half), taken off what's left. */
+  /** A bill paid from a fund: what was transferred out of the fund after paying it this month (or half), taken off what's left. */
   movedOut?: number
 }
 
@@ -83,8 +83,23 @@ export const spentFor = (c: Category, fund: Account | undefined, txs: Transactio
   (fund ? txs.reduce((s, t) => (paidFromFundFor(c, fund.id, t) ? s + t.amount : s), 0) : 0)
 
 /** What was transferred out of a fund to another account in these transactions, from `from` to `to` (dates, inclusive). */
-export const movedOutOf = (fundId: number, txs: Transaction[], from = '', to = '9999') =>
+const movedOutOf = (fundId: number, txs: Transaction[], from = '', to = '9999') =>
   txs.reduce((s, t) => (t.type === 'transfer' && t.accountId === fundId && t.toAccountId !== fundId && t.date >= from && t.date <= to ? s + t.amount : s), 0)
+
+/**
+ * A bill (a budget with a due day) paid from its fund: what was moved out of the fund after it was paid this month, from
+ * `from` to `to`, e.g. what was left of a loan payment, sent to savings. It's used up. Before the bill is paid, or for a
+ * budget without a due day, moving money (say, to another bank) doesn't count.
+ */
+export function movedAfterPaid(c: Category, fund: Account, txs: Transaction[], from: string, to: string) {
+  if (!c.dueDay) return 0
+  const month = to.slice(0, 7)
+  const paid = txs
+    .filter((t) => t.date.startsWith(month) && t.date <= to && t.type === 'expense' && (t.categoryId === c.id || paidFromFundFor(c, fund.id, t)))
+    .map((t) => t.date)
+    .sort()[0]
+  return paid ? movedOutOf(fund.id, txs, paid > from ? paid : from, to) : 0
+}
 
 /** Last day of the first half of a month. */
 export const HALF = 15
@@ -142,7 +157,7 @@ export function halfBudget(c: Category, txs: Transaction[], accounts: Account[],
     const early = topUps.filter((t) => t.date < start).reduce((s, t) => s + t.amount, 0)
     carry = (computeBalances(accounts, txs, addDays(start, -1)).get(fund.id) ?? 0) - early
     plan = Math.max(plan, topUps.reduce((s, t) => s + t.amount, 0))
-    movedOut = movedOutOf(fund.id, txs, start, now)
+    movedOut = movedAfterPaid(c, fund, txs, start, now)
   } else {
     for (let k = splitStart(c, now), i = 0; k < key && i < 60; k = nextHalf(k), i++) if (inMonth(c, k.slice(0, 7))) carry += share(k) - spentIn(k)
   }
@@ -178,7 +193,7 @@ export function budgetLines(categories: Category[], spentBy: Map<number, number>
     if (fund) {
       const fundLeft = balances.get(fund.id) ?? 0
       // Money moved out of the fund (e.g. what's left of a loan payment, sent to savings) is used up too.
-      const movedOut = c.budget ? movedOutOf(fund.id, monthTxs) : 0
+      const movedOut = c.budget ? movedAfterPaid(c, fund, monthTxs, `${month}-01`, `${month}-31`) : 0
       if (c.budget) lines.push({ c, spent, budget: c.budget, left: c.budget - spent - movedOut, fund, fundLeft, movedOut })
       else lines.push({ c, spent, budget: Math.max(spent + fundLeft, 0), left: fundLeft, fund, fundLeft })
     } else if (c.budget) lines.push({ c, spent, budget: c.budget, left: c.budget - spent })
