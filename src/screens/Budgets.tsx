@@ -12,7 +12,7 @@ import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/m
 import { useCurrency } from '../lib/settings'
 import { SortableList } from '../components/SortableList'
 import { reorderCategories } from '../lib/reorder'
-import { budgetLines, fundFor, halfLabel, inHalves, splitStart, splitSince, type BudgetLine } from '../lib/funds'
+import { budgetLines, fundFor, halfLabel, halfOf, inHalves, prevHalf, splitStart, splitSince, type BudgetLine } from '../lib/funds'
 import { today } from '../lib/dates'
 import { calendarState } from '../lib/calendar'
 import { calendarLink, previousDue, REMIND_DAYS } from '../lib/due'
@@ -305,12 +305,29 @@ function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Cate
             </div>
           ) : null}
           {saved?.budget && saved.split === 'half' ? (
-            <div>
+            <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-sm font-medium">Left over before</span>
-                <div className="w-40 shrink-0"><CarryInput key={saved.id} category={saved} currency={currency} /></div>
+                <span className="text-sm font-medium">Start from</span>
+                <div className="w-40 shrink-0">
+                  <Picker
+                    title="Start carrying from"
+                    value={splitStart(saved)}
+                    onChange={(v) => db.categories.update(c.id, { splitFrom: v })}
+                    groups={[{ options: Array.from({ length: 6 }, (_, i) => i).reduce<string[]>((ks, i) => [...ks, i ? prevHalf(ks[i - 1]) : halfOf(today())], []).map((k, i) => ({
+                      value: k,
+                      label: halfLabel(k, true),
+                      note: i === 0 ? 'This half' : 'Leftovers from each half since then carry over',
+                    })) }]}
+                  />
+                </div>
               </div>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Added to {halfLabel(splitStart(saved), true)}. Leftovers carry on from there.</p>
+              <div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-sm font-medium">Left over before</span>
+                  <div className="w-40 shrink-0"><CarryInput key={saved.id} category={saved} currency={currency} /></div>
+                </div>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">What was left before {halfLabel(splitStart(saved), true)}. It's added to that half, and leftovers carry on from there.</p>
+              </div>
             </div>
           ) : null}
           <div className="flex items-center justify-between gap-3">
