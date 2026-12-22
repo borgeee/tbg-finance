@@ -98,11 +98,9 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
                 const g = groupOf.get(c.id)!
                 // A category without subcategories: one row, as before.
                 if (g.subs.length === 0) return <LineRow line={g.own!} name={c.name} fmt={fmt} onClick={() => edit(g.own!)} />
-                // The sum of the rows beneath it, so a budget split in halves counts its half (with carry-over), as its row shows.
+                // No combined amounts: each subcategory has its own budget and fund. Just how many, and how many are over.
                 const all = [...(g.own ? [g.own] : []), ...g.subLines]
-                const s = all.reduce((a, l) => a + l.spent, 0)
-                const budget = all.reduce((a, l) => a + l.budget, 0)
-                const rem = all.reduce((a, l) => a + l.left, 0)
+                const over = all.filter((l) => l.left < 0).length
                 const isOpen = open.has(c.id)
                 return (
                   <div>
@@ -113,10 +111,10 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
                           <span className="truncate font-medium">{c.name}</span>
                           <ChevronDown size={16} className={`shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                         </div>
-                        <div className="my-1.5">
-                          <ProgressBar value={budget - rem} max={budget} />
-                        </div>
-                        <Amounts rows={budgetRows(rem, s, budget, fmt)} />
+                        <span className="block text-xs text-slate-500 dark:text-slate-400">
+                          {all.length} {all.length === 1 ? 'budget' : 'budgets'}
+                          {over > 0 && <span className="font-semibold text-rose-600 dark:text-rose-400"> · {over} over</span>}
+                        </span>
                       </div>
                     </button>
                     {isOpen && (
