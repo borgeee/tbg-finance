@@ -34,6 +34,8 @@ export interface Category extends Synced {
   duePaid?: string
   /** Months (1-12) its budget and due date apply in, e.g. [10, 11, 12]. Every month when unset. */
   months?: number[]
+  /** Months (YYYY-MM) its budget and due date are skipped in, e.g. a school fee not renewed this month. */
+  skipped?: string[]
   /** 'half': its monthly budget is shared between the 1st–15th and the 16th–end, leftovers carried into the second half. */
   split?: 'half'
   /** Split budgets: the half leftovers carry over from ("2026-12-a" is Dec 1–15). The month it was split in when unset. */

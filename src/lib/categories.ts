@@ -36,7 +36,9 @@ export function inPickingOrder<T extends Category>(categories: T[]): T[] {
 }
 
 /** Whether a category's budget and due date apply in a month (YYYY-MM). */
-export const inMonth = (c: Pick<Category, 'months'>, month: string) => !c.months?.length || c.months.includes(Number(month.slice(5, 7)))
+/** Whether a budget (and due date) applies in a month (YYYY-MM, or a date in it): one of its months, and not skipped. */
+export const inMonth = (c: Pick<Category, 'months' | 'skipped'>, month: string) =>
+  (!c.months?.length || c.months.includes(Number(month.slice(5, 7)))) && !c.skipped?.includes(month.slice(0, 7))
 
 const MONTH_NAMES = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(undefined, { month: 'short' }))
 export const monthName = (n: number) => MONTH_NAMES[n - 1]

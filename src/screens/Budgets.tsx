@@ -1,5 +1,5 @@
 import { useRememberedSet } from '../lib/remember'
-import { groupCategories, inMonth, monthsLabel, withFullNames } from '../lib/categories'
+import { groupCategories, inMonth, monthName, monthsLabel, withFullNames } from '../lib/categories'
 import { useEffect, useState } from 'react'
 import { CalendarPlus, ChevronDown } from 'lucide-react'
 import { DayPicker, MonthsPicker } from '../components/DatePicker'
@@ -151,7 +151,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{c.name}</span>
                     <span className="block text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                      {monthsLabel(c.months)}{c.budget ? ` · ${fmt(c.budget)}` : ''}
+                      {c.skipped?.includes(month) ? `Skipped in ${monthName(Number(month.slice(5, 7)))}` : monthsLabel(c.months)}{c.budget ? ` · ${fmt(c.budget)}` : ''}
                     </span>
                   </span>
                 </button>
@@ -192,7 +192,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
         )}
       </div>
 
-      <BudgetSheet editing={editing} saved={categories.find((c) => c.id === editing?.c.id)} currency={currency} onClose={() => setEditing(null)} />
+      <BudgetSheet editing={editing} saved={categories.find((c) => c.id === editing?.c.id)} month={month} currency={currency} onClose={() => setEditing(null)} />
     </>
   )
 }
@@ -268,9 +268,10 @@ function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: 
   )
 }
 
-function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Category; line?: BudgetLine } | null; saved?: Category; currency: string; onClose: () => void }) {
+function BudgetSheet({ editing, saved, month, currency, onClose }: { editing: { c: Category; line?: BudgetLine } | null; saved?: Category; month: string; currency: string; onClose: () => void }) {
   const c = editing?.c
   const [reminders, setReminders] = useState(false)
+  const skipLabel = month === today().slice(0, 7) ? 'Skip this month' : `Skip ${monthName(Number(month.slice(5, 7)))}`
   const fund = editing?.line?.fund
   const dueDay = saved?.dueDay
   const pickDay = (day?: number) => {
@@ -286,6 +287,23 @@ function BudgetSheet({ editing, saved, currency, onClose }: { editing: { c: Cate
             <span className="text-sm font-medium">Show on Home</span>
             <Switch label="Show on Home" on={!!saved?.onHome} onChange={(on) => db.categories.update(c.id, { onHome: on })} />
           </div>}
+          {saved?.budget && (!saved.months?.length || saved.months.includes(Number(month.slice(5, 7)))) ? (
+            <div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm font-medium">{skipLabel}</span>
+                <Switch
+                  label={skipLabel}
+                  on={!!saved.skipped?.includes(month)}
+                  onChange={(on) => {
+                    // Months more than a year back are forgotten.
+                    const kept = (saved.skipped ?? []).filter((m) => m !== month && m >= `${Number(today().slice(0, 4)) - 1}${today().slice(4, 7)}`)
+                    db.categories.update(c.id, { skipped: on ? [...kept, month] : kept.length ? kept : undefined })
+                  }}
+                />
+              </div>
+              {saved.skipped?.includes(month) && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">No budget or bill this month. It's back by itself next month.</p>}
+            </div>
+          ) : null}
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm font-medium">Months</span>
             <div className="w-40 shrink-0"><MonthsPicker title="Which months?" value={saved?.months} onChange={(months) => db.categories.update(c.id, { months })} /></div>
