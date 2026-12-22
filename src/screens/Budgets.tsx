@@ -13,8 +13,9 @@ import { useCurrency } from '../lib/settings'
 import { SortableList } from '../components/SortableList'
 import { reorderCategories } from '../lib/reorder'
 import { HALF, budgetLines, fundFor, inHalves, splitStart, type BudgetLine } from '../lib/funds'
-import { today } from '../lib/dates'
+import { shiftMonth, today } from '../lib/dates'
 import { cardForBill } from '../lib/cards'
+import { GOAL_EVERY, goalState } from '../lib/goals'
 import { calendarState } from '../lib/calendar'
 import { calendarLink, previousDue, REMIND_DAYS } from '../lib/due'
 import { navigate } from '../lib/router'
@@ -250,7 +251,14 @@ function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: 
   const carried: Row[] = carry ? [{ label: carry < 0 ? 'Over before' : 'Carried over', value: carry < 0 ? `-${fmt(-carry)}` : `+${fmt(carry)}`, red: carry < 0 }] : []
   // Transferred out of the fund to another account: used up, like spending.
   const moved: Row[] = movedOut ? [{ label: 'Moved out', value: fmt(movedOut) }] : []
-  const rows: Row[] = !fund ? [...budgetRows(rem, s, budget, fmt), ...carried] : c.budget ? [...budgetRows(rem, s, budget, fmt), ...moved, ...carried, inFund] : [inFund, { label: 'Spent', value: fmt(s) }]
+  // A savings goal for the fund (what's in it counts, as In fund shows): what's due, and what to put in each month to be ready.
+  const g = fund && c.goal ? goalState(c.goal, fundLeft) : undefined
+  const goal: Row[] = !g
+    ? []
+    : g.short === 0
+    ? [{ label: `Ready for ${g.dueLabel}`, value: fmt(g.amount) }]
+    : [{ label: `Goal for ${g.dueLabel}`, value: fmt(g.amount) }, g.months === 1 ? { label: 'Short this month', value: fmt(g.short), red: true } : { label: 'Put in each month', value: fmt(g.perMonth) }]
+  const rows: Row[] = !fund ? [...budgetRows(rem, s, budget, fmt), ...carried] : c.budget ? [...budgetRows(rem, s, budget, fmt), ...moved, ...carried, inFund, ...goal] : [inFund, { label: 'Spent', value: fmt(s) }, ...goal]
   return (
     <button onClick={onClick} className={`flex w-full items-center gap-3 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${small ? 'py-2.5' : 'py-3'}`}>
       <CategoryIcon icon={c.icon} size={small ? 32 : undefined} />
@@ -351,6 +359,7 @@ function BudgetSheet({ editing, saved, month, currency, onClose }: { editing: { 
           )}
         </div>
       )}
+      {c && fund && saved && <GoalFields key={c.id} category={saved} currency={currency} />}
       {c && fund && (
         <div className="mb-4 space-y-1 text-sm">
           <p>
@@ -377,6 +386,55 @@ function BudgetSheet({ editing, saved, month, currency, onClose }: { editing: { 
       </Sheet>
       {c && <BudgetForm key={c.id} category={saved ?? c} currency={currency} onClose={onClose} />}
     </Sheet>
+  )
+}
+
+/** A fund's savings goal: how much is due, how often, and the month it's next due. Saved as you change it. */
+function GoalFields({ category, currency }: { category: Category; currency: string }) {
+  const goal = category.goal
+  const [value, setValue] = useState(goal ? centsToInput(goal.amount) : '')
+  const month = today().slice(0, 7)
+  const change = (v: string) => {
+    setValue(v)
+    const cents = v.trim() ? parseAmount(v) : 0
+    if (cents === null) return
+    if (!cents) return db.categories.update(category.id, { goal: undefined })
+    if (cents !== goal?.amount) db.categories.update(category.id, { goal: { every: 12, next: shiftMonth(month, 1), ...goal, amount: cents } })
+  }
+  const set = (patch: Partial<NonNullable<Category['goal']>>) => goal && db.categories.update(category.id, { goal: { ...goal, ...patch } })
+  const months = Array.from({ length: 12 }, (_, i) => shiftMonth(month, i))
+  return (
+    <div className="mb-4 space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm font-medium">Savings goal</span>
+        <div className="relative w-40 shrink-0">
+          <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-slate-500">{currencySymbol(currency)}</span>
+          <input inputMode="decimal" aria-label="Savings goal" value={value} onChange={(e) => change(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} placeholder="None" className={`${inputCls} pl-9 tabular-nums`} />
+        </div>
+      </div>
+      {goal && (
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-medium">Comes due</span>
+            <div className="w-40 shrink-0">
+              <Picker title="How often it's due" value={String(goal.every)} onChange={(v) => set({ every: Number(v) })} groups={[{ options: GOAL_EVERY.map((e) => ({ value: String(e.months), label: e.label })) }]} />
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-medium">Next due</span>
+            <div className="w-40 shrink-0">
+              <Picker
+                title="Next due"
+                value={goalState(goal, 0).due}
+                onChange={(v) => set({ next: v })}
+                groups={[{ options: months.map((m) => ({ value: m, label: `${monthName(Number(m.slice(5, 7)))} ${m.slice(0, 4)}` })) }]}
+              />
+            </div>
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400">What's in the fund counts toward it. After it's due, the next one starts by itself.</p>
+        </>
+      )}
+    </div>
   )
 }
 
