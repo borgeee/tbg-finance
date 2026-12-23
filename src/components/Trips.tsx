@@ -290,12 +290,6 @@ function TopUpForm({ trip, topUp, fund, bal, short, onClose }: { trip: Trip; top
   }
   return (
     <form onSubmit={(e) => { e.preventDefault(); save() }} className="space-y-3">
-      <AmountField label="Top-up amount" value={amount} onChange={(v) => { setAmount(v); setError('') }} />
-      {!topUp && short > 0 && cents !== short && (
-        <p className="text-right text-sm">
-          <button type="button" onClick={() => { setAmount(centsToInput(short)); setError('') }} className="font-semibold tabular-nums text-accent">Use {formatMoney(short, currency)} still to add</button>
-        </p>
-      )}
       {!topUp && <FieldRow label="From">
         <Picker
           title="From"
@@ -306,6 +300,12 @@ function TopUpForm({ trip, topUp, fund, bal, short, onClose }: { trip: Trip; top
       </FieldRow>}
       <FieldRow label="Date"><DatePicker value={date} onChange={setDate} /></FieldRow>
       <FieldRow label="Note"><input aria-label="Top-up note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={outside ? 'e.g. From Vicky' : 'Optional'} maxLength={40} className={inputCls} /></FieldRow>
+      <AmountField label="Top-up amount" value={amount} onChange={(v) => { setAmount(v); setError('') }} />
+      {!topUp && short > 0 && cents !== short && (
+        <p className="text-right text-sm">
+          <button type="button" onClick={() => { setAmount(centsToInput(short)); setError('') }} className="font-semibold tabular-nums text-accent">Use {formatMoney(short, currency)} still to add</button>
+        </p>
+      )}
       {from && (
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">

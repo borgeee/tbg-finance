@@ -20,7 +20,7 @@ import { DatePicker } from '../components/DatePicker'
 import { FieldRow, Picker, accountGroups } from '../components/Picker'
 import { AccountPicker, scrollToPicked } from '../components/AccountPicker'
 import { groupCategories } from '../lib/categories'
-import { tripChoices, tripDates, tripIcon, useTrips } from '../lib/trips'
+import { isPast, tripChoices, tripDates, tripIcon, useTrips } from '../lib/trips'
 
 /** A transfer that pays back what one account owes another, filled in from Home. */
 type PayBack = { from: number; to: number; amount: number }
@@ -56,8 +56,8 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
   const [owedPicked, setOwedPicked] = useState<number | null | undefined>(undefined)
   /** Transfers: whether it pays back what's owed, once switched by hand. */
   const [paysBackPicked, setPaysBackPicked] = useState<boolean | undefined>(undefined)
-  /** A top-up from one of your accounts: whether the fund is to pay it back. */
-  const [lent, setLent] = useState(existing?.type === 'transfer' && existing.owedBy !== undefined)
+  /** Transfers to a trip's fund: whether it's to pay the money back, once switched by hand. */
+  const [lentPicked, setLentPicked] = useState<boolean | undefined>(undefined)
   const [date, setDate] = useState(existing?.date ?? today())
   const [note, setNote] = useState(existing?.note ?? '')
   const [description, setDescription] = useState(existing?.description ?? '')
@@ -126,6 +126,11 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
   const owedNow = debt?.amount ?? 0
   // Another account's debt is only paid back if you say so: this may just be topping up the fund.
   const paysBack = !!debt && (paysBackPicked ?? (existing ? !!existing.payback : debt.by.id === askedFor || debt.by.id === accountId))
+
+  // Money moved to a trip's fund from another account is to be paid back, unless switched off (as in the trip's Top up fund).
+  const wasLent = existing?.type === 'transfer' && existing.owedBy !== undefined
+  const canLend = isTransfer && repeat === 'never' && !paysBack && !from?.card && (wasLent || !!trips?.some((t) => t.fundId === toAccountId && toAccountId !== undefined && !isPast(t)))
+  const lent = canLend && (lentPicked ?? (existing ? wasLent : true))
 
   const visibleCats = categories?.filter((c) => c.kind === type && (!c.archived || c.id === existing?.categoryId)) ?? []
   const catGroups = groupCategories(visibleCats)
@@ -378,13 +383,13 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
           </div>
         )}
 
-        {isTransfer && existing?.type === 'transfer' && existing.owedBy !== undefined && (
+        {canLend && (
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm font-medium">Pay back {nameOf(accountId)}</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">{lent ? `${nameOf(toAccountId)} owes it. It's in To pay back until it's paid.` : 'Not added to To pay back.'}</p>
             </div>
-            <Switch on={lent} onChange={setLent} label={`Pay back ${nameOf(accountId)}`} />
+            <Switch on={lent} onChange={setLentPicked} label={`Pay back ${nameOf(accountId)}`} />
           </div>
         )}
 

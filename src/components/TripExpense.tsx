@@ -111,7 +111,6 @@ function ExpenseForm({ trip, expense, left, money, categories, onClose }: Props)
   }
   return (
     <form onSubmit={(e) => { e.preventDefault(); save() }} className="space-y-3">
-      <AmountField label="Expense amount" value={amount} onChange={fix(setAmount)} />
       {tiles ? (
         <div role="group" aria-label="Category" className="grid grid-cols-3 gap-2.5">
           {tiles.map((c) => (
@@ -141,6 +140,7 @@ function ExpenseForm({ trip, expense, left, money, categories, onClose }: Props)
       <FieldRow label="Date"><DatePicker value={date} onChange={fix(setDate)} /></FieldRow>
       <FieldRow label="Note"><input aria-label="Expense note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" maxLength={80} className={inputCls} /></FieldRow>
       <FieldRow label="Description"><textarea aria-label="Description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Optional" rows={2} maxLength={500} className={`${inputCls} block resize-none`} /></FieldRow>
+      <AmountField label="Expense amount" value={amount} onChange={fix(setAmount)} />
       {canOwe && (
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
