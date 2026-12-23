@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { db } from './db'
 import { dueLabel, loadDueSoon, REMIND_DAYS } from './due'
 import { currentMonth, monthRange, today } from './dates'
-import { spendByCategory } from './hooks'
+import { budgetSpend } from './hooks'
 import { formatMoney } from './money'
 import { HALF, fundFor, halfBudget, spentFor } from './funds'
 import { getCurrency } from './settings'
@@ -83,7 +83,7 @@ export async function checkBudgetAlerts() {
   const [from, to] = monthRange(month)
   // A category paid from a fund is checked against its monthly budget too, even while the fund still covers it.
   const [categories, txs] = await Promise.all([db.categories.toArray(), db.transactions.where('date').between(from, to, true, true).toArray()])
-  const spent = spendByCategory(txs)
+  const spent = budgetSpend(txs)
   // Split budgets carry over what's left in their fund (or from earlier halves).
   const split = categories.some((c) => c.split === 'half')
   const [allTxs, accounts] = await Promise.all([split ? db.transactions.toArray() : txs, db.accounts.toArray()])

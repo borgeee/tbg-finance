@@ -7,7 +7,7 @@ import { Picker } from '../components/Picker'
 import { Card, CategoryIcon, Header, MonthPicker, ProgressBar, SectionTitle, Sheet, Switch, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import { db, type Category } from '../lib/db'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { spendByCategory, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
+import { budgetSpend, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
 import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/money'
 import { useCurrency } from '../lib/settings'
 import { SortableList } from '../components/SortableList'
@@ -19,6 +19,8 @@ import { GOAL_EVERY, goalState } from '../lib/goals'
 import { calendarState } from '../lib/calendar'
 import { calendarLink, previousDue, REMIND_DAYS } from '../lib/due'
 import { navigate } from '../lib/router'
+import { Amounts, budgetRows, type Row } from '../components/Amounts'
+import { TripsSection } from '../components/Trips'
 
 export default function Budgets({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
   const currency = useCurrency()
@@ -41,7 +43,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
   const [openUnset, setOpenUnset] = useRememberedSet('open.budgets.unset')
   if (!txs || !categories || !bal) return <Header title="Budgets" />
 
-  const spentBy = spendByCategory(txs)
+  const spentBy = budgetSpend(txs)
   const allGroups = groupCategories(categories.filter((c) => c.kind === 'expense' && !c.archived))
   // Totals and main categories are for the whole month; a budget split in halves shows the half we're in.
   const monthLines = budgetLines(categories, spentBy, bal.accounts, bal.balances, month, txs)
@@ -140,6 +142,8 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
           </div>
         )}
 
+        <TripsSection />
+
         {offMonth.length > 0 && (
           <div>
             <SectionTitle>Not this month</SectionTitle>
@@ -216,28 +220,6 @@ function UnsetRow({ c, name, spent, fmt, small, onClick }: { c: Category; name: 
 
 /** "Grocery fund", but "Utility & Condo fund" as it is. */
 const fundName = (name: string) => (/\bfunds?$/i.test(name.trim()) ? name.trim() : `${name.trim()} fund`)
-
-type Row = { label: string; value: string; red?: boolean }
-
-/** "Budget left" (or "Over budget") and "Spent ₱x / ₱y". */
-const budgetRows = (left: number, spent: number, budget: number, fmt: (c: number) => string): Row[] => [
-  left < 0 ? { label: 'Over budget', value: fmt(-left), red: true } : { label: 'Budget left', value: fmt(left) },
-  { label: 'Spent', value: `${fmt(spent)} / ${fmt(budget)}` },
-]
-
-/** Labelled amounts below a budget's bar, the amounts lined up on the right. */
-function Amounts({ rows }: { rows: Row[] }) {
-  return (
-    <span className="block space-y-0.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">
-      {rows.map((r) => (
-        <span key={r.label} className={`flex justify-between gap-2 whitespace-nowrap ${r.red ? 'font-semibold text-rose-600 dark:text-rose-400' : ''}`}>
-          <span>{r.label}</span>
-          <span className={r.red ? '' : 'text-slate-700 dark:text-slate-200'}>{r.value}</span>
-        </span>
-      ))}
-    </span>
-  )
-}
 
 /** One budget: spent against its amount (or, for a fund without one, against what's in the fund), and what the fund holds. */
 function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: string; fmt: (c: number) => string; small?: boolean; onClick: () => void }) {

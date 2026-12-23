@@ -20,11 +20,12 @@ import { DatePicker } from '../components/DatePicker'
 import { FieldRow, Picker, accountGroups } from '../components/Picker'
 import { AccountPicker, scrollToPicked } from '../components/AccountPicker'
 import { groupCategories } from '../lib/categories'
+import { TRIP_ICON, tripChoices, tripDates, useTrips } from '../lib/trips'
 
 /** A transfer that pays back what one account owes another, filled in from Home. */
 type PayBack = { from: number; to: number; amount: number }
 
-export default function TransactionForm({ id, startType, payBack }: { id?: number; startType?: EntryType; payBack?: PayBack }) {
+export default function TransactionForm({ id, startType, payBack, tripId }: { id?: number; startType?: EntryType; payBack?: PayBack; tripId?: number }) {
   // undefined = loading, null = not found / new
   const existing = useLiveQuery(async () => (id ? ((await db.transactions.get(id)) ?? null) : null), [id])
   if (id && existing === undefined) return <Header title="Edit transaction" back="/transactions" />
@@ -35,10 +36,10 @@ export default function TransactionForm({ id, startType, payBack }: { id?: numbe
         <p className="px-4 text-slate-500">This transaction no longer exists.</p>
       </>
     )
-  return <Form key={id ?? `new-${startType ?? ''}`} existing={existing ?? undefined} startType={payBack ? 'transfer' : startType} payBack={payBack} />
+  return <Form key={id ?? `new-${startType ?? ''}`} existing={existing ?? undefined} startType={payBack ? 'transfer' : tripId !== undefined ? 'expense' : startType} payBack={payBack} startTrip={tripId} />
 }
 
-function Form({ existing, startType, payBack }: { existing?: Transaction; startType?: EntryType; payBack?: PayBack }) {
+function Form({ existing, startType, payBack, startTrip }: { existing?: Transaction; startType?: EntryType; payBack?: PayBack; startTrip?: number }) {
   const currency = useCurrency()
   const categories = useCategories()
   const accounts = useAccounts()
@@ -58,6 +59,8 @@ function Form({ existing, startType, payBack }: { existing?: Transaction; startT
   const [date, setDate] = useState(existing?.date ?? today())
   const [note, setNote] = useState(existing?.note ?? '')
   const [repeat, setRepeat] = useState<Frequency | 'never'>('never')
+  const [tripId, setTripId] = useState(existing?.tripId ?? startTrip)
+  const [tripPart, setTripPart] = useState(existing?.tripPart)
   const rule = useLiveQuery(async () => (existing?.recurringId ? ((await db.recurring.get(existing.recurringId)) ?? null) : null), [existing?.recurringId])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -84,17 +87,26 @@ function Form({ existing, startType, payBack }: { existing?: Transaction; startT
       : fromBalance + (from.card ? from.limit! : 0) - (existing && existing.date <= today() ? accountDelta(existing, from.id) : 0)
   const after = available === undefined ? undefined : available + (type === 'income' ? 1 : -1) * (parseAmount(amount) ?? 0)
 
+  // A trip's expense comes out of the trip's budget. When its money is saved in a fund, that fund pays, whatever the category.
+  const trips = useTrips()
+  const tripOptions = type === 'expense' && repeat === 'never' && trips ? tripChoices(trips, date, existing?.tripId ?? startTrip) : []
+  const trip = tripOptions.find((t) => t.id === tripId)
+  const tripFund = trip && activeAccounts.some((a) => a.id === trip.fundId) ? trip.fundId : undefined
+  useEffect(() => {
+    if (tripFund !== undefined && !accountPicked) setAccountId(tripFund)
+  }, [tripFund, accountPicked])
+
   // Paying by card sets the same amount aside from a fund, to pay the card's bill with.
   const card = type === 'expense' ? accounts?.find((a) => a.id === accountId && a.card) : undefined
   const payFund = card && accounts ? payFundOf(accounts, card.id) : undefined
   const asideChoices = card && accounts ? postable(accounts, [existing?.asideFrom]).filter((a) => !a.card && a.id !== payFund?.id) : []
-  const unchanged = !!existing && existing.accountId === accountId && existing.categoryId === categoryId
+  const unchanged = !!existing && existing.accountId === accountId && existing.categoryId === categoryId && existing.tripId === trip?.id
   const asideFrom =
-    asidePicked !== undefined ? (asidePicked ?? undefined) : unchanged ? existing.asideFrom : defaultAside(categoryId, categories ?? [], accounts ?? [], asideChoices)
+    asidePicked !== undefined ? (asidePicked ?? undefined) : unchanged ? existing.asideFrom : asideChoices.some((a) => a.id === tripFund) ? tripFund : defaultAside(categoryId, categories ?? [], accounts ?? [], asideChoices)
 
   // Paying from a fund that isn't the category's own: the category's fund owes it back.
   const lenders = type === 'expense' && !card && repeat === 'never' && accounts ? postable(accounts, [existing?.owedBy]).filter((a) => !a.card && a.id !== accountId) : []
-  const usual = lenders.length ? defaultAside(categoryId, categories ?? [], accounts ?? [], lenders) : undefined
+  const usual = tripFund !== undefined ? (lenders.some((a) => a.id === tripFund) ? tripFund : undefined) : lenders.length ? defaultAside(categoryId, categories ?? [], accounts ?? [], lenders) : undefined
   const free = guiltFreeAccounts(accounts ?? [])
   const shouldPay = usual !== undefined && accountId !== undefined && free.has(usual) && free.has(accountId) ? undefined : usual
   const owedChoice = owedPicked !== undefined ? (owedPicked ?? undefined) : unchanged ? existing.owedBy : shouldPay
@@ -126,7 +138,7 @@ function Form({ existing, startType, payBack }: { existing?: Transaction; startT
     setError('')
     // A subcategory's own fund first, then its main category's.
     const fund = fundFor(accounts, c.id) ?? (c.parentId !== undefined ? fundFor(accounts, c.parentId) : undefined)
-    if (fund && !accountPicked && activeAccounts.some((a) => a.id === fund.id)) setAccountId(fund.id)
+    if (fund && tripFund === undefined && !accountPicked && activeAccounts.some((a) => a.id === fund.id)) setAccountId(fund.id)
   }
 
   const changeType = (t: EntryType) => {
@@ -145,8 +157,8 @@ function Form({ existing, startType, payBack }: { existing?: Transaction; startT
     if (!date) return setError('Pick a date.')
     setSaving(true)
     const data = isTransfer
-      ? { type, amount: cents, categoryId: 0, accountId, toAccountId, date, note: note.trim(), ...(repeat === 'never' ? { payback: paysBack ? Math.min(cents, owedNow) : undefined, paybackFor: paysBack && debt.by.id !== accountId ? debt.by.id : undefined, owedBy: undefined } : {}) }
-      : { type, amount: cents, categoryId: categoryId!, accountId, toAccountId: undefined, date, note: note.trim(), ...(card && payFund && asideFrom !== undefined ? { asideFrom, asideTo: payFund.id } : { asideFrom: undefined, asideTo: undefined }), ...(repeat === 'never' ? { owedBy, payback: undefined, paybackFor: undefined } : {}) }
+      ? { type, amount: cents, categoryId: 0, accountId, toAccountId, date, note: note.trim(), ...(repeat === 'never' ? { payback: paysBack ? Math.min(cents, owedNow) : undefined, paybackFor: paysBack && debt.by.id !== accountId ? debt.by.id : undefined, owedBy: undefined, tripId: undefined, tripPart: undefined } : {}) }
+      : { type, amount: cents, categoryId: categoryId!, accountId, toAccountId: undefined, date, note: note.trim(), ...(card && payFund && asideFrom !== undefined ? { asideFrom, asideTo: payFund.id } : { asideFrom: undefined, asideTo: undefined }), ...(repeat === 'never' ? { owedBy, payback: undefined, paybackFor: undefined, tripId: trip?.id, tripPart: trip?.parts?.some((p) => p.key === tripPart) ? tripPart : undefined } : {}) }
     if (existing) await db.transactions.update(existing.id, data)
     else if (repeat !== 'never') {
       // The rule creates this first transaction itself (if the date isn't in the future).
@@ -298,6 +310,28 @@ function Form({ existing, startType, payBack }: { existing?: Transaction; startT
             />
           )}
         </fieldset>
+
+        {tripOptions.length > 0 && (
+          <div className="space-y-3">
+            <FieldRow label="Trip">
+              <Picker
+                title="Trip"
+                value={trip ? String(trip.id) : ''}
+                onChange={(v) => {
+                  setTripId(v ? Number(v) : undefined)
+                  setTripPart(undefined)
+                }}
+                groups={[{ options: [{ value: '', label: 'None' }, ...tripOptions.map((t) => ({ value: String(t.id), label: t.name, icon: TRIP_ICON, note: tripDates(t) }))] }]}
+              />
+            </FieldRow>
+            {trip?.parts?.length ? (
+              <FieldRow label="Part of trip">
+                <Picker title="Part of trip" value={trip.parts.some((p) => p.key === tripPart) ? tripPart! : ''} onChange={(v) => setTripPart(v || undefined)} groups={[{ options: [...trip.parts.map((p) => ({ value: p.key, label: p.name })), { value: '', label: 'Other' }] }]} />
+              </FieldRow>
+            ) : null}
+            {trip && <p className="text-right text-xs text-slate-500 dark:text-slate-400">Counts in the trip's budget, not your monthly ones.</p>}
+          </div>
+        )}
 
         {card && accounts && <AsidePicker accounts={accounts} options={asideChoices} payFund={payFund} value={asideFrom} onChange={setAsidePicked} currency={currency} />}
 

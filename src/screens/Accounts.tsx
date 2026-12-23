@@ -228,7 +228,7 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
     }
     if (guiltFree !== undefined) data.guiltFree = guiltFree
 
-    await db.transaction('rw', db.accounts, db.transactions, db.recurring, async () => {
+    await db.transaction('rw', db.accounts, db.transactions, db.recurring, db.trips, async () => {
       // One fund per category: linking here unlinks any other fund.
       if (isFund && categoryId !== undefined)
         for (const a of accounts) if (a.id !== draft.id && a.parentId !== undefined && a.categoryId === categoryId) await db.accounts.update(a.id, { categoryId: undefined })
@@ -250,6 +250,7 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
         await db.recurring.filter((r) => r.asideFrom === b).modify({ asideFrom: id })
         await db.recurring.filter((r) => r.accountId === b).modify({ accountId: id })
         await db.recurring.filter((r) => r.toAccountId === b).modify({ toAccountId: id })
+        await db.trips.filter((t) => t.fundId === b).modify({ fundId: id })
         await db.accounts.update(b, { openingBalance: undefined })
       }
     })

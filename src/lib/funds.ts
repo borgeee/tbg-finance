@@ -72,14 +72,14 @@ export interface BudgetLine {
 
 /**
  * Spent from a category's fund under another category (e.g. "Other" paid from the Bankerohan fund): it counts against
- * that category's budget too. Not when another fund is to pay it back.
+ * that category's budget too. Not when another fund is to pay it back, or on a trip (that has its own budget).
  */
 export const paidFromFundFor = (c: Category, fundId: number, t: Transaction) =>
-  t.type === 'expense' && t.categoryId !== c.id && t.owedBy === undefined && (t.asideFrom ?? t.accountId) === fundId
+  t.type === 'expense' && t.tripId === undefined && t.categoryId !== c.id && t.owedBy === undefined && (t.asideFrom ?? t.accountId) === fundId
 
 /** What a category spent in these transactions: its own expenses, and others paid from its fund. */
 export const spentFor = (c: Category, fund: Account | undefined, txs: Transaction[], spentBy?: Map<number, number>) =>
-  (spentBy ? (spentBy.get(c.id) ?? 0) : txs.reduce((s, t) => (t.type === 'expense' && t.categoryId === c.id ? s + t.amount : s), 0)) +
+  (spentBy ? (spentBy.get(c.id) ?? 0) : txs.reduce((s, t) => (t.type === 'expense' && t.tripId === undefined && t.categoryId === c.id ? s + t.amount : s), 0)) +
   (fund ? txs.reduce((s, t) => (paidFromFundFor(c, fund.id, t) ? s + t.amount : s), 0) : 0)
 
 /** What was transferred out of a fund to another account in these transactions, from `from` to `to` (dates, inclusive). */
@@ -95,7 +95,7 @@ export function movedAfterPaid(c: Category, fund: Account, txs: Transaction[], f
   if (!c.dueDay) return 0
   const month = to.slice(0, 7)
   const paid = txs
-    .filter((t) => t.date.startsWith(month) && t.date <= to && t.type === 'expense' && (t.categoryId === c.id || paidFromFundFor(c, fund.id, t)))
+    .filter((t) => t.date.startsWith(month) && t.date <= to && t.type === 'expense' && t.tripId === undefined && (t.categoryId === c.id || paidFromFundFor(c, fund.id, t)))
     .map((t) => t.date)
     .sort()[0]
   return paid ? movedOutOf(fund.id, txs, paid > from ? paid : from, to) : 0

@@ -88,7 +88,8 @@ export function billState(c: Category, date: string, { categories, accounts, txs
     return { paid: false, nothing: owed === 0, owed }
   }
   const ids = withSubs(categories, c.id)
-  const paidOn = last(txs.filter((t) => t.type === 'expense' && ids.has(t.categoryId)))
+  // Spending on a trip (say, internet while away) doesn't pay the bill at home.
+  const paidOn = last(txs.filter((t) => t.type === 'expense' && t.tripId === undefined && ids.has(t.categoryId)))
   return { paid: marked || paidOn !== undefined, paidOn }
 }
 

@@ -11,7 +11,7 @@ import { ArrowLeftRight, CloudOff, DatabaseBackup, X } from 'lucide-react'
 import { hasUnsyncedChanges, isConnected, lastSyncAt, signInAgain, syncAgeLabel, useSyncStatus } from '../lib/sync'
 import { useState } from 'react'
 import { addDays, currentMonth, daysLeftInMonth, dayLabel, today } from '../lib/dates'
-import { byId, sortTransactions, spendByCategory, sumOf, useAccounts, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
+import { budgetSpend, byId, sortTransactions, sumOf, useAccounts, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
 import { budgetLines, inHalves, paidFrom } from '../lib/funds'
 import { guiltFreeAccounts, guiltFreeAdded, guiltFreeExpenses } from '../lib/guiltFree'
 import { coveredByOthers, useLoans } from '../lib/payBack'
@@ -41,7 +41,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const catMap = byId(categories)
   const accMap = byId(accounts)
   const income = sumOf(txs, 'income')
-  const spentBy = spendByCategory(txs)
+  const spentBy = budgetSpend(txs)
   // What's left of this month's income: take out what left the accounts it landed in
   // (transfers to other accounts or funds, and spending paid from them).
   const incomeAccounts = new Set(txs.filter((t) => t.type === 'income').map((t) => t.accountId))

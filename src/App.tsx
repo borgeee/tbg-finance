@@ -25,6 +25,7 @@ import Home from './screens/Home'
 import Settings from './screens/Settings'
 import TransactionForm from './screens/TransactionForm'
 import Transactions from './screens/Transactions'
+import TripScreen from './screens/TripScreen'
 
 export default function App() {
   const route = useRoute()
@@ -79,8 +80,12 @@ export default function App() {
   let screen
   let isTab = true
   const add = route.match(/^\/add(?:\/(expense|income|transfer))?$/)
+  const addTrip = route.match(/^\/add\/trip\/(\d+)$/)
+  const tripView = route.match(/^\/trips\/(\d+)$/)
   const payback = route.match(/^\/add\/payback\/(\d+)\/(\d+)\/(\d+)$/)
   if (payback) (screen = <TransactionForm payBack={{ from: Number(payback[1]), to: Number(payback[2]), amount: Number(payback[3]) }} />), (isTab = false)
+  else if (addTrip) (screen = <TransactionForm tripId={Number(addTrip[1])} />), (isTab = false)
+  else if (tripView) (screen = <TripScreen key={tripView[1]} id={Number(tripView[1])} />), (isTab = false)
   else if (add) (screen = <TransactionForm startType={add[1] as EntryType | undefined} />), (isTab = false)
   else if (edit) (screen = <TransactionForm id={Number(edit[1])} />), (isTab = false)
   else if (accountView) (screen = <AccountActivity key={accountView[1]} id={Number(accountView[1])} />), (isTab = false)
@@ -98,7 +103,7 @@ export default function App() {
   else screen = <Home {...monthProps} />
 
   // Adding or editing a transaction rises in from below.
-  const rises = !!add || !!edit || !!payback
+  const rises = !!add || !!addTrip || !!edit || !!payback
   if (locked && lock) return <LockScreen length={lock.length} onUnlock={unlock} />
 
   return (

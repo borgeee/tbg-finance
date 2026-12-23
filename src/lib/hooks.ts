@@ -72,6 +72,9 @@ export function displayAmount(t: Pick<Transaction, 'type' | 'amount' | 'accountI
   return t.type === 'income' ? t.amount : -t.amount
 }
 
+/** What counts against the monthly budgets, by category: everything but expenses on a trip, which has its own budget. */
+export const budgetSpend = (txs: Transaction[]) => spendByCategory(txs.filter((t) => t.tripId === undefined))
+
 export function spendByCategory(txs: Transaction[]) {
   const m = new Map<number, number>()
   for (const t of txs) if (t.type === 'expense') m.set(t.categoryId, (m.get(t.categoryId) ?? 0) + t.amount)

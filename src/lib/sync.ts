@@ -8,7 +8,7 @@
  * if anything changed. Running the same merge on every device makes them converge.
  */
 import { useSyncExternalStore } from 'react'
-import { changeEvents, db, type Account, type Category, type Deletion, type Recurring, type SyncTable, type Transaction } from './db'
+import { changeEvents, db, type Account, type Category, type Deletion, type Recurring, type SyncTable, type Transaction, type Trip } from './db'
 import * as google from './google'
 import { calendarState, deleteCalendar, ensureCalendar, resetCalendar, setCalendarError, setCalendarState, syncCalendar, type CalendarState } from './calendar'
 import { getCurrency, setCurrency } from './settings'
@@ -19,13 +19,15 @@ type SCategory = Omit<Category, 'id' | 'parentId'> & Meta & { parentUid?: string
 type SAccount = Omit<Account, 'id' | 'parentId' | 'categoryId' | 'holdsFor'> & Meta & { parentUid?: string; categoryUid?: string; holdsForUid?: string }
 type SAside = { asideFromUid?: string; asideToUid?: string }
 type SRecurring = Omit<Recurring, 'id' | 'categoryId' | 'accountId' | 'toAccountId' | 'asideFrom' | 'asideTo'> & Meta & SAside & { categoryUid: string; accountUid: string; toAccountUid?: string }
-type STransaction = Omit<Transaction, 'id' | 'categoryId' | 'accountId' | 'toAccountId' | 'recurringId' | 'asideFrom' | 'asideTo' | 'owedBy' | 'paybackFor'> &
-  Meta & SAside & { owedByUid?: string; paybackForUid?: string; categoryUid: string; accountUid: string; toAccountUid?: string; recurringUid?: string }
+type STransaction = Omit<Transaction, 'id' | 'categoryId' | 'accountId' | 'toAccountId' | 'recurringId' | 'asideFrom' | 'asideTo' | 'owedBy' | 'paybackFor' | 'tripId'> &
+  Meta & SAside & { tripUid?: string; owedByUid?: string; paybackForUid?: string; categoryUid: string; accountUid: string; toAccountUid?: string; recurringUid?: string }
+type STrip = Omit<Trip, 'id' | 'fundId'> & Meta & { fundUid?: string }
 
 export interface SyncData {
   categories: SCategory[]
   accounts: SAccount[]
   recurring: SRecurring[]
+  trips: STrip[]
   transactions: STransaction[]
   deletions: Deletion[]
 }
@@ -38,8 +40,8 @@ interface SyncFile extends SyncData {
   calendar?: CalendarState
 }
 
-const EMPTY: SyncData = { categories: [], accounts: [], recurring: [], transactions: [], deletions: [] }
-const LISTS = ['categories', 'accounts', 'recurring', 'transactions'] as const
+const EMPTY: SyncData = { categories: [], accounts: [], recurring: [], trips: [], transactions: [], deletions: [] }
+const LISTS = ['categories', 'accounts', 'recurring', 'trips', 'transactions'] as const
 
 // ---------- persisted state ----------
 
@@ -85,16 +87,18 @@ export const useSyncStatus = () =>
 
 /** Reads this device's data in sync format. Call inside a Dexie transaction. */
 async function readLocal(): Promise<SyncData> {
-  const [cats, accs, recs, txs, deletions] = await Promise.all([
+  const [cats, accs, recs, trips, txs, deletions] = await Promise.all([
     db.categories.toArray(),
     db.accounts.toArray(),
     db.recurring.toArray(),
+    db.trips.toArray(),
     db.transactions.toArray(),
     db.deletions.toArray(),
   ])
   const catUid = new Map(cats.map((c) => [c.id, c.uid!]))
   const accUid = new Map(accs.map((a) => [a.id, a.uid!]))
   const recUid = new Map(recs.map((r) => [r.id, r.uid!]))
+  const tripUids = new Map(trips.map((t) => [t.id, t.uid!]))
   const meta = (r: { uid?: string; updatedAt?: number }) => ({ uid: r.uid!, updatedAt: r.updatedAt ?? 0 })
   const toUid = (id?: number) => (id !== undefined && accUid.has(id) ? { toAccountUid: accUid.get(id)! } : {})
   const toAside = (from?: number, to?: number) =>
@@ -120,7 +124,12 @@ async function readLocal(): Promise<SyncData> {
       ...toUid(toAccountId),
       ...toAside(asideFrom, asideTo),
     })),
-    transactions: txs.map(({ id, categoryId, accountId, toAccountId, recurringId, asideFrom, asideTo, owedBy, paybackFor, ...t }) => {
+    trips: trips.map(({ id, fundId, ...t }) => ({
+      ...t,
+      ...meta(t),
+      ...(fundId !== undefined && accUid.has(fundId) ? { fundUid: accUid.get(fundId)! } : {}),
+    })),
+    transactions: txs.map(({ id, categoryId, accountId, toAccountId, recurringId, asideFrom, asideTo, owedBy, paybackFor, tripId, ...t }) => {
       const recurringUid = recurringId !== undefined ? recUid.get(recurringId) : undefined
       return {
         ...t,
@@ -132,6 +141,7 @@ async function readLocal(): Promise<SyncData> {
         ...(owedBy !== undefined && accUid.has(owedBy) ? { owedByUid: accUid.get(owedBy)! } : {}),
         ...(paybackFor !== undefined && accUid.has(paybackFor) ? { paybackForUid: accUid.get(paybackFor)! } : {}),
         ...(recurringUid ? { recurringUid } : {}),
+        ...(tripId !== undefined && tripUids.has(tripId) ? { tripUid: tripUids.get(tripId)! } : {}),
       }
     }),
     deletions,
@@ -159,6 +169,7 @@ export function merge(a: SyncData, b: SyncData): SyncData {
     categories: pick(a.categories, b.categories),
     accounts: pick(a.accounts, b.accounts),
     recurring: pick(a.recurring, b.recurring),
+    trips: pick(a.trips, b.trips),
     transactions: pick(a.transactions, b.transactions),
     deletions: [...dead.values()].sort(byUid),
   }
@@ -166,7 +177,7 @@ export function merge(a: SyncData, b: SyncData): SyncData {
 
 /** Writes `data` into this device's database, adding, updating and deleting only what differs. */
 async function applyToLocal(data: SyncData, replace: boolean) {
-  const ids = { categories: new Map<string, number>(), accounts: new Map<string, number>(), recurring: new Map<string, number>() }
+  const ids = { categories: new Map<string, number>(), accounts: new Map<string, number>(), recurring: new Map<string, number>(), trips: new Map<string, number>() }
 
   const categoryFor = (uid: string, kind: string) => {
     if (kind === 'transfer') return 0 // transfers have no category
@@ -191,7 +202,8 @@ async function applyToLocal(data: SyncData, replace: boolean) {
       return { ...r, categoryId: categoryFor(categoryUid, r.type), accountId: accountFor(accountUid), ...(toAccountUid ? { toAccountId: accountFor(toAccountUid) } : {}), ...asideFor({ asideFromUid, asideToUid }) }
     }
     if (table === 'transactions') {
-      const { categoryUid, accountUid, toAccountUid, recurringUid, asideFromUid, asideToUid, owedByUid, paybackForUid, ...t } = rec as STransaction
+      const { categoryUid, accountUid, toAccountUid, recurringUid, asideFromUid, asideToUid, owedByUid, paybackForUid, tripUid, ...t } = rec as STransaction
+      const tripId = ids.trips.get(tripUid ?? '')
       const owedBy = ids.accounts.get(owedByUid ?? '')
       const paybackFor = ids.accounts.get(paybackForUid ?? '')
       const recurringId = recurringUid ? ids.recurring.get(recurringUid) : undefined
@@ -204,7 +216,14 @@ async function applyToLocal(data: SyncData, replace: boolean) {
         ...(owedBy !== undefined ? { owedBy } : {}),
         ...(paybackFor !== undefined ? { paybackFor } : {}),
         ...(recurringId !== undefined ? { recurringId } : {}),
+        // A trip this device hasn't got yet (an older version of the app leaves trips out of the file) is linked once it arrives.
+        ...(tripId !== undefined ? { tripId } : tripUid ? { tripUid } : {}),
       }
+    }
+    if (table === 'trips') {
+      const { fundUid, ...t } = rec as STrip
+      const fundId = ids.accounts.get(fundUid ?? '')
+      return { ...t, ...(fundId !== undefined ? { fundId } : {}) }
     }
     if (table === 'categories') {
       const { parentUid, ...c } = rec as SCategory
@@ -229,6 +248,8 @@ async function applyToLocal(data: SyncData, replace: boolean) {
     const keep = new Set(data[table].map((r) => r.uid))
     const gone = local.filter((r) => !keep.has(r.uid)).map((r) => r.id)
     if (gone.length) await t.bulkDelete(gone)
+    // Expenses on a deleted trip count in the monthly budgets again.
+    if (gone.length && table === 'trips') await db.transactions.filter((x) => x.tripId !== undefined && gone.includes(x.tripId)).modify({ tripId: undefined, tripPart: undefined })
 
     const idMap = table === 'transactions' ? null : ids[table]
     // Banks before their funds and categories before their subcategories, so children can find their parent's local id.
@@ -247,7 +268,7 @@ async function applyToLocal(data: SyncData, replace: boolean) {
       } else {
         idMap?.set(rec.uid, cur.id)
         // An older version of the app saves links it doesn't know as they came; those are read again here.
-        const unread = 'asideFromUid' in cur || 'holdsForUid' in cur || 'owedByUid' in cur || 'paybackForUid' in cur
+        const unread = 'asideFromUid' in cur || 'holdsForUid' in cur || 'owedByUid' in cur || 'paybackForUid' in cur || 'tripUid' in cur
         if (unread || rec.updatedAt > (cur.updatedAt ?? 0)) await t.put({ ...row, id: cur.id })
       }
     }
@@ -330,7 +351,7 @@ async function doSync(mode?: SyncMode) {
     let merged: SyncData
     changeEvents.applyingSync = true
     try {
-      merged = await db.transaction('rw', [db.categories, db.accounts, db.recurring, db.transactions, db.deletions], async () => {
+      merged = await db.transaction('rw', [db.categories, db.accounts, db.recurring, db.trips, db.transactions, db.deletions], async () => {
         if (mode === 'useDrive' && remote) {
           await applyToLocal(remote, true)
           return remote

@@ -1,5 +1,5 @@
 import { markForcePush } from './sync'
-import { db, type Account, type Category, type Recurring, type Transaction } from './db'
+import { db, type Account, type Category, type Recurring, type Transaction, type Trip } from './db'
 import { toCsv } from './csv'
 import { today } from './dates'
 import { getCurrency, setCurrency } from './settings'
@@ -13,6 +13,8 @@ export interface BackupFile {
   accounts: Account[]
   transactions: Transaction[]
   recurring: Recurring[]
+  /** Missing in backups made before trips. */
+  trips?: Trip[]
 }
 
 const LAST_KEY = 'tbg.lastBackup'
@@ -24,11 +26,12 @@ export const markBackedUp = () => localStorage.setItem(LAST_KEY, String(Date.now
  * file types (images, audio, video, PDF, plain text) and refuses .json with "Permission denied".
  */
 export async function createBackupFile(format: 'json' | 'txt' = 'json') {
-  const [categories, accounts, transactions, recurring] = await Promise.all([
+  const [categories, accounts, transactions, recurring, trips] = await Promise.all([
     db.categories.toArray(),
     db.accounts.toArray(),
     db.transactions.toArray(),
     db.recurring.toArray(),
+    db.trips.toArray(),
   ])
   const data: BackupFile = {
     app: 'tbg-finance',
@@ -39,6 +42,7 @@ export async function createBackupFile(format: 'json' | 'txt' = 'json') {
     accounts,
     transactions,
     recurring,
+    trips,
   }
   const name = `tbg-finance-backup-${today()}.${format}`
   return new File([JSON.stringify(data)], name, { type: format === 'txt' ? 'text/plain' : 'application/json' })
@@ -119,7 +123,10 @@ export function parseBackup(text: string): BackupFile {
   if (data.version !== 1) throw new Error('This backup was made by a newer version of the app. Update the app and try again.')
   const lists = [data.categories, data.accounts, data.transactions, data.recurring]
   if (!lists.every(Array.isArray)) throw new Error('This backup is incomplete or damaged.')
+  data.trips ??= []
+  if (!Array.isArray(data.trips)) throw new Error('This backup is incomplete or damaged.')
   const bad =
+    data.trips.some((t) => !isId(t.id) || !t.name || !isCents(t.budget) || !isDate(t.start) || !isDate(t.end) || (t.parts !== undefined && !Array.isArray(t.parts))) ||
     data.categories.some((c) => !isId(c.id) || !c.name || !isType(c.kind)) ||
     data.accounts.some((a) => !isId(a.id) || !a.name) ||
     data.transactions.some((t) => !isId(t.id) || !isEntryType(t.type) || !isCents(t.amount) || !isDate(t.date) || !linksOk(t) || !isId(t.accountId)) ||
@@ -131,14 +138,15 @@ export function parseBackup(text: string): BackupFile {
 
 /** Replaces everything on this device with the backup, all-or-nothing. */
 export async function restoreBackup(data: BackupFile) {
-  await db.transaction('rw', [db.categories, db.accounts, db.transactions, db.recurring, db.deletions], async () => {
-    await Promise.all([db.categories.clear(), db.accounts.clear(), db.transactions.clear(), db.recurring.clear()])
+  await db.transaction('rw', [db.categories, db.accounts, db.transactions, db.recurring, db.trips, db.deletions], async () => {
+    await Promise.all([db.categories.clear(), db.accounts.clear(), db.transactions.clear(), db.recurring.clear(), db.trips.clear()])
     await db.categories.bulkAdd(data.categories)
     await db.accounts.bulkAdd(data.accounts)
     await db.transactions.bulkAdd(data.transactions)
     await db.recurring.bulkAdd(data.recurring)
+    await db.trips.bulkAdd(data.trips ?? [])
     // Restored records are alive again, even if they had been deleted since the backup.
-    const restored = [data.categories, data.accounts, data.transactions, data.recurring].flatMap((l) => l.map((r) => r.uid).filter((u): u is string => !!u))
+    const restored = [data.categories, data.accounts, data.transactions, data.recurring, data.trips ?? []].flatMap((l) => l.map((r) => r.uid).filter((u): u is string => !!u))
     await db.deletions.bulkDelete(restored)
   })
   setCurrency(data.currency)
