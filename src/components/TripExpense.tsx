@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { payFundOf } from '../lib/cards'
 import { groupCategories } from '../lib/categories'
 import { today } from '../lib/dates'
@@ -57,6 +57,10 @@ function ExpenseForm({ trip, expense, left, money, categories, onClose }: Props)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
+  const tileBox = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    tileBox.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [])
   const tiles = travelCategories(categories, expense?.categoryId)
   const cents = parseAmount(amount) ?? 0
   const account = sources.find((a) => a.id === accountId)
@@ -112,9 +116,16 @@ function ExpenseForm({ trip, expense, left, money, categories, onClose }: Props)
   return (
     <form onSubmit={(e) => { e.preventDefault(); save() }} className="space-y-3">
       {tiles ? (
-        <div role="group" aria-label="Category" className="grid grid-cols-3 gap-2.5">
+        // Up to four fit; with more, the row scrolls sideways and the next one peeks in.
+        <div
+          role="group"
+          aria-label="Category"
+          ref={tileBox}
+          className="-mx-5 grid snap-x scroll-px-5 grid-flow-col gap-2 overflow-x-auto overscroll-x-contain px-5 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          style={{ gridAutoColumns: tiles.length > 4 ? 'calc((100% - 2rem) / 4.3)' : 'minmax(0, 1fr)' }}
+        >
           {tiles.map((c) => (
-            <button type="button" key={c.id} aria-pressed={c.id === categoryId} onClick={() => fix(setCategoryId)(c.id)} className={tileCls(c.id === categoryId)}>
+            <button type="button" key={c.id} aria-pressed={c.id === categoryId} onClick={() => fix(setCategoryId)(c.id)} className={`${tileCls(c.id === categoryId)} !px-1`}>
               <TileFace icon={c.icon} name={c.name} />
             </button>
           ))}

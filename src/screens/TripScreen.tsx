@@ -21,7 +21,7 @@ export default function TripScreen({ id }: { id: number }) {
   const data = useTripData()
   const categories = useCategories()
   const [editing, setEditing] = useState(false)
-  const [topping, setTopping] = useState<{ topUp?: TripTopUp } | null>(null)
+  const [topping, setTopping] = useState<{ topUp?: TripTopUp; transfer?: Transaction } | null>(null)
   const [spending, setSpending] = useState<{ expense?: Transaction } | null>(null)
   const [showFund, setShowFund] = useRemembered('open.trip.fund', false)
   const [showSpent, setShowSpent] = useRemembered('open.trip.expenses', false)
@@ -96,7 +96,7 @@ export default function TripScreen({ id }: { id: number }) {
               {showFund && (
                 <>
                   {added.map((t) => (
-                    <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} currency={currency} showDate forAccount={fund.id} detail={t.type === 'transfer' ? accMap.get(t.accountId)?.name : catMap.get(t.categoryId)?.name} />
+                    <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} currency={currency} showDate forAccount={fund.id} onClick={t.type === 'transfer' && !t.payback ? () => setTopping({ transfer: t }) : undefined} detail={t.type === 'transfer' ? accMap.get(t.accountId)?.name : catMap.get(t.categoryId)?.name} />
                   ))}
                   {outside.map((u) => (
                     <button key={u.key} aria-label={`Edit top-up of ${fmt(u.amount)}`} onClick={() => setTopping({ topUp: u })} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
@@ -143,7 +143,7 @@ export default function TripScreen({ id }: { id: number }) {
           </Card>
         </div>
       </div>
-      <TopUpSheet open={!!topping} trip={trip} topUp={topping?.topUp} short={s.saving?.short} onClose={() => setTopping(null)} onChooseFund={() => { setTopping(null); setEditing(true) }} />
+      <TopUpSheet open={!!topping} trip={trip} topUp={topping?.topUp} transfer={topping?.transfer} short={s.saving?.short} onClose={() => setTopping(null)} onChooseFund={() => { setTopping(null); setEditing(true) }} />
       <TripExpenseSheet open={!!spending} trip={trip} expense={spending?.expense} left={s.left} money={data.money} categories={categories} onClose={() => setSpending(null)} />
       <TripSheet open={editing} trip={trip} onClose={() => setEditing(false)} onRemoved={() => goBack('/budgets')} />
     </>
