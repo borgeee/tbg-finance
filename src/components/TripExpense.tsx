@@ -116,16 +116,15 @@ function ExpenseForm({ trip, expense, left, money, categories, onClose }: Props)
   return (
     <form onSubmit={(e) => { e.preventDefault(); save() }} className="space-y-3">
       {tiles ? (
-        // Up to four fit; with more, the row scrolls sideways and the next one peeks in.
+        // Four equal squares fit; with more, the row scrolls sideways.
         <div
           role="group"
           aria-label="Category"
           ref={tileBox}
-          className="-mx-5 grid snap-x scroll-px-5 grid-flow-col gap-2 overflow-x-auto overscroll-x-contain px-5 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          style={{ gridAutoColumns: tiles.length > 4 ? 'calc((100% - 2rem) / 4.3)' : 'minmax(0, 1fr)' }}
+          className="-mx-1 grid snap-x scroll-px-1 auto-cols-[calc((100%-1.5rem)/4)] grid-flow-col gap-2 overflow-x-auto overscroll-x-contain px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {tiles.map((c) => (
-            <button type="button" key={c.id} aria-pressed={c.id === categoryId} onClick={() => fix(setCategoryId)(c.id)} className={`${tileCls(c.id === categoryId)} !px-1`}>
+            <button type="button" key={c.id} aria-pressed={c.id === categoryId} onClick={() => fix(setCategoryId)(c.id)} className={`${tileCls(c.id === categoryId)} aspect-square !h-auto !scroll-ml-0 !px-1`}>
               <TileFace icon={c.icon} name={c.name} />
             </button>
           ))}

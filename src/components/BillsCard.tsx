@@ -36,11 +36,9 @@ export function BillsCard() {
             <TriangleAlert size={20} className={`shrink-0 ${overdue > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}`} />
           )}
           <span className="min-w-0 flex-1">
-            <span className="block font-medium">{unpaid.length === 0 ? (counted === 0 ? 'Nothing to pay' : 'All bills paid') : `${unpaid.length} not paid`}</span>
-            <span className="block text-sm text-slate-500 dark:text-slate-400">
-              {counted === 0 ? 'No bills to pay this time' : `${counted - unpaid.length} of ${counted} paid`}
-              {overdue > 0 && <span className="font-medium text-rose-600 dark:text-rose-400"> · {overdue} overdue</span>}
-            </span>
+            <span className="whitespace-nowrap font-medium">{unpaid.length === 0 ? (counted === 0 ? 'Nothing to pay' : 'All bills paid') : `${unpaid.length} not paid`}</span>
+            {counted > 0 && <span className="whitespace-nowrap text-sm text-slate-500 dark:text-slate-400"> · {counted - unpaid.length} of {counted} paid</span>}
+            {overdue > 0 && <span className="whitespace-nowrap text-sm font-medium text-rose-600 dark:text-rose-400"> · {overdue} overdue</span>}
           </span>
           <ChevronDown size={18} className={`shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
