@@ -1,7 +1,6 @@
 import { groupCategories } from '../lib/categories'
 import { BillsCard } from '../components/BillsCard'
 import { PayBackCard } from '../components/PayBackCard'
-import { CardsCard } from '../components/CardsCard'
 import { TransactionRow, entryLook } from '../components/TransactionRow'
 import { Card, CategoryIcon, EmptyState, Header, MonthPicker, ProgressBar, SectionTitle, btnPrimary } from '../components/ui'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -10,9 +9,10 @@ import { lastBackupAt } from '../lib/backup'
 import { ArrowLeftRight, CloudOff, DatabaseBackup, X } from 'lucide-react'
 import { hasUnsyncedChanges, isConnected, lastSyncAt, signInAgain, syncAgeLabel, useSyncStatus } from '../lib/sync'
 import { useState } from 'react'
-import { addDays, currentMonth, daysLeftInMonth, dayLabel, today } from '../lib/dates'
+import { addDays, currentMonth, dayLabel, today } from '../lib/dates'
 import { budgetSpend, byId, sortTransactions, sumOf, useAccounts, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
-import { budgetLines, forTotals, inHalves, paidFrom } from '../lib/funds'
+import { cardUse } from '../lib/cards'
+import { budgetLines, inHalves, paidFrom } from '../lib/funds'
 import { guiltFreeAccounts, guiltFreeAdded, guiltFreeExpenses } from '../lib/guiltFree'
 import { coveredByOthers, useLoans } from '../lib/payBack'
 import { formatMoney } from '../lib/money'
@@ -34,7 +34,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const loans = useLoans()
   const sync = useSyncStatus()
   const [hideBackup, setHideBackup] = useState(() => Number(sessionStorage.getItem('tbg.hideBackupNudge')) > 0)
-  const [view, setView] = useRemembered<HomeView>('home.view', 'left')
+  const [savedView, setView] = useRemembered<HomeView>('home.view', 'income')
   const upcoming = useLiveQuery(() => db.recurring.where('nextDate').between(today(), addDays(today(), 7), true, true).filter((r) => r.active).toArray(), [])
   if (!txs || !categories || !accounts || !bal || !loans) return <Header title="TBG Finance" />
 
@@ -61,13 +61,8 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const expenseCount = spentTxs.length
   // Categories paid from a fund count what's in the fund as what's left (it rolls over).
   const lines = budgetLines(categories, spentBy, bal.accounts, bal.balances, month, txs)
-  // The budgets listed show the half we're in when split; the totals are for the whole month, with what's really left in those.
+  // The budgets listed show the half we're in when split.
   const halfLineOf = new Map(inHalves(lines, allTxs ?? [], bal.accounts, month).map((l) => [l.c.id, l]))
-  const totals = forTotals(lines, allTxs, bal.accounts, month)
-  const totalBudget = totals.reduce((s, l) => s + l.budget, 0)
-  const budgetSpent = totals.reduce((s, l) => s + l.spent, 0)
-  const left = totals.reduce((s, l) => s + l.left, 0)
-  const daysLeft = daysLeftInMonth(month)
   const ratio = (l: (typeof lines)[number]) => (l.budget > 0 ? l.spent / l.budget : l.spent > 0 ? Infinity : 0)
   // The budgets switched on for Home, in the Budgets order. Until any are, the four closest to their limit.
   const lineOf = new Map(lines.map((l) => [l.c.id, l]))
@@ -75,6 +70,13 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
     .flatMap((g) => [g.category, ...g.subs])
     .flatMap((c) => (c.onHome && lineOf.has(c.id) ? [lineOf.get(c.id)!] : []))
   const watch = (picked.length > 0 ? picked : [...lines].sort((a, b) => ratio(b) - ratio(a)).slice(0, 4)).map((l) => halfLineOf.get(l.c.id) ?? l)
+  // Credit cards, less those with Show on Home off, as of the end of this month (or today). Without any, there's no Card tab.
+  const cards = accounts.filter((a) => a.card && !a.archived && a.onHome !== false).map((a) => ({ a, ...cardUse(a, bal.balances.get(a.id) ?? 0) }))
+  const cardSpent = cards.reduce((s, c) => s + c.spent, 0)
+  const cardLimit = cards.reduce((s, c) => s + (c.limit ?? 0), 0)
+  const cardAvailable = cards.reduce((s, c) => s + (c.available ?? 0), 0)
+  const views = VIEWS.filter(([v]) => v !== 'card' || cards.length > 0)
+  const view = views.some(([v]) => v === savedView) ? savedView : 'income'
   const recent = sortTransactions(txs).slice(0, 6)
   const fmt = (c: number) => formatMoney(c, currency)
 
@@ -86,8 +88,8 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
 
         <section className="overflow-hidden rounded-3xl bg-linear-to-r from-[#1f3a9a] via-[#3f62c9] to-[#6f95ea] text-white shadow-xl shadow-[#162b67]/30 ring-1 ring-white/20">
           {/* Folder-style tabs: the chosen one is part of the card, the others sit lighter beside it. */}
-          <div role="tablist" className="grid grid-cols-4">
-            {VIEWS.map(([v, label], i) => (
+          <div role="tablist" className={`grid ${views.length === 4 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+            {views.map(([v, label], i) => (
               <button
                 key={v}
                 role="tab"
@@ -96,7 +98,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
                 className={`py-3 text-sm font-semibold transition-colors ${
                   view === v
                     ? 'text-white'
-                    : `bg-slate-50 text-[#2f55c4] hover:bg-white dark:bg-[#141f52] dark:text-[#9db3ef] dark:hover:bg-[#1a2760] ${i > 0 && VIEWS[i - 1][0] !== view ? 'border-l border-slate-200 dark:border-white/10' : ''}`
+                    : `bg-slate-50 text-[#2f55c4] hover:bg-white dark:bg-[#141f52] dark:text-[#9db3ef] dark:hover:bg-[#1a2760] ${i > 0 && views[i - 1][0] !== view ? 'border-l border-slate-200 dark:border-white/10' : ''}`
                 }`}
               >
                 {label}
@@ -104,28 +106,6 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
             ))}
           </div>
           <div key={view} className="px-5 pb-5 pt-4 animate-[fade-in_0.2s_ease-out]">
-          {view === 'left' && totalBudget > 0 && (
-            <>
-              <p className="text-sm text-[#d8e6fc]">{left >= 0 ? 'Budget' : 'Over budget by'}</p>
-              <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(Math.abs(left))}</p>
-              <div className="mt-4">
-                <ProgressBar value={budgetSpent} max={totalBudget} onDark />
-              </div>
-              <p className="mt-2 text-sm text-[#d8e6fc]">
-                {fmt(budgetSpent)} of {fmt(totalBudget)} budgeted
-                {daysLeft > 0 && ` · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`}
-              </p>
-            </>
-          )}
-          {view === 'left' && totalBudget === 0 && (
-            <>
-              <p className="text-sm text-[#d8e6fc]">Budget</p>
-              <p className="mt-1 text-lg font-semibold">No monthly budgets yet</p>
-              <button onClick={() => switchTab('/budgets')} className="mt-4 rounded-xl bg-white/15 px-3 py-2 text-sm font-semibold hover:bg-white/25">
-                Set up budgets
-              </button>
-            </>
-          )}
           {view === 'income' && (
             <>
               <div className="flex items-center justify-between gap-3">
@@ -184,6 +164,43 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
               </p>
             </>
           )}
+          {view === 'card' && (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <p className="min-w-0 truncate text-sm text-[#d8e6fc]">{cards.length === 1 ? `Spent on ${cards[0].a.name}` : 'Spent on credit cards'}</p>
+                {cards.length === 1 && (
+                  <button onClick={() => navigate(`/accounts/${cards[0].a.id}`)} aria-label={`View ${cards[0].a.name}`} className="shrink-0 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-semibold ring-1 ring-white/20 hover:bg-white/25 active:scale-95">
+                    View all
+                  </button>
+                )}
+              </div>
+              <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(cardSpent)}</p>
+              {cards.length === 1 && cardLimit > 0 && (
+                <>
+                  <div className="mt-4">
+                    <ProgressBar value={cardSpent} max={cardLimit} onDark />
+                  </div>
+                  <p className="mt-2 text-sm text-[#d8e6fc]">
+                    {cardAvailable < 0 ? `${fmt(-cardAvailable)} over the ${fmt(cardLimit)} limit` : `${fmt(cardAvailable)} available of ${fmt(cardLimit)}`}
+                  </p>
+                </>
+              )}
+              {cards.length > 1 && (
+                <div className="mt-3 space-y-3">
+                  {cards.map((c) => (
+                    <button key={c.a.id} onClick={() => navigate(`/accounts/${c.a.id}`)} className="block w-full text-left text-sm text-[#d8e6fc]">
+                      <span className="mb-1.5 flex justify-between gap-3">
+                        <span className="min-w-0 truncate">{c.a.name}</span>
+                        <span className="shrink-0 font-semibold tabular-nums text-white">{fmt(c.spent)}</span>
+                      </span>
+                      {c.limit !== undefined && <ProgressBar value={c.spent} max={c.limit} onDark />}
+                      {c.available !== undefined && <span className="mt-1 block tabular-nums">{c.available < 0 ? `${fmt(-c.available)} over limit` : `${fmt(c.available)} available`}</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
           </div>
         </section>
 
@@ -215,7 +232,6 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
           </div>
         )}
 
-        {month === currentMonth() && <CardsCard currency={currency} />}
         {month === currentMonth() && <PayBackCard />}
 
         {isConnected() && sync.phase === 'signin' && (hasUnsyncedChanges() || Date.now() - lastSyncAt() > 15 * 60_000) && (
@@ -301,11 +317,11 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   )
 }
 
-type HomeView = 'left' | 'income' | 'free' | 'spent'
+type HomeView = 'income' | 'spent' | 'free' | 'card'
 
 const VIEWS: [HomeView, string][] = [
-  ['left', 'Budget'],
   ['income', 'Funds'],
   ['spent', 'Spent'],
   ['free', 'Guilt-free'],
+  ['card', 'Card'],
 ]

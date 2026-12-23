@@ -116,7 +116,7 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
           </Card>
         </div>
 
-        <CardsCard currency={currency} all />
+        <CardsCard currency={currency} />
 
         <div>
           <SectionTitle>Last {MONTHS} months</SectionTitle>

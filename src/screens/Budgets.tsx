@@ -41,6 +41,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
   const toggle = (id: number) => setOpen((s) => flip(s, id))
   /** The same, for the list of categories without a budget. */
   const [openUnset, setOpenUnset] = useRememberedSet('open.budgets.unset')
+  const [showLeft, setShowLeft] = useRemembered('open.budgets.left', false)
   const [showSkipped, setShowSkipped] = useRemembered('open.budgets.skipped', false)
   const [showUnset, setShowUnset] = useRemembered('open.budgets.nobudget', false)
   if (!txs || !categories || !bal) return <Header title="Budgets" />
@@ -74,6 +75,8 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
   const totals = forTotals(monthLines, allTxs, bal.accounts, month)
   const total = totals.reduce((s, l) => s + l.budget, 0)
   const totalSpent = totals.reduce((s, l) => s + l.spent, 0)
+  // Which budgets still have something left, most first, with the same amounts as their rows below.
+  const withLeft = lines.filter((l) => l.left > 0).sort((a, b) => b.left - a.left)
   const fmt = (c: number) => formatMoney(c, currency)
 
   return (
@@ -83,14 +86,29 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
         <MonthPicker month={month} onChange={setMonth} />
 
         {budgeted.length > 0 && (
-          <Card className="p-4">
-            <div className="mb-2 flex items-baseline justify-between">
-              <span className="font-semibold">Total</span>
-              <span className="text-sm tabular-nums text-slate-500 dark:text-slate-400">
-                <span className="font-semibold text-slate-900 dark:text-slate-100">{fmt(totalSpent)}</span> / {fmt(total)}
-              </span>
+          <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
+            <div className="p-4">
+              <div className="mb-2 flex items-baseline justify-between">
+                <span className="font-semibold">Total</span>
+                <span className="text-sm tabular-nums text-slate-500 dark:text-slate-400">
+                  <span className="font-semibold text-slate-900 dark:text-slate-100">{fmt(totalSpent)}</span> / {fmt(total)}
+                </span>
+              </div>
+              <ProgressBar value={totalSpent} max={total} />
             </div>
-            <ProgressBar value={totalSpent} max={total} />
+            {withLeft.length > 0 && (
+              <FoldTitle title="Budget left" count={withLeft.length} end={fmt(withLeft.reduce((s, l) => s + l.left, 0))} endClass="" open={showLeft} onToggle={() => setShowLeft((o) => !o)} />
+            )}
+            {showLeft && withLeft.map((l) => (
+              <button key={l.c.id} onClick={() => edit(l)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                <CategoryIcon icon={l.c.icon} size={32} />
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                  {l.c.name}
+                  {l.period && <span className="font-normal text-slate-500 dark:text-slate-400"> · {l.period}</span>}
+                </span>
+                <span className="shrink-0 text-sm font-semibold tabular-nums">{fmt(l.left)}</span>
+              </button>
+            ))}
           </Card>
         )}
 

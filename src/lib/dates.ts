@@ -22,13 +22,6 @@ export function monthLabel(month: string) {
   return parseISODate(`${month}-01`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
 }
 
-export function daysLeftInMonth(month: string) {
-  if (month !== currentMonth()) return 0
-  const now = new Date()
-  const last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
-  return last - now.getDate() + 1
-}
-
 export function dayLabel(iso: string) {
   if (iso === today()) return 'Today'
   const y = new Date()
