@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask'
 import { useEffect, useState } from 'react'
 import { Lock } from 'lucide-react'
 import { resetSync } from '../lib/sync'
@@ -33,7 +34,7 @@ export function LockScreen({ length, onUnlock }: { length: number; onUnlock: () 
   }, [pin, length, onUnlock])
 
   const eraseEverything = async () => {
-    if (!confirm('Erase ALL data in TBG Finance on this phone and remove the PIN? This cannot be undone.')) return
+    if (!(await ask({ title: 'Erase all data?', text: 'This erases ALL data in TBG Finance on this phone and removes the PIN. This cannot be undone.', yes: 'Erase' }))) return
     await db.delete()
     removePin()
     resetSync()

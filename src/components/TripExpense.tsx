@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask'
 import { useEffect, useRef, useState } from 'react'
 import { payFundOf } from '../lib/cards'
 import { groupCategories } from '../lib/categories'
@@ -109,7 +110,7 @@ function ExpenseForm({ trip, expense, left, money, categories, onClose }: Props)
     onClose()
   }
   const remove = async () => {
-    if (!expense || !confirm('Delete this expense? This cannot be undone.')) return
+    if (!expense || !(await ask({ title: 'Delete this expense?', text: 'This cannot be undone.', yes: 'Delete' }))) return
     await removeRecord('transactions', expense.id)
     onClose()
   }

@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AlertTriangle, CalendarClock, Cloud, CloudOff, FolderLock, RefreshCw, Smartphone, Timer } from 'lucide-react'
@@ -49,7 +50,7 @@ export default function SyncScreen() {
   const calendarTrouble = cal.on && (!!calendarError() || (signedIn && !hasCalendarAccess()))
 
   const toggleCalendar = async (on: boolean) => {
-    if (!on && !confirm('Turn off calendar reminders? This deletes the TBG Finance calendar and the reminders in it. Your other calendars are not affected.')) return
+    if (!on && !(await ask({ title: 'Turn off calendar reminders?', text: 'This deletes the TBG Finance calendar and the reminders in it. Your other calendars are not affected.', yes: 'Turn off' }))) return
     if (!on && cal.id && !getToken()) return showToast('Tap Sync now to sign in first, then turn this off.', 'warning')
     setBusy(true)
     try {

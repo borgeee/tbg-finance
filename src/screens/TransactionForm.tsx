@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask'
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, ChevronDown, Repeat, Trash2 } from 'lucide-react'
@@ -178,7 +179,7 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
   }
 
   const remove = async () => {
-    if (!existing || !confirm('Delete this transaction? This cannot be undone.')) return
+    if (!existing || !(await ask({ title: 'Delete this transaction?', text: 'This cannot be undone.', yes: 'Delete' }))) return
     await removeRecord('transactions', existing.id)
     goBack('/transactions')
   }

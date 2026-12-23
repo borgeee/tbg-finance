@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask'
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronDown, ChevronRight, Plus, X } from 'lucide-react'
@@ -152,8 +153,8 @@ function TripForm({ trip, onClose, onAdded, onRemoved }: { trip?: Trip; onClose:
   }
   const remove = async () => {
     if (!trip) return
-    const kept = used ? ` Its ${used} ${used === 1 ? 'expense stays and counts' : 'expenses stay and count'} in your monthly budgets again.` : ''
-    if (!confirm(`Delete "${trip.name}"?${kept} This cannot be undone.`)) return
+    const kept = used ? `Its ${used} ${used === 1 ? 'expense stays and counts' : 'expenses stay and count'} in your monthly budgets again. ` : ''
+    if (!(await ask({ title: `Delete "${trip.name}"?`, text: `${kept}This cannot be undone.`, yes: 'Delete' }))) return
     await removeTrip(trip.id)
     onClose()
     onRemoved?.()
@@ -302,7 +303,7 @@ function TopUpForm({ trip, topUp, transfer, fund, bal, short, onClose }: { trip:
     onClose()
   }
   const remove = async () => {
-    if (!old || !confirm(`Delete this ${formatMoney(old.amount, currency)} top-up? ${fund.name} goes down by that much.`)) return
+    if (!old || !(await ask({ title: `Delete this ${formatMoney(old.amount, currency)} top-up?`, text: `${fund.name} goes down by that much.`, yes: 'Delete' }))) return
     if (topUp) await saveOutside(trip.id, fund.uid!, undefined, topUp.key)
     else await removeRecord('transactions', transfer!.id)
     onClose()

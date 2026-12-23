@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
+import { AskPrompt } from './components/AskPrompt'
 import { handleSignInReturn } from './lib/google'
 import { initSync } from './lib/sync'
 import { forgetOldState } from './lib/remember'
@@ -13,5 +14,6 @@ forgetOldState()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
+    <AskPrompt />
   </StrictMode>,
 )

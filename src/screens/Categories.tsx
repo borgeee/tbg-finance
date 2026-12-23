@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask'
 import { useRemembered, useRememberedSet } from '../lib/remember'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -159,7 +160,7 @@ function CategoryForm({ draft, categories, currency, nextOrder, onAddSub, onClos
     if (!draft.id) return
     if (draft.archived || used > 0 || hasSubs) await db.categories.update(draft.id, { archived: !draft.archived })
     else {
-      if (!confirm(`Delete "${draft.name}"? This cannot be undone.`)) return
+      if (!(await ask({ title: `Delete "${draft.name}"?`, text: 'This cannot be undone.', yes: 'Delete' }))) return
       await removeRecord('categories', draft.id)
     }
     onClose()

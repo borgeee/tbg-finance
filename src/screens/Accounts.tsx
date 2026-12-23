@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask'
 import { useRememberedSet } from '../lib/remember'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -273,7 +274,7 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
     if (!draft.id) return
     if (draft.archived || used > 0 || hasFunds) await db.accounts.update(draft.id, { archived: !draft.archived })
     else {
-      if (!confirm(`Delete "${draft.name}"? This cannot be undone.`)) return
+      if (!(await ask({ title: `Delete "${draft.name}"?`, text: 'This cannot be undone.', yes: 'Delete' }))) return
       await removeRecord('accounts', draft.id)
     }
     onClose()

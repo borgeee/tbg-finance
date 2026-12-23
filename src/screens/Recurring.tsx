@@ -1,3 +1,4 @@
+import { ask } from '../lib/ask'
 import { withFullNames } from '../lib/categories'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -107,7 +108,7 @@ function RuleForm({ rule, currency, onClose }: { rule: Recurring; currency: stri
   }
 
   const remove = async () => {
-    if (!confirm('Delete this recurring rule? Transactions it already created are kept. This cannot be undone.')) return
+    if (!(await ask({ title: 'Delete this recurring rule?', text: 'Transactions it already created are kept. This cannot be undone.', yes: 'Delete' }))) return
     await removeRecord('recurring', rule.id)
     onClose()
   }
