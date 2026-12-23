@@ -1,16 +1,25 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuestion } from '../lib/ask'
-import { btnPrimary, btnSecondary } from './ui'
+
+const LEAVE_MS = 180
 
 /** The popup behind `ask()`, in the middle of the screen, over any sheet and the lock screen. */
 export function AskPrompt() {
   const q = useQuestion()
+  /** Stays on screen a moment after the answer, to fade out. */
+  const [shown, setShown] = useState(q)
+  if (q && q !== shown) setShown(q)
   const cancel = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (q) return
+    const t = setTimeout(() => setShown(null), LEAVE_MS)
+    return () => clearTimeout(t)
+  }, [q])
   useEffect(() => {
     if (!q) return
     const before = document.activeElement as HTMLElement | null
-    cancel.current?.focus()
+    cancel.current?.focus({ preventScroll: true })
     const no = () => q.answer(false)
     // Before the sheet underneath hears it, so Escape closes only this.
     const onKey = (e: KeyboardEvent) => {
@@ -27,16 +36,28 @@ export function AskPrompt() {
       before?.focus?.({ preventScroll: true })
     }
   }, [q])
-  if (!q) return null
+  if (!shown) return null
+  const leaving = !q
+  const choice = 'block w-full border-t border-slate-300/70 px-5 py-4 text-center text-base outline-none active:bg-slate-500/20 focus-visible:bg-slate-500/15 dark:border-white/10'
   return createPortal(
-    <div className="fixed inset-0 z-[80] grid place-items-center bg-black/60 px-6 backdrop-blur-[2px] animate-[fade-in_0.15s_ease-out]" onClick={() => q.answer(false)}>
-      <div role="dialog" aria-modal="true" aria-label={q.title} onClick={(e) => e.stopPropagation()} className="glass-sheet w-full max-w-sm rounded-3xl p-5 shadow-xl ring-1 ring-white/60 dark:ring-white/10">
-        <h2 className="text-lg font-semibold [overflow-wrap:anywhere]">{q.title}</h2>
-        {q.text && <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{q.text}</p>}
-        <div className="mt-5 flex gap-2">
-          <button ref={cancel} type="button" onClick={() => q.answer(false)} className={`${btnSecondary} flex-1`}>Cancel</button>
-          <button type="button" onClick={() => q.answer(true)} className={`${btnPrimary} flex-1 !bg-rose-600 hover:!bg-rose-700`}>{q.yes}</button>
+    <div
+      inert={leaving}
+      className={`fixed inset-0 z-[80] grid place-items-center bg-black/60 px-10 ${leaving ? 'pointer-events-none animate-[ask-fade-out_0.18s_ease-in_forwards]' : 'animate-[fade-in_0.2s_ease-out]'}`}
+      onClick={() => q?.answer(false)}
+    >
+      <div
+        role={leaving ? undefined : 'dialog'}
+        aria-modal="true"
+        aria-label={shown.title}
+        onClick={(e) => e.stopPropagation()}
+        className={`glass-sheet w-full max-w-[18rem] overflow-hidden rounded-[1.75rem] text-center shadow-xl ring-1 ring-white/60 dark:ring-white/10 ${leaving ? 'animate-[ask-out_0.18s_ease-in_forwards]' : 'animate-[ask-in_0.28s_cubic-bezier(0.2,0.9,0.3,1.2)]'}`}
+      >
+        <div className="px-6 pb-7 pt-8">
+          <h2 className="text-lg font-semibold [overflow-wrap:anywhere]">{shown.title}</h2>
+          {shown.text && <p className="mt-2 text-[0.95rem] leading-snug text-slate-600 dark:text-slate-200">{shown.text}</p>}
         </div>
+        <button type="button" onClick={() => q?.answer(true)} className={`${choice} font-bold`}>{shown.yes}</button>
+        <button ref={cancel} type="button" onClick={() => q?.answer(false)} className={choice}>Cancel</button>
       </div>
     </div>,
     document.body,
