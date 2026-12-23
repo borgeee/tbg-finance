@@ -126,7 +126,7 @@ export function parseBackup(text: string): BackupFile {
   data.trips ??= []
   if (!Array.isArray(data.trips)) throw new Error('This backup is incomplete or damaged.')
   const bad =
-    data.trips.some((t) => !isId(t.id) || !t.name || !isCents(t.budget) || !isDate(t.start) || !isDate(t.end) || (t.parts !== undefined && !Array.isArray(t.parts))) ||
+    data.trips.some((t) => !isId(t.id) || !t.name || !isCents(t.budget) || !isDate(t.start) || !isDate(t.end) || [t.parts, t.topUps].some((l) => l !== undefined && !Array.isArray(l))) ||
     data.categories.some((c) => !isId(c.id) || !c.name || !isType(c.kind)) ||
     data.accounts.some((a) => !isId(a.id) || !a.name) ||
     data.transactions.some((t) => !isId(t.id) || !isEntryType(t.type) || !isCents(t.amount) || !isDate(t.date) || !linksOk(t) || !isId(t.accountId)) ||

@@ -163,8 +163,6 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
           </div>
         )}
 
-        <TripsSection />
-
         {unbudgeted.length > 0 && (
           <div>
             {/* Folded away once there are budgets; before that, it's where you start. */}
@@ -199,6 +197,8 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
             </Card>
           </div>
         )}
+
+        <TripsSection />
       </div>
 
       <BudgetSheet editing={editing} saved={categories.find((c) => c.id === editing?.c.id)} month={month} currency={currency} onClose={() => setEditing(null)} />

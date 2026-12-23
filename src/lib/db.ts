@@ -115,6 +115,20 @@ export interface TripPart {
   amount: number
 }
 
+/** Something added to a trip's budget after it was planned. */
+export interface TripTopUp {
+  key: string
+  /** Local date, YYYY-MM-DD. */
+  date: string
+  /** In cents. */
+  amount: number
+  note?: string
+  /** The part it's for (a TripPart's `key`); the trip as a whole when unset. */
+  part?: string
+  /** `uid` of the transfer into the trip's fund made with it, if any. */
+  transferUid?: string
+}
+
 /** A trip with its own dates and budget. */
 export interface Trip extends Synced {
   id: number
@@ -122,8 +136,9 @@ export interface Trip extends Synced {
   /** First and last day, YYYY-MM-DD. */
   start: string
   end: string
-  /** For the whole trip, in cents. */
+  /** The initial budget for the whole trip, in cents. Top-ups come on top of it. */
   budget: number
+  topUps?: TripTopUp[]
   /** What the budget is split into. Whatever they don't cover is "Other". */
   parts?: TripPart[]
   /** The account or fund its money is saved in. */
