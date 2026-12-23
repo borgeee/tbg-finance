@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { CalendarPlus, ChevronDown } from 'lucide-react'
 import { DayPicker, MonthsPicker } from '../components/DatePicker'
 import { Picker } from '../components/Picker'
-import { Card, CategoryIcon, Header, MonthPicker, ProgressBar, SectionTitle, Sheet, Switch, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
+import { Card, CategoryIcon, FoldTitle, Header, MonthPicker, ProgressBar, SectionTitle, Sheet, Switch, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import { db, type Category } from '../lib/db'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { budgetSpend, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
@@ -210,18 +210,6 @@ const flip = (s: Set<number>, id: number) => {
   const n = new Set(s)
   n.has(id) ? n.delete(id) : n.add(id)
   return n
-}
-
-/** A section's title as a dropdown, with how many are in it. */
-function FoldTitle({ title, count, open, onToggle }: { title: string; count: number; open: boolean; onToggle: () => void }) {
-  return (
-    <button onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-3 text-left">
-      <span className="min-w-0 flex-1 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-        {title} <span className="font-normal">· {count}</span>
-      </span>
-      <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
-    </button>
-  )
 }
 
 /** A category without a budget yet: tap to set one. */

@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronDown, ChevronRight, Plus, X } from 'lucide-react'
-import { db, newUid, removeRecord, type Transaction, type Trip, type TripTopUp } from '../lib/db'
+import { db, newUid, type Account, type Transaction, type Trip, type TripTopUp } from '../lib/db'
 import { addDays, today } from '../lib/dates'
 import { postable } from '../lib/funds'
 import { useAccounts, useBalances } from '../lib/hooks'
@@ -10,15 +10,16 @@ import { useLoans } from '../lib/payBack'
 import { useRemembered } from '../lib/remember'
 import { navigate } from '../lib/router'
 import { useCurrency } from '../lib/settings'
-import { TRIP_ICONS, isPast, looseTopUps, removeTrip, tripDates, tripIcon, tripState, useTripTransactions, useTrips, type TripState } from '../lib/trips'
+import { whenSynced } from '../lib/sync'
+import { TRIP_ICONS, convertTopUps, isPast, needsConverting, removeTrip, saveOutside, tripDates, tripIcon, tripState, useTripTransactions, useTrips, type TripState } from '../lib/trips'
 import { Amounts, budgetRows, type Row } from './Amounts'
 import { DatePicker } from './DatePicker'
 import { FieldRow, Picker, accountGroups } from './Picker'
 import { Card, CategoryIcon, ProgressBar, SectionTitle, Sheet, btnDanger, btnPrimary, inputCls } from './ui'
 
 /** A trip's budget left and spent, and how saving up for it is going. */
-export function tripRows({ budget, spent, left, saving: s }: TripState, fmt: (c: number) => string): Row[] {
-  const rows = budgetRows(left, spent, budget, fmt)
+export function tripRows(trip: Trip, { spent, left, saving: s }: TripState, fmt: (c: number) => string): Row[] {
+  const rows = budgetRows(left, spent, trip.budget, fmt)
   if (!s) return rows
   rows.push({ label: 'In fund', value: s.inFund < 0 ? `-${fmt(-s.inFund)}` : fmt(s.inFund), red: s.inFund < 0 })
   if (s.short > 0) rows.push(s.months > 0 ? { label: 'Put in each month', value: fmt(s.perMonth) } : { label: 'Still to add to fund', value: fmt(s.short) })
@@ -31,6 +32,10 @@ export function useTripData() {
   const txs = useTripTransactions()
   const bal = useBalances()
   const loans = useLoans()
+  const convert = !!trips && !!bal && needsConverting(trips, bal.accounts)
+  useEffect(() => {
+    if (convert) whenSynced().then(convertTopUps).catch(console.error)
+  }, [convert])
   return trips && txs && bal && loans ? { trips, txs, money: { accounts: bal.accounts, balances: bal.balances, loans } } : undefined
 }
 
@@ -55,8 +60,8 @@ export function TripsSection() {
             <ChevronRight size={16} className="shrink-0 text-slate-400" />
           </span>
           <span className="block text-xs text-slate-500 dark:text-slate-400">{tripDates(t)}</span>
-          <span className="my-1.5 block"><ProgressBar value={s.spent} max={s.budget} /></span>
-          <Amounts rows={tripRows(s, fmt)} />
+          <span className="my-1.5 block"><ProgressBar value={s.spent} max={t.budget} /></span>
+          <Amounts rows={tripRows(t, s, fmt)} />
         </span>
       </button>
     )
@@ -111,10 +116,6 @@ function TripForm({ trip, onClose, onRemoved }: { trip?: Trip; onClose: () => vo
 
   const planned = parts.reduce((s, p) => s + (parseAmount(p.amount) ?? 0), 0)
   const cents = parseAmount(budget) ?? 0
-  /** What the parts can share: top-ups for the whole trip count too. */
-  const loose = looseTopUps(trip?.topUps, parts)
-  const toSplit = cents + loose
-  const budgetLabel = trip?.topUps?.length ? 'Initial budget' : 'Total budget'
   const change = (key: string, patch: { name?: string; amount?: string }) => {
     setParts((ps) => ps.map((p) => (p.key === key ? { ...p, ...patch } : p)))
     setError('')
@@ -129,7 +130,7 @@ function TripForm({ trip, onClose, onRemoved }: { trip?: Trip; onClose: () => vo
     if (kept.some((p) => !p.name.trim())) return setError('Give each part a name.')
     const bad = kept.find((p) => !((parseAmount(p.amount) ?? 0) > 0))
     if (bad) return setError(`Enter an amount for ${bad.name.trim()}.`)
-    if (planned > toSplit) return setError(`The parts add up to ${formatMoney(planned, currency)}, more than the budget.`)
+    if (planned > cents) return setError(`The parts add up to ${formatMoney(planned, currency)}, more than the budget.`)
     const data = {
       name: name.trim(),
       icon: icon.trim() || undefined,
@@ -186,7 +187,7 @@ function TripForm({ trip, onClose, onRemoved }: { trip?: Trip; onClose: () => vo
       <FieldRow label="Last day">
         <DatePicker title="Last day" value={end} onChange={(d) => { setEnd(d); if (d < start) setStart(d) }} />
       </FieldRow>
-      <FieldRow label={budgetLabel}>{money(budget, (v) => { setBudget(v); setError('') }, budgetLabel)}</FieldRow>
+      <FieldRow label="Total budget">{money(budget, (v) => { setBudget(v); setError('') }, 'Total budget')}</FieldRow>
       {accounts && (
         <FieldRow label="Save in">
           <Picker
@@ -213,7 +214,7 @@ function TripForm({ trip, onClose, onRemoved }: { trip?: Trip; onClose: () => vo
           ))}
           <button type="button" onClick={() => add()} className="glass-tile rounded-full px-3 py-1.5 text-sm font-medium text-accent">+ Your own</button>
         </div>
-        {planned > 0 && planned < toSplit && <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400">The other {formatMoney(toSplit - planned, currency)} shows as Other.</p>}
+        {planned > 0 && planned < cents && <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400">The other {formatMoney(cents - planned, currency)} shows as Other.</p>}
       </div>
 
       {error && <p role="alert" className="text-sm font-medium text-rose-600 dark:text-rose-400">{error}</p>}
@@ -225,58 +226,51 @@ function TripForm({ trip, onClose, onRemoved }: { trip?: Trip; onClose: () => vo
   )
 }
 
-/** The popup to add to a trip's budget, or change a top-up. */
-export function TopUpSheet({ open, trip, topUp, onClose }: { open: boolean; trip: Trip; topUp?: TripTopUp; onClose: () => void }) {
+const OUTSIDE = 'outside'
+
+/** The popup to put money in a trip's fund. The trip's budget stays as it is. */
+export function TopUpSheet({ open, trip, topUp, short = 0, onClose, onChooseFund }: { open: boolean; trip: Trip; /** Money from outside the app, to change. */ topUp?: TripTopUp; short?: number; onClose: () => void; onChooseFund: () => void }) {
+  const bal = useBalances()
+  const fund = bal?.accounts.find((a) => a.id === trip.fundId)
   return (
-    <Sheet open={open} onClose={onClose} title={topUp ? 'Edit top-up' : 'Top up budget'}>
-      {open && <TopUpForm trip={trip} topUp={topUp} onClose={onClose} />}
+    <Sheet open={open} onClose={onClose} title={topUp ? 'Edit top-up' : 'Top up fund'}>
+      {open && bal && fund && <TopUpForm trip={trip} topUp={topUp} fund={fund} bal={bal} short={short} onClose={onClose} />}
+      {open && bal && !fund && (
+        <div className="space-y-4">
+          <p className="text-sm text-slate-500 dark:text-slate-400">This trip has no fund yet. Choose one under <b>Save in</b> first, so the money has somewhere to go.</p>
+          <button type="button" onClick={onChooseFund} className={`${btnPrimary} w-full`}>Choose a fund</button>
+        </div>
+      )}
     </Sheet>
   )
 }
 
-function TopUpForm({ trip, topUp, onClose }: { trip: Trip; topUp?: TripTopUp; onClose: () => void }) {
+function TopUpForm({ trip, topUp, fund, bal, short, onClose }: { trip: Trip; topUp?: TripTopUp; fund: Account; bal: { accounts: Account[]; balances: Map<number, number> }; short: number; onClose: () => void }) {
   const currency = useCurrency()
   const [amount, setAmount] = useState(topUp ? centsToInput(topUp.amount) : '')
+  const [fromId, setFromId] = useState(topUp ? OUTSIDE : '')
   const [date, setDate] = useState(topUp?.date ?? today())
   const [note, setNote] = useState(topUp?.note ?? '')
-  const parts = trip.parts ?? []
-  const [part, setPart] = useState(parts.some((p) => p.key === topUp?.part) ? topUp!.part! : '')
   const [error, setError] = useState('')
-  const bal = useBalances()
-  const fund = bal?.accounts.find((a) => a.id === trip.fundId)
-  // Where the money can come from: any account or fund but a card, or the trip's own fund.
-  const sources = bal && fund && !topUp ? postable(bal.accounts).filter((a) => !a.card && a.id !== fund.id) : []
-  const [fromId, setFromId] = useState('')
+  // From any account or fund but a card, or the trip's own fund.
+  const sources = postable(bal.accounts).filter((a) => !a.card && a.id !== fund.id)
   const from = sources.find((a) => String(a.id) === fromId)
-  /** The transfer made with this top-up, while it's still there. */
-  const moved = useLiveQuery(async () => (topUp?.transferUid ? db.transactions.where('uid').equals(topUp.transferUid).first() : undefined), [topUp?.transferUid])
-  const movedFrom = moved && bal?.accounts.find((a) => a.id === moved.accountId)?.name
-  const others = (trip.topUps ?? []).filter((u) => u.key !== topUp?.key)
-  const before = trip.budget + others.reduce((s, u) => s + u.amount, 0)
+  const outside = fromId === OUTSIDE
   const cents = parseAmount(amount) ?? 0
-
-  const fromAfter = from ? (bal!.balances.get(from.id) ?? 0) - cents : 0
+  const inFund = bal.balances.get(fund.id) ?? 0
   const signed = (n: number) => (n < 0 ? `-${formatMoney(-n, currency)}` : formatMoney(n, currency))
+  const row = (label: string, n: number) => ({ label, value: signed(n), red: n < 0 })
 
-  const store = (topUps: TripTopUp[]) => db.trips.update(trip.id, { topUps: topUps.length ? topUps.sort((a, b) => a.date.localeCompare(b.date)) : undefined })
   const save = async () => {
     if (cents <= 0) return setError('Enter an amount greater than zero.')
-    const transferUid = topUp ? topUp.transferUid : from ? newUid() : undefined
-    await db.transaction('rw', db.trips, db.transactions, async () => {
-      if (from && fund)
-        await db.transactions.add({ uid: transferUid, type: 'transfer', amount: cents, categoryId: 0, accountId: from.id, toAccountId: fund.id, date, note: note.trim() || `${trip.name} top-up`, createdAt: Date.now() } as Transaction)
-      // Its transfer follows a changed amount or date.
-      else if (moved && topUp && (cents !== topUp.amount || date !== topUp.date)) await db.transactions.update(moved.id, { amount: cents, date })
-      await store([...others, { key: topUp?.key ?? newUid(), date, amount: cents, ...(note.trim() ? { note: note.trim() } : {}), ...(part ? { part } : {}), ...(transferUid ? { transferUid } : {}) }])
-    })
+    if (!from && !outside) return setError('Choose where the money comes from.')
+    if (outside) await saveOutside(trip.id, fund.uid!, { key: topUp?.key ?? newUid(), date, amount: cents, ...(note.trim() ? { note: note.trim() } : {}) }, topUp?.key)
+    else await db.transactions.add({ type: 'transfer', amount: cents, categoryId: 0, accountId: from!.id, toAccountId: fund.id, date, note: note.trim() || `${trip.name} top-up`, createdAt: Date.now() } as Transaction)
     onClose()
   }
   const remove = async () => {
-    if (!topUp || !confirm(`Delete this ${formatMoney(topUp.amount, currency)} top-up? The trip's budget goes down by that much${moved ? `, and its transfer from ${movedFrom} is deleted too` : ''}.`)) return
-    await db.transaction('rw', db.trips, db.transactions, db.deletions, async () => {
-      if (moved) await removeRecord('transactions', moved.id)
-      await store(others)
-    })
+    if (!topUp || !confirm(`Delete this ${formatMoney(topUp.amount, currency)} top-up? ${fund.name} goes down by that much.`)) return
+    await saveOutside(trip.id, fund.uid!, undefined, topUp.key)
     onClose()
   }
   return (
@@ -287,37 +281,29 @@ function TopUpForm({ trip, topUp, onClose }: { trip: Trip; topUp?: TripTopUp; on
           <input inputMode="decimal" aria-label="Top-up amount" value={amount} onChange={(e) => { setAmount(e.target.value); setError('') }} placeholder="0.00" className={`${inputCls} pl-8 tabular-nums`} />
         </div>
       </FieldRow>
-      {parts.length > 0 && (
-        <FieldRow label="For">
-          <Picker title="For" value={part} onChange={setPart} groups={[{ options: [{ value: '', label: 'Whole trip' }, ...parts.map((p) => ({ value: p.key, label: p.name }))] }]} />
-        </FieldRow>
+      {!topUp && short > 0 && cents !== short && (
+        <p className="text-right text-sm">
+          <button type="button" onClick={() => { setAmount(centsToInput(short)); setError('') }} className="font-semibold tabular-nums text-accent">Use {formatMoney(short, currency)} still to add</button>
+        </p>
       )}
-      {sources.length > 0 && (
-        <FieldRow label="From">
-          <Picker
-            title="From"
-            value={fromId}
-            onChange={setFromId}
-            groups={[{ options: [{ value: '', label: 'None' }] }, ...accountGroups(bal!.accounts, { allowed: new Set(sources.map((a) => a.id)), extra: (a) => ({ end: formatMoney(bal!.balances.get(a.id) ?? 0, currency) }) })]}
-          />
-        </FieldRow>
-      )}
+      {!topUp && <FieldRow label="From">
+        <Picker
+          title="From"
+          value={fromId}
+          onChange={(v) => { setFromId(v); setError('') }}
+          groups={[...accountGroups(bal.accounts, { allowed: new Set(sources.map((a) => a.id)), extra: (a) => ({ end: formatMoney(bal.balances.get(a.id) ?? 0, currency) }) }), { title: 'Not in the app', options: [{ value: OUTSIDE, label: 'Outside the app', note: 'e.g. cash someone gave you' }] }]}
+        />
+      </FieldRow>}
       <FieldRow label="Date"><DatePicker value={date} onChange={setDate} /></FieldRow>
-      <FieldRow label="Note"><input aria-label="Top-up note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" maxLength={40} className={inputCls} /></FieldRow>
-      <Amounts rows={[{ label: 'Budget now', value: formatMoney(before + (topUp?.amount ?? 0), currency) }, { label: 'Budget after', value: formatMoney(before + cents, currency) }, ...(from ? [{ label: `${from.name} after`, value: signed(fromAfter), red: fromAfter < 0 }] : [])]} />
+      <FieldRow label="Note"><input aria-label="Top-up note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={outside ? 'e.g. From Vicky' : 'Optional'} maxLength={40} className={inputCls} /></FieldRow>
+      <Amounts rows={[row('In fund now', inFund), row('In fund after', inFund + cents - (topUp?.amount ?? 0)), ...(from ? [row(`${from.name} after`, (bal.balances.get(from.id) ?? 0) - cents)] : [])]} />
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        {from && fund
-          ? `Also adds a transfer from ${from.name} to ${fund.name}.`
-          : moved
-            ? `Changing the amount or date changes its transfer from ${movedFrom} too.`
-            : fund
-              ? "This raises the trip's budget only."
-              : "This raises the trip's budget only. To move money with it, edit the trip and choose a fund under Save in."}
+        {outside ? `Money that isn't in any account in the app. It goes in ${fund.name} and doesn't count as income.` : `Adds a transfer to ${fund.name}. The trip's budget stays at ${formatMoney(trip.budget, currency)}.`}
       </p>
       {error && <p role="alert" className="text-sm font-medium text-rose-600 dark:text-rose-400">{error}</p>}
-      <div className="flex gap-2 pt-1">
+      <div className="flex gap-2">
         {topUp && <button type="button" onClick={remove} className={btnDanger}>Delete</button>}
-        <button type="submit" className={`${btnPrimary} flex-1`}>{topUp ? 'Save top-up' : 'Top up'}</button>
+        <button type="submit" className={`${btnPrimary} flex-1`}>{topUp ? 'Save top-up' : 'Top up fund'}</button>
       </div>
     </form>
   )

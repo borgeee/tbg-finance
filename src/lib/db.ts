@@ -59,6 +59,8 @@ export interface Account extends Synced {
   categoryId?: number
   /** Balance before any transaction in the app, in cents (can be negative, e.g. a credit card). */
   openingBalance?: number
+  /** Funds: the trip top-ups from outside the app already in `openingBalance`, by key, so none is added twice. */
+  topUps?: Record<string, number>
   /** Holds guilt-free money (Home's Guilt-free tab). Until it's set, an account with "guilt" in its name counts. */
   guiltFree?: boolean
   /** A credit card: its balance is what you owe. `categoryId` is then the category its bill is under. */
@@ -117,7 +119,7 @@ export interface TripPart {
   amount: number
 }
 
-/** Something added to a trip's budget after it was planned. */
+/** Money put in a trip's fund that wasn't in any account in the app, e.g. cash someone gave you. It's part of the fund's starting balance. */
 export interface TripTopUp {
   key: string
   /** Local date, YYYY-MM-DD. */
@@ -125,10 +127,11 @@ export interface TripTopUp {
   /** In cents. */
   amount: number
   note?: string
-  /** The part it's for (a TripPart's `key`); the trip as a whole when unset. */
-  part?: string
-  /** `uid` of the transfer into the trip's fund made with it, if any. */
+  /** `uid` of the fund it went into. Missing on ones from when a top-up raised the trip's budget (see convertTopUps). */
+  fundUid?: string
+  /** Those only: the transfer made with it, and the part of the trip it was for. */
   transferUid?: string
+  part?: string
 }
 
 /** A trip with its own dates and budget. */
@@ -140,7 +143,7 @@ export interface Trip extends Synced {
   /** First and last day, YYYY-MM-DD. */
   start: string
   end: string
-  /** The initial budget for the whole trip, in cents. Top-ups come on top of it. */
+  /** For the whole trip, in cents. */
   budget: number
   topUps?: TripTopUp[]
   /** What the budget is split into. Whatever they don't cover is "Other". */

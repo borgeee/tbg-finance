@@ -33,7 +33,6 @@ export interface PartState {
   /** Undefined for "Other": what no part covers. */
   part?: TripPart
   name: string
-  /** With its top-ups. */
   budget: number
   spent: number
 }
@@ -51,9 +50,6 @@ export interface Saving {
 }
 
 export interface TripState {
-  /** The initial budget and every top-up. */
-  budget: number
-  toppedUp: number
   spent: number
   left: number
   /** Its parts, then "Other" for the rest of the budget and expenses without a part. Empty when it isn't split. */
@@ -64,25 +60,20 @@ export interface TripState {
 const monthsApart = (from: string, to: string) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7))
 const total = (txs: { amount: number }[]) => txs.reduce((s, t) => s + t.amount, 0)
 
-/** Top-ups for the trip as a whole: not for one of its parts (or for one that's gone). */
-export const looseTopUps = (topUps: TripTopUp[] | undefined, parts: { key: string }[]) => total((topUps ?? []).filter((u) => !parts.some((p) => p.key === u.part)))
-
 /** How a trip is doing. `txs` are trip expenses (any trip's); `loans` what accounts owe each other, for what the trip's fund has yet to pay back. */
 export function tripState(trip: Trip, txs: Transaction[], money?: { accounts: Account[]; balances: Map<number, number>; loans: Transaction[] }, now = today()): TripState {
   const mine = txs.filter((t) => t.type === 'expense' && t.tripId === trip.id)
   const spent = total(mine)
-  const toppedUp = total(trip.topUps ?? [])
-  const budget = trip.budget + toppedUp
-  const left = budget - spent
+  const left = trip.budget - spent
   const known = trip.parts ?? []
-  const parts: PartState[] = known.map((p) => ({ part: p, name: p.name, budget: p.amount + total((trip.topUps ?? []).filter((u) => u.part === p.key)), spent: total(mine.filter((t) => t.tripPart === p.key)) }))
+  const parts: PartState[] = known.map((p) => ({ part: p, name: p.name, budget: p.amount, spent: total(mine.filter((t) => t.tripPart === p.key)) }))
   if (known.length) {
-    const rest = trip.budget + looseTopUps(trip.topUps, known) - total(known)
+    const rest = trip.budget - total(known)
     const loose = total(mine.filter((t) => !known.some((p) => p.key === t.tripPart)))
     if (rest > 0 || loose > 0) parts.push({ name: 'Other', budget: Math.max(rest, 0), spent: loose })
   }
   const fund = money?.accounts.find((a) => a.id === trip.fundId)
-  if (!money || !fund || isPast(trip, now)) return { budget, toppedUp, spent, left, parts }
+  if (!money || !fund || isPast(trip, now)) return { spent, left, parts }
   const inFund = money.balances.get(fund.id) ?? 0
   // Still to be spent, and what the fund has to pay back to accounts that paid for it.
   const owed = allOwed(money.loans, money.accounts).filter((o) => o.by.id === fund.id).reduce((s, o) => s + o.amount, 0)
@@ -90,7 +81,66 @@ export function tripState(trip: Trip, txs: Transaction[], money?: { accounts: Ac
   // Top-ups come on paydays (the 15th and the last day), so a trip early in a month is saved for by the month before.
   const last = Number(trip.start.slice(8)) > HALF ? trip.start.slice(0, 7) : shiftMonth(trip.start.slice(0, 7), -1)
   const months = Math.max(monthsApart(now.slice(0, 7), last), 0)
-  return { budget, toppedUp, spent, left, parts, saving: { fund, inFund, short, perMonth: Math.ceil(short / Math.max(months, 1)), months } }
+  return { spent, left, parts, saving: { fund, inFund, short, perMonth: Math.ceil(short / Math.max(months, 1)), months } }
+}
+
+/**
+ * Adds, changes or (without `topUp`) deletes money from outside the app in a trip's fund. The fund's starting balance
+ * follows, so it's there to spend without counting as income.
+ */
+export async function saveOutside(tripId: number, fundUid: string, topUp: Omit<TripTopUp, 'fundUid'> | undefined, key?: string) {
+  await db.transaction('rw', db.trips, db.accounts, async () => {
+    const trip = await db.trips.get(tripId)
+    const fund = await db.accounts.where('uid').equals(fundUid).first()
+    if (!trip) return
+    const old = (trip.topUps ?? []).find((u) => u.key === key)
+    const rest = (trip.topUps ?? []).filter((u) => u !== old)
+    const topUps = topUp ? [...rest, { ...topUp, fundUid }] : rest
+    await db.trips.update(tripId, { topUps: topUps.length ? topUps : undefined })
+    if (!fund) return
+    const held = { ...fund.topUps }
+    const before = (old && held[old.key]) ?? 0
+    if (old) delete held[old.key]
+    if (topUp) held[topUp.key] = topUp.amount
+    await db.accounts.update(fund.id, { openingBalance: (fund.openingBalance ?? 0) + (topUp?.amount ?? 0) - before, topUps: held })
+  })
+}
+
+/** Whether top-ups from when they raised the trip's budget, or money missing from a fund, are still to be put right. */
+export const needsConverting = (trips: Trip[], accounts: Account[]) =>
+  trips.some((t) => t.topUps?.some((u) => !u.fundUid || accounts.some((a) => a.uid === u.fundUid && a.topUps?.[u.key] === undefined)))
+
+/**
+ * Top-ups used to raise the trip's budget only. The budget keeps what they added, and their money goes in the trip's fund
+ * (unless a transfer already put it there). Each phone may do this on its own: the records count as barely newer than
+ * before, so both get the same result and a real change made since on another phone still wins. When that brings back an
+ * older trip or fund, this runs again, and the fund's own list keeps money from being added twice or left out.
+ */
+export async function convertTopUps() {
+  await db.transaction('rw', db.trips, db.accounts, async () => {
+    for (const trip of await db.trips.toArray()) {
+      if (!trip.topUps?.length) continue
+      const old = trip.topUps.filter((u) => !u.fundUid)
+      let topUps = trip.topUps
+      if (old.length) {
+        const fund = trip.fundId !== undefined ? await db.accounts.get(trip.fundId) : undefined
+        const outside = fund ? old.filter((u) => !u.transferUid) : []
+        topUps = [...topUps.filter((u) => u.fundUid), ...outside.map(({ key, date, amount, note }) => ({ key, date, amount, ...(note ? { note } : {}), fundUid: fund!.uid! }))]
+        const parts = trip.parts?.map((p) => ({ ...p, amount: p.amount + total(old.filter((u) => u.part === p.key)) }))
+        await db.trips.update(trip.id, { budget: trip.budget + total(old), ...(parts ? { parts } : {}), topUps: topUps.length ? topUps : undefined, updatedAt: (trip.updatedAt ?? 0) + 1 })
+      }
+      for (const uid of new Set(topUps.map((u) => u.fundUid!))) {
+        const fund = await db.accounts.where('uid').equals(uid).first()
+        const missing = topUps.filter((u) => u.fundUid === uid && fund?.topUps?.[u.key] === undefined)
+        if (!fund || !missing.length) continue
+        await db.accounts.update(fund.id, {
+          openingBalance: (fund.openingBalance ?? 0) + total(missing),
+          topUps: { ...fund.topUps, ...Object.fromEntries(missing.map((u) => [u.key, u.amount])) },
+          updatedAt: (fund.updatedAt ?? 0) + 1,
+        })
+      }
+    }
+  })
 }
 
 /** Deletes a trip. Its expenses stay, and count in the monthly budgets again. */
