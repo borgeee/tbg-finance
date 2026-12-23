@@ -34,17 +34,21 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
   const txs = range.filter((x) => x.date.startsWith(month))
   const spent = sumOf(txs, 'expense')
   // Spending per main category, with its subcategories (and anything put on the main category itself) beneath.
+  // What was bought on a credit card is listed under the card instead.
+  const cards = accounts.filter((a) => a.card)
+  const onCard = (t: { accountId: number }) => cards.some((a) => a.id === t.accountId)
   const mainOf = topLevel(categories)
   const grouped = new Map<number, { amount: number; parts: Map<number, number> }>()
-  for (const [id, amount] of spendByCategory(txs)) {
+  for (const [id, amount] of spendByCategory(txs.filter((t) => !onCard(t)))) {
     const g = grouped.get(mainOf(id)) ?? { amount: 0, parts: new Map<number, number>() }
     g.amount += amount
     g.parts.set(id, (g.parts.get(id) ?? 0) + amount)
     grouped.set(mainOf(id), g)
   }
-  const rows = [...grouped]
+  const categoryRows = [...grouped]
     .map(([id, g]) => ({
-      c: catMap.get(id),
+      key: `c${id}`,
+      c: catMap.get(id) as { name: string; icon: string } | undefined,
       amount: g.amount,
       // Only list the breakdown when some of it went to a subcategory.
       parts: [...g.parts].some(([pid]) => pid !== id)
@@ -52,7 +56,23 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
         : [],
     }))
     .sort((a, b) => b.amount - a.amount)
-  const maxRow = rows[0]?.amount ?? 0
+  const cardRows = cards
+    .map((a) => {
+      const by = [...spendByCategory(txs.filter((t) => t.accountId === a.id))]
+      return {
+        key: `a${a.id}`,
+        c: a as { name: string; icon: string } | undefined,
+        amount: by.reduce((s, [, amount]) => s + amount, 0),
+        parts: by.map(([id, amount]) => ({ c: catMap.get(id), general: false, amount })).sort((x, y) => y.amount - x.amount),
+      }
+    })
+    .filter((r) => r.amount > 0)
+  // Cards sit beside Guilt-free, on the side Transportation is on; without Guilt-free, by amount like the rest.
+  const guiltAt = categoryRows.findIndex((r) => /guilt/i.test(r.c?.name ?? ''))
+  const transportAt = categoryRows.findIndex((r) => /transport/i.test(r.c?.name ?? ''))
+  const at = transportAt >= 0 && transportAt < guiltAt ? guiltAt : guiltAt + 1
+  const rows = guiltAt < 0 ? [...categoryRows, ...cardRows].sort((a, b) => b.amount - a.amount) : [...categoryRows.slice(0, at), ...cardRows, ...categoryRows.slice(at)]
+  const maxRow = Math.max(0, ...rows.map((r) => r.amount))
 
   const fmt = (c: number) => formatMoney(c, currency)
   const hasHistory = totals.some((t) => t.income || t.spent)
@@ -75,14 +95,14 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
               <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Spent</span>
-                  <span className="block text-sm text-slate-500 dark:text-slate-400">{rows.length} {rows.length === 1 ? 'category' : 'categories'}</span>
+                  <span className="block text-sm text-slate-500 dark:text-slate-400">{categoryRows.length} {categoryRows.length === 1 ? 'category' : 'categories'}</span>
                 </span>
                 <span className="shrink-0 font-semibold tabular-nums">{fmt(spent)}</span>
                 <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
               </button>
               {open && <ul className="divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800">
-                {rows.map(({ c, amount, parts }, i) => (
-                  <li key={c?.id ?? i} className="px-4 py-3">
+                {rows.map(({ key, c, amount, parts }) => (
+                  <li key={key} className="px-4 py-3">
                     <div className="flex items-center gap-3">
                     <CategoryIcon icon={c?.icon ?? '❔'} size={32} />
                     <div className="min-w-0 flex-1">
