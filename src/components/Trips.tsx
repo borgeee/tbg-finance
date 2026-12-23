@@ -52,7 +52,8 @@ export function TripsSection({ month }: { month: string }) {
   const row = (t: Trip, over: boolean) => {
     const s = tripState(t, data.txs, data.money)
     return (
-      <button key={t.id} onClick={() => navigate(`/trips/${t.id}${over ? '/past' : ''}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
+      <Card key={t.id} className="overflow-hidden">
+      <button onClick={() => navigate(`/trips/${t.id}${over ? '/past' : ''}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
         <CategoryIcon icon={tripIcon(t)} size={36} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center justify-between gap-2">
@@ -60,30 +61,33 @@ export function TripsSection({ month }: { month: string }) {
             <ChevronRight size={16} className="shrink-0 text-slate-400" />
           </span>
           <span className="block text-xs text-slate-500 dark:text-slate-400">{tripDates(t)}</span>
-          <span className="my-1.5 block"><ProgressBar value={s.spent} max={t.budget} /></span>
+          {over ? <span className="block h-1.5" /> : <span className="my-1.5 block"><ProgressBar value={s.spent} max={t.budget} /></span>}
           <Amounts rows={tripRows(t, s, fmt)} />
         </span>
       </button>
+      </Card>
     )
   }
   return (
     <div>
       <SectionTitle>Trips</SectionTitle>
-      <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
+      <div className="space-y-3">
         {current.map((t) => row(t, false))}
         {past.length > 0 && (
-          <div>
+          <Card className="overflow-hidden">
             <button onClick={() => setOpenPast((o) => !o)} aria-expanded={openPast} className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium">
               <span className="flex-1">Past trips <span className="font-normal text-slate-500 dark:text-slate-400">· {past.length}</span></span>
               <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${openPast ? 'rotate-180' : ''}`} />
             </button>
-            {openPast && <div className="divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800">{past.map((t) => row(t, true))}</div>}
-          </div>
+          </Card>
         )}
-        <button onClick={() => setAdding(true)} className="flex w-full items-center justify-center gap-1.5 px-4 py-3 text-sm font-semibold text-accent">
-          <Plus size={16} /> Add trip
-        </button>
-      </Card>
+        {openPast && past.map((t) => row(t, true))}
+        <Card className="overflow-hidden">
+          <button onClick={() => setAdding(true)} className="flex w-full items-center justify-center gap-1.5 px-4 py-3 text-sm font-semibold text-accent">
+            <Plus size={16} /> Add trip
+          </button>
+        </Card>
+      </div>
       {/* A trip in another month wouldn't show here, so it opens instead. */}
       <TripSheet open={adding} onClose={() => setAdding(false)} onAdded={(t) => tripsIn([t], month).shown.length === 0 && navigate(`/trips/${t.id}`)} />
     </div>

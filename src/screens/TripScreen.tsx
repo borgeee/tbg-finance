@@ -65,7 +65,7 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
       <div className="space-y-5 px-4">
         <Card className="p-4">
           <p className="text-sm font-medium">{tripDates(trip)}{locked && <span className="font-normal text-slate-500 dark:text-slate-400"> · {isPast(trip) ? 'Finished' : 'View only'}</span>}</p>
-          <div className="my-2"><ProgressBar value={s.spent} max={trip.budget} /></div>
+          {locked ? <div className="h-2" /> : <div className="my-2"><ProgressBar value={s.spent} max={trip.budget} /></div>}
           <Amounts rows={tripRows(trip, s, fmt)} />
           {s.saving && !locked && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{s.saving.short > 0 ? `The budget is the plan. Add the money with Top up fund.` : `${s.saving.fund.name} has enough for this trip.`}{s.saving.lent > 0 && ` ${fmt(s.saving.lent)} of its top-ups is still to pay back.`}</p>}
         </Card>
@@ -77,7 +77,7 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
               {s.parts.map((p) => (
                 <div key={p.part?.key ?? 'other'} className="px-4 py-3">
                   <p className="truncate text-sm font-medium">{p.name}</p>
-                  <div className="my-1.5"><ProgressBar value={p.spent} max={p.budget || (p.spent ? p.spent / 2 : 0)} /></div>
+                  {locked ? <div className="h-1.5" /> : <div className="my-1.5"><ProgressBar value={p.spent} max={p.budget || (p.spent ? p.spent / 2 : 0)} /></div>}
                   <Amounts rows={budgetRows(p.budget - p.spent, p.spent, p.budget, fmt)} />
                 </div>
               ))}
