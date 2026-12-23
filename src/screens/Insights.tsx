@@ -33,6 +33,10 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
   })
   const txs = range.filter((x) => x.date.startsWith(month))
   const spent = sumOf(txs, 'expense')
+  // How much of it was charged to credit cards.
+  const cardTxs = txs.filter((t) => t.type === 'expense' && accounts.some((a) => a.card && a.id === t.accountId))
+  const onCard = sumOf(cardTxs, 'expense')
+  const cardsUsed = [...new Set(cardTxs.map((t) => t.accountId))]
   // Spending per main category, with its subcategories (and anything put on the main category itself) beneath.
   const mainOf = topLevel(categories)
   const grouped = new Map<number, { amount: number; parts: Map<number, number> }>()
@@ -76,6 +80,9 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Spent</span>
                   <span className="block text-sm text-slate-500 dark:text-slate-400">{rows.length} {rows.length === 1 ? 'category' : 'categories'}</span>
+                  {onCard > 0 && (
+                    <span className="block text-sm text-slate-500 dark:text-slate-400">Incl. {cardsUsed.length === 1 ? accounts.find((a) => a.id === cardsUsed[0])?.name : 'cards'} {fmt(onCard)}</span>
+                  )}
                 </span>
                 <span className="shrink-0 font-semibold tabular-nums">{fmt(spent)}</span>
                 <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
