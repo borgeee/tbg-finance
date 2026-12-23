@@ -126,7 +126,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
       ? formatMoney(items.reduce((s, t) => s + accountDelta(t, accSet), 0), currency, 'exceptZero')
       : paybacks
       ? // What was owed, less what was paid back.
-        formatMoney(items.reduce((s, t) => s + (t.type === 'expense' ? -t.amount : (t.payback ?? 0)), 0), currency, 'exceptZero')
+        formatMoney(items.reduce((s, t) => s + (t.owedBy !== undefined ? -t.amount : (t.payback ?? 0)), 0), currency, 'exceptZero')
       : f.type === 'transfer'
       ? formatMoney(items.reduce((s, t) => s + t.amount, 0), currency)
       : formatMoney(items.reduce((s, t) => s + (t.type === 'income' ? t.amount : t.type === 'expense' ? -t.amount : 0), 0), currency, 'exceptZero')

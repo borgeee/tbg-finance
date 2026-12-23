@@ -29,7 +29,8 @@ export function guiltFreeAdded(txs: Transaction[], free: Set<number>): number {
   let sum = 0
   for (const t of txs) {
     if (t.type === 'income' && free.has(t.accountId)) sum += t.amount
-    if (t.type !== 'transfer') continue
+    // Lent, not moved: it comes back when it's paid back, which isn't counted either.
+    if (t.type !== 'transfer' || t.owedBy !== undefined) continue
     const moved = t.amount - (t.payback ?? 0)
     if (t.toAccountId !== undefined && free.has(t.toAccountId)) sum += moved
     // Paying back what another account owed is money leaving: that expense isn't counted here.

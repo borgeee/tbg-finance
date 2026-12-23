@@ -33,7 +33,7 @@ export function entryLook(e: Entry, category?: Category, account?: Account, toAc
   }
 }
 
-export function TransactionRow({ tx, category, account, toAccount, currency, showDate, forAccount, balanceAfter, detail, description, icon = true }: {
+export function TransactionRow({ tx, category, account, toAccount, currency, showDate, forAccount, balanceAfter, detail, description, icon = true, onClick }: {
   tx: Entry & { id: number; date: string }
   category?: Category
   account?: Account
@@ -50,12 +50,14 @@ export function TransactionRow({ tx, category, account, toAccount, currency, sho
   description?: string
   /** Off in a list under its category, which already shows it. */
   icon?: boolean
+  /** Instead of opening it on its own screen. */
+  onClick?: () => void
 }) {
   const look = entryLook(tx, category, account, toAccount, forAccount)
   const meta = [detail ?? look.detail, showDate ? dayLabel(tx.date) : null].filter(Boolean).join(' · ')
   return (
     <button
-      onClick={() => navigate(`/edit/${tx.id}`)}
+      onClick={onClick ?? (() => navigate(`/edit/${tx.id}`))}
       className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
     >
       {icon && <CategoryIcon icon={look.icon} />}

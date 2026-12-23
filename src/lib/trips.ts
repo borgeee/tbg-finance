@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, removeRecord, type Account, type Transaction, type Trip, type TripPart, type TripTopUp } from './db'
 import { addDays, parseISODate, shiftMonth, today } from './dates'
 import { HALF } from './funds'
-import { allOwed } from './payBack'
+import { stillOwes } from './payBack'
 
 export const TRIP_ICONS = ['✈️', '🚗', '🚌', '🚢', '🏖️', '⛰️']
 export const tripIcon = (t: Pick<Trip, 'icon'>) => t.icon || TRIP_ICONS[0]
@@ -41,6 +41,8 @@ export interface Saving {
   fund: Account
   /** What's in the fund now. */
   inFund: number
+  /** Top-ups from your other accounts that it hasn't paid back. */
+  lent: number
   /** What the fund still needs before the trip (0 when it's ready). */
   short: number
   /** What to put in each month, from next month until the last payday before the trip. */
@@ -75,13 +77,13 @@ export function tripState(trip: Trip, txs: Transaction[], money?: { accounts: Ac
   const fund = money?.accounts.find((a) => a.id === trip.fundId)
   if (!money || !fund || isPast(trip, now)) return { spent, left, parts }
   const inFund = money.balances.get(fund.id) ?? 0
-  // Still to be spent, and what the fund has to pay back to accounts that paid for it.
-  const owed = allOwed(money.loans, money.accounts).filter((o) => o.by.id === fund.id).reduce((s, o) => s + o.amount, 0)
-  const short = Math.max(Math.max(left, 0) + owed - inFund, 0)
+  // Still to be spent, and what the fund has to pay back to accounts that paid for it. Money it was lent is there to spend.
+  const owes = stillOwes(money.loans, fund.id, now)
+  const short = Math.max(Math.max(left, 0) + owes.expenses - inFund, 0)
   // Top-ups come on paydays (the 15th and the last day), so a trip early in a month is saved for by the month before.
   const last = Number(trip.start.slice(8)) > HALF ? trip.start.slice(0, 7) : shiftMonth(trip.start.slice(0, 7), -1)
   const months = Math.max(monthsApart(now.slice(0, 7), last), 0)
-  return { spent, left, parts, saving: { fund, inFund, short, perMonth: Math.ceil(short / Math.max(months, 1)), months } }
+  return { spent, left, parts, saving: { fund, inFund, lent: owes.lent, short, perMonth: Math.ceil(short / Math.max(months, 1)), months } }
 }
 
 /**

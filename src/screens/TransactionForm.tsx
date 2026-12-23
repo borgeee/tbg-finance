@@ -56,6 +56,8 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
   const [owedPicked, setOwedPicked] = useState<number | null | undefined>(undefined)
   /** Transfers: whether it pays back what's owed, once switched by hand. */
   const [paysBackPicked, setPaysBackPicked] = useState<boolean | undefined>(undefined)
+  /** A top-up from one of your accounts: whether the fund is to pay it back. */
+  const [lent, setLent] = useState(existing?.type === 'transfer' && existing.owedBy !== undefined)
   const [date, setDate] = useState(existing?.date ?? today())
   const [note, setNote] = useState(existing?.note ?? '')
   const [description, setDescription] = useState(existing?.description ?? '')
@@ -158,7 +160,7 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
     if (!date) return setError('Pick a date.')
     setSaving(true)
     const data = isTransfer
-      ? { type, amount: cents, categoryId: 0, accountId, toAccountId, date, note: note.trim(), ...(repeat === 'never' ? { payback: paysBack ? Math.min(cents, owedNow) : undefined, paybackFor: paysBack && debt.by.id !== accountId ? debt.by.id : undefined, owedBy: undefined, tripId: undefined, tripPart: undefined, description: undefined } : {}) }
+      ? { type, amount: cents, categoryId: 0, accountId, toAccountId, date, note: note.trim(), ...(repeat === 'never' ? { payback: paysBack ? Math.min(cents, owedNow) : undefined, paybackFor: paysBack && debt.by.id !== accountId ? debt.by.id : undefined, owedBy: lent ? toAccountId : undefined, tripId: undefined, tripPart: undefined, description: undefined } : {}) }
       : { type, amount: cents, categoryId: categoryId!, accountId, toAccountId: undefined, date, note: note.trim(), ...(card && payFund && asideFrom !== undefined ? { asideFrom, asideTo: payFund.id } : { asideFrom: undefined, asideTo: undefined }), ...(repeat === 'never' ? { owedBy, payback: undefined, paybackFor: undefined, tripId: trip?.id, tripPart: trip?.parts?.some((p) => p.key === tripPart) ? tripPart : undefined, description: description.trim() || undefined } : {}) }
     if (existing) await db.transactions.update(existing.id, data)
     else if (repeat !== 'never') {
@@ -373,6 +375,16 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
               {paysBack && debt.by.id !== accountId && <p className="text-xs text-slate-500 dark:text-slate-400">{nameOf(accountId)} pays it instead of {debt.by.name}.</p>}
             </div>
             <Switch on={paysBack} onChange={setPaysBackPicked} label={`Pays back ${nameOf(toAccountId)}`} />
+          </div>
+        )}
+
+        {isTransfer && existing?.type === 'transfer' && existing.owedBy !== undefined && (
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">Pay back {nameOf(accountId)}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{lent ? `${nameOf(toAccountId)} owes it. It's in To pay back until it's paid.` : 'Not added to To pay back.'}</p>
+            </div>
+            <Switch on={lent} onChange={setLent} label={`Pay back ${nameOf(accountId)}`} />
           </div>
         )}
 

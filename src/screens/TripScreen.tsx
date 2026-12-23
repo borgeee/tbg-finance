@@ -2,14 +2,15 @@ import { useState } from 'react'
 import { ChevronDown, Pencil, Plus } from 'lucide-react'
 import { Amounts, budgetRows } from '../components/Amounts'
 import { TransactionRow } from '../components/TransactionRow'
+import { TripExpenseSheet } from '../components/TripExpense'
 import { TopUpSheet, TripSheet, tripRows, useTripData } from '../components/Trips'
 import { Card, CategoryIcon, FoldTitle, Header, ProgressBar, SectionTitle, btnPrimary, btnSecondary } from '../components/ui'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type TripTopUp } from '../lib/db'
+import { db, type Transaction, type TripTopUp } from '../lib/db'
 import { dayLabel } from '../lib/dates'
 import { byId, sortTransactions, useCategories } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
-import { goBack, navigate } from '../lib/router'
+import { goBack } from '../lib/router'
 import { useRemembered, useRememberedSet } from '../lib/remember'
 import { useCurrency } from '../lib/settings'
 import { isPast, tripDates, tripIcon, tripState } from '../lib/trips'
@@ -21,6 +22,7 @@ export default function TripScreen({ id }: { id: number }) {
   const categories = useCategories()
   const [editing, setEditing] = useState(false)
   const [topping, setTopping] = useState<{ topUp?: TripTopUp } | null>(null)
+  const [spending, setSpending] = useState<{ expense?: Transaction } | null>(null)
   const [showFund, setShowFund] = useRemembered('open.trip.fund', false)
   const [showSpent, setShowSpent] = useRemembered('open.trip.expenses', false)
   const [openCats, setOpenCats] = useRememberedSet('open.trip.categories')
@@ -64,7 +66,7 @@ export default function TripScreen({ id }: { id: number }) {
           <p className="text-sm font-medium">{tripDates(trip)}{isPast(trip) && <span className="font-normal text-slate-500 dark:text-slate-400"> · Finished</span>}</p>
           <div className="my-2"><ProgressBar value={s.spent} max={trip.budget} /></div>
           <Amounts rows={tripRows(trip, s, fmt)} />
-          {s.saving && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{s.saving.short > 0 ? `The budget is the plan. Add the money with Top up fund.` : `${s.saving.fund.name} has enough for this trip.`}</p>}
+          {s.saving && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{s.saving.short > 0 ? `The budget is the plan. Add the money with Top up fund.` : `${s.saving.fund.name} has enough for this trip.`}{s.saving.lent > 0 && ` ${fmt(s.saving.lent)} of its top-ups is still to pay back.`}</p>}
         </Card>
 
         {s.parts.length > 0 && (
@@ -84,7 +86,7 @@ export default function TripScreen({ id }: { id: number }) {
 
         <div className="grid grid-cols-2 gap-2">
           <button onClick={() => setTopping({})} className={`${btnSecondary} !px-2`}>Top up fund</button>
-          <button onClick={() => navigate(`/add/trip/${id}`)} className={`${btnPrimary} !px-2`}><Plus size={18} /> Add expense</button>
+          <button onClick={() => setSpending({})} className={`${btnPrimary} !px-2`}><Plus size={18} /> Add expense</button>
         </div>
 
         {fund && (added.length > 0 || outside.length > 0 || startedWith !== 0) && (
@@ -130,7 +132,7 @@ export default function TripScreen({ id }: { id: number }) {
                     {openCats.has(g.id) && (
                       <div className="divide-y divide-slate-100 border-t border-slate-100 pl-3 dark:divide-slate-800 dark:border-slate-800">
                         {g.txs.map((t) => (
-                          <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} currency={currency} showDate icon={false} detail={[partName.get(t.tripPart ?? ''), accMap.get(t.accountId)?.name].filter(Boolean).join(' · ')} description={t.description} />
+                          <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} currency={currency} showDate icon={false} onClick={() => setSpending({ expense: t })} detail={[partName.get(t.tripPart ?? ''), accMap.get(t.accountId)?.name].filter(Boolean).join(' · ')} description={t.description} />
                         ))}
                       </div>
                     )}
@@ -142,6 +144,7 @@ export default function TripScreen({ id }: { id: number }) {
         </div>
       </div>
       <TopUpSheet open={!!topping} trip={trip} topUp={topping?.topUp} short={s.saving?.short} onClose={() => setTopping(null)} onChooseFund={() => { setTopping(null); setEditing(true) }} />
+      <TripExpenseSheet open={!!spending} trip={trip} expense={spending?.expense} left={s.left} money={data.money} categories={categories} onClose={() => setSpending(null)} />
       <TripSheet open={editing} trip={trip} onClose={() => setEditing(false)} onRemoved={() => goBack('/budgets')} />
     </>
   )

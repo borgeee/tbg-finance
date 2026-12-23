@@ -15,7 +15,7 @@ import { TRIP_ICONS, convertTopUps, isPast, needsConverting, removeTrip, saveOut
 import { Amounts, budgetRows, type Row } from './Amounts'
 import { DatePicker } from './DatePicker'
 import { FieldRow, Picker, accountGroups } from './Picker'
-import { Card, CategoryIcon, ProgressBar, SectionTitle, Sheet, btnDanger, btnPrimary, inputCls } from './ui'
+import { Card, CategoryIcon, ProgressBar, SectionTitle, Sheet, Switch, btnDanger, btnPrimary, inputCls } from './ui'
 
 /** A trip's budget left and spent, and how saving up for it is going. */
 export function tripRows(trip: Trip, { spent, left, saving: s }: TripState, fmt: (c: number) => string): Row[] {
@@ -226,6 +226,19 @@ function TripForm({ trip, onClose, onRemoved }: { trip?: Trip; onClose: () => vo
   )
 }
 
+/** The Amount row of a trip's popups. */
+export function AmountField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const currency = useCurrency()
+  return (
+    <FieldRow label="Amount">
+      <div className="relative">
+        <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-slate-500">{currencySymbol(currency)}</span>
+        <input inputMode="decimal" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} placeholder="0.00" className={`${inputCls} pl-8 tabular-nums`} />
+      </div>
+    </FieldRow>
+  )
+}
+
 const OUTSIDE = 'outside'
 
 /** The popup to put money in a trip's fund. The trip's budget stays as it is. */
@@ -251,6 +264,8 @@ function TopUpForm({ trip, topUp, fund, bal, short, onClose }: { trip: Trip; top
   const [fromId, setFromId] = useState(topUp ? OUTSIDE : '')
   const [date, setDate] = useState(topUp?.date ?? today())
   const [note, setNote] = useState(topUp?.note ?? '')
+  /** From one of your accounts: whether the fund is to pay it back. */
+  const [lent, setLent] = useState(true)
   const [error, setError] = useState('')
   // From any account or fund but a card, or the trip's own fund.
   const sources = postable(bal.accounts).filter((a) => !a.card && a.id !== fund.id)
@@ -265,7 +280,7 @@ function TopUpForm({ trip, topUp, fund, bal, short, onClose }: { trip: Trip; top
     if (cents <= 0) return setError('Enter an amount greater than zero.')
     if (!from && !outside) return setError('Choose where the money comes from.')
     if (outside) await saveOutside(trip.id, fund.uid!, { key: topUp?.key ?? newUid(), date, amount: cents, ...(note.trim() ? { note: note.trim() } : {}) }, topUp?.key)
-    else await db.transactions.add({ type: 'transfer', amount: cents, categoryId: 0, accountId: from!.id, toAccountId: fund.id, date, note: note.trim() || `${trip.name} top-up`, createdAt: Date.now() } as Transaction)
+    else await db.transactions.add({ type: 'transfer', amount: cents, categoryId: 0, accountId: from!.id, toAccountId: fund.id, date, note: note.trim() || 'Trip top-up', ...(lent ? { owedBy: fund.id } : {}), createdAt: Date.now() } as Transaction)
     onClose()
   }
   const remove = async () => {
@@ -275,12 +290,7 @@ function TopUpForm({ trip, topUp, fund, bal, short, onClose }: { trip: Trip; top
   }
   return (
     <form onSubmit={(e) => { e.preventDefault(); save() }} className="space-y-3">
-      <FieldRow label="Amount">
-        <div className="relative">
-          <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-slate-500">{currencySymbol(currency)}</span>
-          <input inputMode="decimal" aria-label="Top-up amount" value={amount} onChange={(e) => { setAmount(e.target.value); setError('') }} placeholder="0.00" className={`${inputCls} pl-8 tabular-nums`} />
-        </div>
-      </FieldRow>
+      <AmountField label="Top-up amount" value={amount} onChange={(v) => { setAmount(v); setError('') }} />
       {!topUp && short > 0 && cents !== short && (
         <p className="text-right text-sm">
           <button type="button" onClick={() => { setAmount(centsToInput(short)); setError('') }} className="font-semibold tabular-nums text-accent">Use {formatMoney(short, currency)} still to add</button>
@@ -291,11 +301,20 @@ function TopUpForm({ trip, topUp, fund, bal, short, onClose }: { trip: Trip; top
           title="From"
           value={fromId}
           onChange={(v) => { setFromId(v); setError('') }}
-          groups={[...accountGroups(bal.accounts, { allowed: new Set(sources.map((a) => a.id)), extra: (a) => ({ end: formatMoney(bal.balances.get(a.id) ?? 0, currency) }) }), { title: 'Not in the app', options: [{ value: OUTSIDE, label: 'Outside the app', note: 'e.g. cash someone gave you' }] }]}
+          groups={[{ options: [{ value: OUTSIDE, label: 'External fund', icon: '💵', note: 'e.g. cash someone gave you' }] }, ...accountGroups(bal.accounts, { allowed: new Set(sources.map((a) => a.id)), extra: (a) => ({ end: formatMoney(bal.balances.get(a.id) ?? 0, currency) }) })]}
         />
       </FieldRow>}
       <FieldRow label="Date"><DatePicker value={date} onChange={setDate} /></FieldRow>
       <FieldRow label="Note"><input aria-label="Top-up note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={outside ? 'e.g. From Vicky' : 'Optional'} maxLength={40} className={inputCls} /></FieldRow>
+      {from && (
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-medium">Pay back {from.name}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{lent ? 'Added to To pay back on Home.' : 'Not added to To pay back.'}</p>
+          </div>
+          <Switch on={lent} onChange={setLent} label={`Pay back ${from.name}`} />
+        </div>
+      )}
       <Amounts rows={[row('In fund now', inFund), row('In fund after', inFund + cents - (topUp?.amount ?? 0)), ...(from ? [row(`${from.name} after`, (bal.balances.get(from.id) ?? 0) - cents)] : [])]} />
       <p className="text-xs text-slate-500 dark:text-slate-400">
         {outside ? `Money that isn't in any account in the app. It goes in ${fund.name} and doesn't count as income.` : `Adds a transfer to ${fund.name}. The trip's budget stays at ${formatMoney(trip.budget, currency)}.`}

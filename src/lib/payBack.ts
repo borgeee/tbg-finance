@@ -5,14 +5,14 @@ import { today } from './dates'
 export interface Owed {
   /** The fund that should pay: the money for that category was here all along. */
   by: Account
-  /** The fund the expense was actually paid from. */
+  /** The fund the expense was actually paid from, or that lent the money. */
   to: Account
   amount: number
 }
 
 type Tx = Pick<Transaction, 'type' | 'amount' | 'accountId' | 'toAccountId' | 'owedBy' | 'payback' | 'paybackFor' | 'date'>
 
-/** Every expense that another account should pay back, and every transfer that paid some back. */
+/** Every expense or top-up that another account should pay back, and every transfer that paid some back. */
 export const useLoans = () => useLiveQuery(() => db.transactions.filter((t) => t.owedBy !== undefined || !!t.payback).toArray(), [])
 
 /** Whose debt a payback transfer cleared. */
@@ -23,7 +23,7 @@ export function owedBetween(txs: Tx[], by: number, to: number, now = today()) {
   let sum = 0
   for (const t of txs) {
     if (t.date > now) continue
-    if (t.type === 'expense' && t.owedBy === by && t.accountId === to) sum += t.amount
+    if (t.owedBy === by && t.accountId === to) sum += t.amount
     if (t.type === 'transfer' && t.payback && debtor(t) === by && t.toAccountId === to) sum -= t.payback
   }
   return Math.max(0, sum)
@@ -34,7 +34,7 @@ export function allOwed(txs: Tx[], accounts: Account[]): Owed[] {
   const accMap = new Map(accounts.map((a) => [a.id, a]))
   const pairs = new Map<string, Owed>()
   for (const t of txs) {
-    if (t.type !== 'expense' || t.owedBy === undefined) continue
+    if (t.owedBy === undefined) continue
     const by = accMap.get(t.owedBy)
     const to = accMap.get(t.accountId)
     const key = `${t.owedBy}|${t.accountId}`
@@ -44,12 +44,12 @@ export function allOwed(txs: Tx[], accounts: Account[]): Owed[] {
 }
 
 /**
- * Matches paybacks to expenses, oldest first. Gives what's still owed on each expense, and `onPaid` hears of
+ * Matches paybacks to what's owed, oldest first. Gives what's still owed on each expense or top-up, and `onPaid` hears of
  * each part paid. Every expense is included, with 0 left once it's paid back.
  */
 function settle(loans: Transaction[], now: string, onPaid?: (expense: Transaction, payback: Transaction, part: number) => void) {
   const inOrder = loans.filter((t) => t.date <= now).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
-  const open = inOrder.filter((t) => t.type === 'expense' && t.owedBy !== undefined).map((t) => ({ t, left: t.amount }))
+  const open = inOrder.filter((t) => t.owedBy !== undefined).map((t) => ({ t, left: t.amount }))
   for (const p of inOrder) {
     if (p.type !== 'transfer' || !p.payback) continue
     let left = p.payback
@@ -65,7 +65,14 @@ function settle(loans: Transaction[], now: string, onPaid?: (expense: Transactio
   return open
 }
 
-/** Expenses not fully paid back yet, newest first. */
+/** What a fund still owes: to accounts that paid its expenses, and for money it was lent. */
+export function stillOwes(loans: Transaction[], by: number, now = today()) {
+  const owed = { expenses: 0, lent: 0 }
+  for (const { t, left } of settle(loans, now)) if (t.owedBy === by) owed[t.type === 'expense' ? 'expenses' : 'lent'] += left
+  return owed
+}
+
+/** Expenses and top-ups not fully paid back yet, newest first. */
 export const unpaidLoans = (loans: Transaction[], now = today()) =>
   settle(loans, now)
     .filter((e) => e.left > 0)
