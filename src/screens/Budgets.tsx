@@ -12,7 +12,7 @@ import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/m
 import { useCurrency } from '../lib/settings'
 import { SortableList } from '../components/SortableList'
 import { reorderCategories } from '../lib/reorder'
-import { HALF, budgetLines, fundFor, inHalves, splitStart, type BudgetLine } from '../lib/funds'
+import { HALF, budgetLines, forTotals, fundFor, inHalves, splitStart, type BudgetLine } from '../lib/funds'
 import { shiftMonth, today } from '../lib/dates'
 import { cardForBill } from '../lib/cards'
 import { GOAL_EVERY, goalState } from '../lib/goals'
@@ -71,8 +71,9 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
     .map((g) => ({ ...g, unset: (g.subs.length ? g.subs : [g.category]).filter((c) => !lineOf.has(c.id) && !off.has(c.id) && !cardBill(c)) }))
     .filter((g) => g.unset.length > 0)
   const setBudget = (c: Category) => setEditing({ c: fullName.get(c.id) ?? c })
-  const total = monthLines.reduce((s, l) => s + l.budget, 0)
-  const totalSpent = monthLines.reduce((s, l) => s + l.spent, 0)
+  const totals = forTotals(monthLines, allTxs, bal.accounts, month)
+  const total = totals.reduce((s, l) => s + l.budget, 0)
+  const totalSpent = totals.reduce((s, l) => s + l.spent, 0)
   const fmt = (c: number) => formatMoney(c, currency)
 
   return (

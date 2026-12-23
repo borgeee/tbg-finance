@@ -12,7 +12,7 @@ import { hasUnsyncedChanges, isConnected, lastSyncAt, signInAgain, syncAgeLabel,
 import { useState } from 'react'
 import { addDays, currentMonth, daysLeftInMonth, dayLabel, today } from '../lib/dates'
 import { budgetSpend, byId, sortTransactions, sumOf, useAccounts, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
-import { budgetLines, inHalves, paidFrom } from '../lib/funds'
+import { budgetLines, forTotals, inHalves, paidFrom } from '../lib/funds'
 import { guiltFreeAccounts, guiltFreeAdded, guiltFreeExpenses } from '../lib/guiltFree'
 import { coveredByOthers, useLoans } from '../lib/payBack'
 import { formatMoney } from '../lib/money'
@@ -61,11 +61,12 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const expenseCount = spentTxs.length
   // Categories paid from a fund count what's in the fund as what's left (it rolls over).
   const lines = budgetLines(categories, spentBy, bal.accounts, bal.balances, month, txs)
-  // The budgets listed show the half we're in when split; the totals are for the whole month.
+  // The budgets listed show the half we're in when split; the totals are for the whole month, with what's really left in those.
   const halfLineOf = new Map(inHalves(lines, allTxs ?? [], bal.accounts, month).map((l) => [l.c.id, l]))
-  const totalBudget = lines.reduce((s, l) => s + l.budget, 0)
-  const budgetSpent = lines.reduce((s, l) => s + l.spent, 0)
-  const left = lines.reduce((s, l) => s + l.left, 0)
+  const totals = forTotals(lines, allTxs, bal.accounts, month)
+  const totalBudget = totals.reduce((s, l) => s + l.budget, 0)
+  const budgetSpent = totals.reduce((s, l) => s + l.spent, 0)
+  const left = totals.reduce((s, l) => s + l.left, 0)
   const daysLeft = daysLeftInMonth(month)
   const ratio = (l: (typeof lines)[number]) => (l.budget > 0 ? l.spent / l.budget : l.spent > 0 ? Infinity : 0)
   // The budgets switched on for Home, in the Budgets order. Until any are, the four closest to their limit.

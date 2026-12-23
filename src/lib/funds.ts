@@ -200,3 +200,17 @@ export function budgetLines(categories: Category[], spentBy: Map<number, number>
   }
   return lines
 }
+
+/**
+ * Budget lines for the current month's totals. A split budget has left what its half does (what's in its fund, not
+ * budget that was never put in), plus the second half's share until that starts; its budget is that and what was used.
+ */
+export function forTotals(lines: BudgetLine[], txs: Transaction[] | undefined, accounts: Account[], month: string, now = today()): BudgetLine[] {
+  if (!txs || month !== now.slice(0, 7)) return lines
+  return lines.map((l) => {
+    if (l.c.split !== 'half' || !l.c.budget) return l
+    const h = halfBudget(l.c, txs, accounts, now)
+    const left = h.left + (h.key.endsWith('-a') ? l.c.budget - Math.floor(l.c.budget / 2) : 0)
+    return { ...l, left, budget: Math.max(left + l.spent + (l.movedOut ?? 0), 0) }
+  })
+}
