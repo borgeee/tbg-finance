@@ -108,7 +108,7 @@ export default function TripScreen({ id }: { id: number }) {
                       <span className="shrink-0 font-semibold tabular-nums text-positive">+{fmt(u.amount)}</span>
                     </button>
                   ))}
-                  {startedWith !== 0 && <p className="flex justify-between gap-3 px-4 py-3 text-sm"><span>Starting balance</span><span className="font-medium tabular-nums">{startedWith < 0 ? '-' : ''}{fmt(Math.abs(startedWith))}</span></p>}
+                  {startedWith !== 0 && <p className="flex justify-between gap-3 px-4 py-3 text-sm"><span>Start balance</span><span className="font-medium tabular-nums">{startedWith < 0 ? '-' : ''}{fmt(Math.abs(startedWith))}</span></p>}
                 </>
               )}
             </Card>

@@ -78,7 +78,7 @@ export function AccountsCard({ currency }: { currency: string }) {
         })}
         {noneSet && (
           <button onClick={() => navigate('/settings/accounts')} className="w-full px-4 py-3 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50">
-            <span className="font-semibold text-accent">Set your current balances</span>
+            <span className="font-semibold text-accent">Set your start balances</span>
           </button>
         )}
       </Card>

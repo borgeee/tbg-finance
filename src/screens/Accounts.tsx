@@ -12,7 +12,7 @@ import { payFundOf } from '../lib/cards'
 import { DayPicker } from '../components/DatePicker'
 import { SortableList } from '../components/SortableList'
 import { nextOrder, reorderAccounts } from '../lib/reorder'
-import { grouped } from '../lib/funds'
+import { externalIn, grouped, startBalance } from '../lib/funds'
 import { cardUse } from '../lib/cards'
 import { CardUseRows } from '../components/CardsCard'
 import { isGuiltFree } from '../lib/guiltFree'
@@ -44,6 +44,12 @@ export default function Accounts() {
         {!hasFunds && a.openingBalance === undefined && !v ? 'No balance set' : formatMoney(v, currency)}
       </span>
     )
+  }
+
+  /** Under the name: the balance it started with. What's beside it is the balance now. */
+  const start = (a: Account) => {
+    const v = a.card ? 0 : startBalance(a)
+    return v ? <span className="block text-xs tabular-nums text-slate-500 dark:text-slate-400">Start {formatMoney(v, currency)}</span> : null
   }
 
   return (
@@ -79,6 +85,7 @@ export default function Accounts() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{a.name}</span>
                       {funds.length > 0 && <span className="block text-xs text-slate-500 dark:text-slate-400">{funds.length} {funds.length === 1 ? 'fund' : 'funds'}</span>}
+                      {funds.length === 0 && start(a)}
                     </span>
                     {a.archived && <span className="text-xs text-slate-500">Hidden</span>}
                     {amount(a, funds.length > 0)}
@@ -103,6 +110,7 @@ export default function Accounts() {
                               <span className="text-lg">{f.icon}</span>
                               <span className="min-w-0 flex-1">
                                 <span className="block truncate text-sm font-medium">{f.name}</span>
+                                {start(f)}
                               </span>
                               {f.archived && <span className="text-xs text-slate-500">Hidden</span>}
                               {amount(f, false)}
@@ -189,12 +197,16 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
 
   const txs = useLiveQuery(async () => (source !== undefined ? txsOf(source) : []), [source])
   const used = draft.id ? (txs?.length ?? 0) : 0
-  // Effect of all transactions so far, so "current balance" can be turned into a starting balance.
+  // Effect of all transactions so far, for the current balance.
   const movement = source !== undefined && txs ? (computeBalances([{ id: source, name: '', icon: '' }], txs).get(source) ?? 0) : 0
   const opening = draft.id ? draft.openingBalance : firstFund ? bank!.openingBalance : undefined
-  const current = opening === undefined && !(firstFund && movement) ? undefined : (opening ?? 0) + movement
+  /** Added to a trip's fund from outside the app: part of the opening balance, but not what it started with. */
+  const external = externalIn((firstFund ? bank : draft) ?? {})
+  const start = opening === undefined ? undefined : opening - external
   const [balance, setBalance] = useState<string | null>(null)
-  const balanceInput = balance ?? (current === undefined ? '' : String(current / 100))
+  const balanceInput = balance ?? (start === undefined ? '' : String(start / 100))
+  /** What it holds now, following what's typed as the start balance. */
+  const current = (parseSigned(balanceInput) ?? 0) + external + movement
 
   const fundTotal = useLiveQuery(async () => {
     if (!hasFunds) return 0
@@ -210,8 +222,8 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
     if (!hasFunds && balanceInput.trim()) {
       const cents = parseSigned(balanceInput)
       if (cents === null) return setError('Enter the balance as a number, e.g. 1250.00 or -300.')
-      openingBalance = cents - movement
-    } else openingBalance = hasFunds ? undefined : firstFund ? opening : undefined
+      openingBalance = cents + external
+    } else openingBalance = hasFunds ? undefined : external || undefined
     const isCard = card && !isFund && !hasFunds
     const limitCents = isCard && limit.trim() ? parseAmount(limit) : undefined
     if (limitCents === null) return setError('Enter the card limit as a number, e.g. 15000.')
@@ -345,26 +357,35 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
           <p className="mt-1 text-slate-500 dark:text-slate-400">To move money between funds, add a Transfer.</p>
         </div>
       ) : (
+        <div>
         <label className="block">
-          <span className={label}>Current balance</span>
+          <span className={label}>Start balance</span>
           <div className="relative">
             <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-slate-500">{currencySymbol(currency)}</span>
             <input
               inputMode="decimal"
               value={balanceInput}
               onChange={(e) => { setBalance(e.target.value); setError('') }}
-              placeholder={isFund ? 'What this fund holds today' : 'What your bank shows today'}
+              placeholder={isFund ? 'What this fund started with' : 'What it started with'}
               className={`${inputCls} pl-10 tabular-nums`}
             />
           </div>
           <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
             {firstFund
-              ? `${bank!.name}'s money and history move into this first fund. Enter what the fund holds.`
+              ? `${bank!.name}'s money and history move into this first fund.`
               : card
-                ? 'What you owe, with a minus sign (-250), or 0.'
-                : 'Use a minus sign for money owed (-250).'}
+                ? 'What you owed at the start, with a minus sign (-250), or 0.'
+                : 'What it had before the transactions here.'}
           </span>
         </label>
+        {source !== undefined && txs && (
+          <div className="mt-3 space-y-1.5 rounded-xl bg-slate-100 p-3 text-sm tabular-nums dark:bg-slate-800">
+            {external !== 0 && <p className="flex justify-between gap-3 text-slate-500 dark:text-slate-400"><span>External fund</span><span>{formatMoney(external, currency, 'exceptZero')}</span></p>}
+            <p className="flex justify-between gap-3 text-slate-500 dark:text-slate-400"><span>Transactions</span><span>{formatMoney(movement, currency, 'exceptZero')}</span></p>
+            <p className="flex justify-between gap-3 font-semibold"><span>Current balance</span><span className={current < 0 ? 'text-rose-600 dark:text-rose-400' : ''}>{formatMoney(current, currency)}</span></p>
+          </div>
+        )}
+        </div>
       )}
 
       {!hasFunds && !isFund && (

@@ -22,6 +22,12 @@ export function paidFrom(t: Transaction, accounts: Map<number, Account>) {
   return [accounts.get(a?.parentId ?? 0)?.name, a?.name].filter(Boolean).join(' · ')
 }
 
+/** Money from outside the app added to a trip's fund. It's kept in the fund's opening balance. */
+export const externalIn = (a: Partial<Account>) => Object.values(a.topUps ?? {}).reduce((s, v) => s + v, 0)
+
+/** The start balance you entered: the opening balance less what came from outside later. */
+export const startBalance = (a: Partial<Account>) => (a.openingBalance === undefined ? undefined : a.openingBalance - externalIn(a))
+
 /** Ids of banks that have funds (all their money lives in the funds). */
 export const banksWithFunds = (accounts: Account[]) => new Set(accounts.filter((a) => a.parentId !== undefined).map((a) => a.parentId!))
 

@@ -9,7 +9,7 @@ import { db, type Transaction } from '../lib/db'
 import { monthLabel, today } from '../lib/dates'
 import { accountDelta, byId, computeBalances, sortTransactions, txsTouching, useAccounts, useCategories } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
-import { paidFrom } from '../lib/funds'
+import { externalIn, paidFrom } from '../lib/funds'
 import { cardUse } from '../lib/cards'
 import { CardBills } from '../components/CardBills'
 import { PayBackCard } from '../components/PayBackCard'
@@ -59,6 +59,7 @@ export default function AccountActivity({ id }: { id: number }) {
   const upcoming = sorted.filter((t) => t.date > now).reverse()
   const past = sorted.filter((t) => t.date <= now)
 
+  const external = members.reduce((s, a) => s + externalIn(a), 0)
   // Walk back from today's balance to get the balance after each transaction.
   let running = balance
   const rows = past.map((t) => {
@@ -125,11 +126,11 @@ export default function AccountActivity({ id }: { id: number }) {
             <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">The total of its {funds.length} {funds.length === 1 ? 'fund' : 'funds'}.</p>
           ) : account.openingBalance === undefined ? (
             <button onClick={() => navigate('/settings/accounts')} className="mt-3 text-sm font-medium text-accent">
-              Set current balance
+              Set start balance
             </button>
           ) : (
             <button onClick={() => navigate('/settings/accounts')} className="mt-3 text-sm font-medium text-accent">
-              Adjust balance
+              Edit start balance
             </button>
           )}
         </Card>
@@ -213,7 +214,7 @@ export default function AccountActivity({ id }: { id: number }) {
           </button>
         )}
         {opening !== undefined && rows.length > 0 && (days.more || earlier.length <= RECENT_DAYS) && earlier.length <= shown && (
-          <p className="pb-4 text-center text-xs text-slate-500 dark:text-slate-400">Starting balance {formatMoney(opening, currency)}</p>
+          <p className="pb-4 text-center text-xs text-slate-500 dark:text-slate-400">Start balance {formatMoney(opening - external, currency)}{external !== 0 && ` · External fund ${formatMoney(external, currency)}`}</p>
         )}
         {(days.more || earlier.length > RECENT_DAYS) && (
           <button onClick={() => days.setMore(!days.more)} className={`${btnSecondary} w-full`}>{days.more ? 'Show less' : 'Show more'}</button>
