@@ -1,4 +1,4 @@
-import type { Account, Transaction } from './db'
+import type { Account, Category, Transaction } from './db'
 
 /** Whether an account holds guilt-free money: as set on the account, or by its name until that's set. */
 export const isGuiltFree = (a: Pick<Account, 'guiltFree' | 'name'>) => a.guiltFree ?? /guilt/i.test(a.name)
@@ -22,6 +22,14 @@ export function guiltFreeExpenses(txs: Transaction[], accounts: Account[], cover
   const key = (t: Transaction) => `${t.date.slice(0, 7)}|${t.type === 'expense' ? (t.asideFrom ?? t.accountId) : t.accountId}`
   const incomeAccounts = new Set(txs.filter((t) => t.type === 'income').map(key))
   return new Set(expenses.filter((t) => incomeAccounts.has(key(t))).map((t) => t.id))
+}
+
+/** Expenses in a Guilt-free category charged to a credit card without guilt-free money set aside (those not in `free`). They count as spent. */
+export function guiltFreeOnCard(txs: Transaction[], accounts: Account[], categories: Category[], free: Set<number>): Transaction[] {
+  const cards = new Set(accounts.filter((a) => a.card).map((a) => a.id))
+  const cats = new Map(categories.map((c) => [c.id, c]))
+  const isFree = (id: number) => [cats.get(id), cats.get(cats.get(id)?.parentId ?? 0)].some((c) => c && /guilt/i.test(c.name))
+  return txs.filter((t) => t.type === 'expense' && cards.has(t.accountId) && !free.has(t.id) && isFree(t.categoryId))
 }
 
 /** What was put in the guilt-free accounts: transfers in (less any moved back out) and income added directly. Paying another fund back isn't counted: the expense already was. */
