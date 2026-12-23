@@ -5,7 +5,6 @@ import { formatCompact, formatMoney } from '../lib/money'
 export interface MonthTotals {
   month: string
   income: number
-  /** Everything spent, guilt-free included, so that the net is right. */
   spent: number
 }
 
@@ -41,14 +40,14 @@ export function MonthlyChart({ data, currency }: { data: MonthTotals[]; currency
     <div>
       <div className="mb-3 flex items-center gap-4 text-sm text-slate-600 dark:text-slate-300">
         <span className="flex items-center gap-1.5"><span className={`size-2.5 rounded-sm ${INCOME}`} />Income</span>
-        <span className="flex items-center gap-1.5"><span className={`size-2.5 rounded-sm ${SPENT}`} />All spent</span>
+        <span className="flex items-center gap-1.5"><span className={`size-2.5 rounded-sm ${SPENT}`} />Spent</span>
       </div>
 
       <div aria-live="polite" className="mb-3 rounded-xl bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800/60">
         <span className="font-semibold">{monthLabel(a.month)}</span>
         <div className="mt-0.5 flex flex-wrap gap-x-4 tabular-nums text-slate-600 dark:text-slate-300">
           <span>Income {fmt(a.income)}</span>
-          <span>All spent {fmt(a.spent)}</span>
+          <span>Spent {fmt(a.spent)}</span>
           <span>Net {formatMoney(net, currency, 'exceptZero')}</span>
         </div>
       </div>
@@ -77,7 +76,7 @@ export function MonthlyChart({ data, currency }: { data: MonthTotals[]; currency
                 onClick={() => setActive(i)}
                 onMouseEnter={() => setActive(i)}
                 onFocus={() => setActive(i)}
-                aria-label={`${monthLabel(d.month)}: income ${fmt(d.income)}, all spent ${fmt(d.spent)}`}
+                aria-label={`${monthLabel(d.month)}: income ${fmt(d.income)}, spent ${fmt(d.spent)}`}
                 className="group flex flex-1 flex-col items-center"
               >
                 <div className={`flex w-full items-end justify-center gap-[2px] rounded-t-lg ${i === active ? 'bg-slate-100 dark:bg-slate-800/70' : ''}`} style={{ height: H }}>
@@ -99,7 +98,7 @@ export function MonthlyChart({ data, currency }: { data: MonthTotals[]; currency
           <thead className="text-xs text-slate-500 dark:text-slate-400">
             <tr>
               <th className="py-1.5 text-left font-medium">Month</th>
-              {['Income', 'All spent', 'Net'].map((h) => <th key={h} className="py-1.5 pl-2 text-right font-medium">{h}</th>)}
+              {['Income', 'Spent', 'Net'].map((h) => <th key={h} className="py-1.5 pl-2 text-right font-medium">{h}</th>)}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">

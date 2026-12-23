@@ -159,8 +159,8 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
               <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(spent)}</p>
               <p className="mt-2 text-sm text-[#d8e6fc]">
                 {expenseCount === 0 ? 'Nothing spent yet this month' : `${expenseCount} ${expenseCount === 1 ? 'expense' : 'expenses'}`}
-                {/* Say what's left out: the Guilt-free tab counts it. */}
-                {freeSpent > 0 && ` · excluding ${fmt(freeSpent)} guilt-free`}
+                {/* Insights' Spent counts guilt-free spending too: say what's left out, so the two add up. */}
+                {freeSpent > 0 && ` · plus ${fmt(freeSpent)} guilt-free`}
               </p>
             </>
           )}
