@@ -16,6 +16,16 @@ export const useTripTransactions = () => useLiveQuery(() => db.transactions.filt
 export const sortTrips = (trips: Trip[]) => [...trips].sort((a, b) => a.start.localeCompare(b.start) || a.id - b.id)
 export const isPast = (t: Trip, now = today()) => t.end < now
 
+/**
+ * The trips to show for a month (YYYY-MM). This month: every trip that hasn't ended, so the next ones can be planned.
+ * Any other month: the ones with travel dates in it. `past` had ended by then; trips after that month are left out.
+ */
+export function tripsIn(trips: Trip[], month: string, now = today()) {
+  const thisMonth = month === now.slice(0, 7)
+  const shown = trips.filter((t) => (thisMonth ? !isPast(t, now) : t.start <= `${month}-31` && t.end >= `${month}-01`))
+  return { shown, past: trips.filter((t) => isPast(t, thisMonth ? now : `${month}-01`)) }
+}
+
 /** Trips an expense on `date` can go on: now or coming up, ones just finished, one on that date, and the one it's already on. */
 export const tripChoices = (trips: Trip[], date: string, keep?: number, now = today()) =>
   trips.filter((t) => t.id === keep || t.end >= addDays(now, -LATE) || (date >= t.start && date <= t.end))

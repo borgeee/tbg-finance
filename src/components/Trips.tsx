@@ -11,7 +11,7 @@ import { useRemembered } from '../lib/remember'
 import { navigate } from '../lib/router'
 import { useCurrency } from '../lib/settings'
 import { whenSynced } from '../lib/sync'
-import { TRIP_ICONS, convertTopUps, isPast, needsConverting, removeTrip, saveOutside, tripDates, tripIcon, tripState, useTripTransactions, useTrips, type TripState } from '../lib/trips'
+import { TRIP_ICONS, convertTopUps, needsConverting, removeTrip, saveOutside, tripDates, tripIcon, tripState, tripsIn, useTripTransactions, useTrips, type TripState } from '../lib/trips'
 import { Amounts, budgetRows, type Row } from './Amounts'
 import { DatePicker } from './DatePicker'
 import { FieldRow, Picker, accountGroups } from './Picker'
@@ -40,15 +40,15 @@ export function useTripData() {
 }
 
 /** Budgets' Trips section: trips now or coming up, past ones folded away, and Add trip. */
-export function TripsSection() {
+export function TripsSection({ month }: { month: string }) {
   const currency = useCurrency()
   const data = useTripData()
   const [adding, setAdding] = useState(false)
   const [openPast, setOpenPast] = useRemembered('open.trips.past', false)
   if (!data) return null
   const fmt = (c: number) => formatMoney(c, currency)
-  const current = data.trips.filter((t) => !isPast(t))
-  const past = data.trips.filter((t) => isPast(t)).reverse()
+  const { shown: current, past: ended } = tripsIn(data.trips, month)
+  const past = ended.reverse()
   const row = (t: Trip) => {
     const s = tripState(t, data.txs, data.money)
     return (
@@ -84,23 +84,24 @@ export function TripsSection() {
           <Plus size={16} /> Add trip
         </button>
       </Card>
-      <TripSheet open={adding} onClose={() => setAdding(false)} />
+      {/* A trip in another month wouldn't show here, so it opens instead. */}
+      <TripSheet open={adding} onClose={() => setAdding(false)} onAdded={(t) => tripsIn([t], month).shown.length === 0 && navigate(`/trips/${t.id}`)} />
     </div>
   )
 }
 
 /** The popup to plan a trip, or change one. */
-export function TripSheet({ open, trip, onClose, onRemoved }: { open: boolean; trip?: Trip; onClose: () => void; onRemoved?: () => void }) {
+export function TripSheet({ open, trip, onClose, onAdded, onRemoved }: { open: boolean; trip?: Trip; onClose: () => void; onAdded?: (trip: Trip) => void; onRemoved?: () => void }) {
   return (
     <Sheet open={open} onClose={onClose} title={trip ? 'Edit trip' : 'Add trip'}>
-      {open && <TripForm trip={trip} onClose={onClose} onRemoved={onRemoved} />}
+      {open && <TripForm trip={trip} onClose={onClose} onAdded={onAdded} onRemoved={onRemoved} />}
     </Sheet>
   )
 }
 
 const SUGGESTED = ['Hotel', 'Food', 'Transport', 'Activities']
 
-function TripForm({ trip, onClose, onRemoved }: { trip?: Trip; onClose: () => void; onRemoved?: () => void }) {
+function TripForm({ trip, onClose, onAdded, onRemoved }: { trip?: Trip; onClose: () => void; onAdded?: (trip: Trip) => void; onRemoved?: () => void }) {
   const currency = useCurrency()
   const accounts = useAccounts()
   const used = useLiveQuery(async () => (trip ? db.transactions.filter((t) => t.tripId === trip.id).count() : 0), [trip?.id])
@@ -141,8 +142,9 @@ function TripForm({ trip, onClose, onRemoved }: { trip?: Trip; onClose: () => vo
       fundId,
     }
     if (trip) await db.trips.update(trip.id, data)
-    else await db.trips.add(data as Trip)
+    const id = trip ? undefined : ((await db.trips.add(data as Trip)) as number)
     onClose()
+    if (id !== undefined) onAdded?.({ ...(data as Trip), id })
   }
   const remove = async () => {
     if (!trip) return

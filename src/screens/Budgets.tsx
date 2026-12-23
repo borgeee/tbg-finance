@@ -217,7 +217,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
           </div>
         )}
 
-        <TripsSection />
+        <TripsSection month={month} />
       </div>
 
       <BudgetSheet editing={editing} saved={categories.find((c) => c.id === editing?.c.id)} month={month} currency={currency} onClose={() => setEditing(null)} />
