@@ -10,7 +10,7 @@ import { byId, sortTransactions, useCategories } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
 import { goBack, navigate } from '../lib/router'
 import { useCurrency } from '../lib/settings'
-import { TRIP_ICON, isPast, tripDates, tripState } from '../lib/trips'
+import { isPast, tripDates, tripIcon, tripState } from '../lib/trips'
 
 /** One trip: its budget and parts, and what was spent on it. */
 export default function TripScreen({ id }: { id: number }) {
@@ -37,7 +37,7 @@ export default function TripScreen({ id }: { id: number }) {
   return (
     <>
       <Header
-        title={`${TRIP_ICON} ${trip.name}`}
+        title={`${tripIcon(trip)} ${trip.name}`}
         back="/budgets"
         right={<button aria-label="Edit trip" onClick={() => setEditing(true)} className="rounded-full p-2 hover:bg-slate-200 dark:hover:bg-slate-800"><Pencil size={20} /></button>}
       />

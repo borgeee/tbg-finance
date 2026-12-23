@@ -20,7 +20,7 @@ import { DatePicker } from '../components/DatePicker'
 import { FieldRow, Picker, accountGroups } from '../components/Picker'
 import { AccountPicker, scrollToPicked } from '../components/AccountPicker'
 import { groupCategories } from '../lib/categories'
-import { TRIP_ICON, tripChoices, tripDates, useTrips } from '../lib/trips'
+import { tripChoices, tripDates, tripIcon, useTrips } from '../lib/trips'
 
 /** A transfer that pays back what one account owes another, filled in from Home. */
 type PayBack = { from: number; to: number; amount: number }
@@ -321,7 +321,7 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
                   setTripId(v ? Number(v) : undefined)
                   setTripPart(undefined)
                 }}
-                groups={[{ options: [{ value: '', label: 'None' }, ...tripOptions.map((t) => ({ value: String(t.id), label: t.name, icon: TRIP_ICON, note: tripDates(t) }))] }]}
+                groups={[{ options: [{ value: '', label: 'None' }, ...tripOptions.map((t) => ({ value: String(t.id), label: t.name, icon: tripIcon(t), note: tripDates(t) }))] }]}
               />
             </FieldRow>
             {trip?.parts?.length ? (
