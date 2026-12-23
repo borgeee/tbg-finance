@@ -4,8 +4,6 @@ import { addDays, parseISODate, shiftMonth, today } from './dates'
 import { HALF } from './funds'
 import { stillOwes } from './payBack'
 
-export const TRIP_ICONS = ['✈️', '🚗', '🚌', '🚢', '🏖️', '⛰️']
-export const tripIcon = (t: Pick<Trip, 'icon'>) => t.icon || TRIP_ICONS[0]
 /** Days after a trip its expenses can still be added, for ones you forgot. */
 const LATE = 14
 

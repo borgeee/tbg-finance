@@ -13,7 +13,7 @@ import { formatMoney } from '../lib/money'
 import { goBack } from '../lib/router'
 import { useRemembered, useRememberedSet } from '../lib/remember'
 import { useCurrency } from '../lib/settings'
-import { isPast, tripDates, tripIcon, tripState } from '../lib/trips'
+import { isPast, tripDates, tripState } from '../lib/trips'
 
 /** One trip: its budget and parts, and what was spent on it. View-only once it's over, or when opened from Past trips (`past`). */
 export default function TripScreen({ id, past = false }: { id: number; past?: boolean }) {
@@ -58,7 +58,7 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
   return (
     <>
       <Header
-        title={`${tripIcon(trip)} ${trip.name}`}
+        title={trip.name}
         back="/budgets"
         right={!locked && <button aria-label="Edit trip" onClick={() => setEditing(true)} className="rounded-full p-2 hover:bg-slate-200 dark:hover:bg-slate-800"><Pencil size={20} /></button>}
       />

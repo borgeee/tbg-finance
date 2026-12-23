@@ -138,7 +138,7 @@ export interface TripTopUp {
 export interface Trip extends Synced {
   id: number
   name: string
-  /** An emoji; an airplane when unset. */
+  /** No longer shown; kept on trips that already had one. */
   icon?: string
   /** First and last day, YYYY-MM-DD. */
   start: string

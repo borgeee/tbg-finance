@@ -12,11 +12,11 @@ import { useRemembered } from '../lib/remember'
 import { navigate } from '../lib/router'
 import { useCurrency } from '../lib/settings'
 import { whenSynced } from '../lib/sync'
-import { TRIP_ICONS, convertTopUps, needsConverting, removeTrip, saveOutside, tripDates, tripIcon, tripState, tripsIn, useTripTransactions, useTrips, type TripState } from '../lib/trips'
+import { convertTopUps, needsConverting, removeTrip, saveOutside, tripDates, tripState, tripsIn, useTripTransactions, useTrips, type TripState } from '../lib/trips'
 import { Amounts, budgetRows, type Row } from './Amounts'
 import { DatePicker } from './DatePicker'
 import { FieldRow, Picker, accountGroups } from './Picker'
-import { Card, CategoryIcon, ProgressBar, SectionTitle, Sheet, Switch, btnDanger, btnPrimary, inputCls } from './ui'
+import { Card, ProgressBar, SectionTitle, Sheet, Switch, btnDanger, btnPrimary, inputCls } from './ui'
 
 /** A trip's budget left and spent, and how saving up for it is going. */
 export function tripRows(trip: Trip, { spent, left, saving: s }: TripState, fmt: (c: number) => string): Row[] {
@@ -55,7 +55,6 @@ export function TripsSection({ month }: { month: string }) {
     return (
       <Card key={t.id} className="overflow-hidden">
       <button onClick={() => navigate(`/trips/${t.id}${over ? '/past' : ''}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
-        <CategoryIcon icon={tripIcon(t)} size={36} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center justify-between gap-2">
             <span className="min-w-0 truncate font-medium">{t.name}</span>
@@ -111,8 +110,6 @@ function TripForm({ trip, onClose, onAdded, onRemoved }: { trip?: Trip; onClose:
   const accounts = useAccounts()
   const used = useLiveQuery(async () => (trip ? db.transactions.filter((t) => t.tripId === trip.id).count() : 0), [trip?.id])
   const [name, setName] = useState(trip?.name ?? '')
-  const [icon, setIcon] = useState(trip ? tripIcon(trip) : TRIP_ICONS[0])
-  const ownIcon = TRIP_ICONS.includes(icon) ? '' : icon
   const [start, setStart] = useState(trip?.start ?? today())
   const [end, setEnd] = useState(trip?.end ?? today())
   const [budget, setBudget] = useState(trip ? centsToInput(trip.budget) : '')
@@ -139,7 +136,6 @@ function TripForm({ trip, onClose, onAdded, onRemoved }: { trip?: Trip; onClose:
     if (planned > cents) return setError(`The parts add up to ${formatMoney(planned, currency)}, more than the budget.`)
     const data = {
       name: name.trim(),
-      icon: icon.trim() || undefined,
       start,
       end,
       budget: cents,
@@ -172,13 +168,6 @@ function TripForm({ trip, onClose, onAdded, onRemoved }: { trip?: Trip; onClose:
       <FieldRow label="Name">
         <input aria-label="Trip name" value={name} onChange={(e) => { setName(e.target.value); setError('') }} placeholder="e.g. Baguio" maxLength={30} className={inputCls} />
       </FieldRow>
-      <div role="group" aria-label="Icon" className="grid grid-cols-7 gap-1.5">
-        {TRIP_ICONS.map((e) => (
-          <button type="button" key={e} aria-label={`Icon ${e}`} aria-pressed={e === icon} onClick={() => setIcon(e)} className={`h-11 rounded-xl text-xl transition active:scale-95 ${e === icon ? 'glass-tile-on ring-2 ring-accent' : 'glass-tile'}`}>{e}</button>
-        ))}
-        {/* Any other emoji, from the phone's keyboard. */}
-        <input aria-label="Your own icon (emoji)" value={ownIcon} onChange={(e) => setIcon(e.target.value)} placeholder="+" maxLength={8} className={`glass-tile h-11 w-full min-w-0 rounded-xl text-center text-xl outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-accent ${ownIcon ? 'ring-2 ring-accent' : ''}`} />
-      </div>
       <FieldRow label="First day">
         <DatePicker
           title="First day"
