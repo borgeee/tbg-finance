@@ -1,4 +1,4 @@
-import { useRememberedSet } from '../lib/remember'
+import { useRemembered, useRememberedSet } from '../lib/remember'
 import { groupCategories, inMonth, monthName, monthsLabel, withFullNames } from '../lib/categories'
 import { useEffect, useState } from 'react'
 import { CalendarPlus, ChevronDown } from 'lucide-react'
@@ -41,6 +41,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
   const toggle = (id: number) => setOpen((s) => flip(s, id))
   /** The same, for the list of categories without a budget. */
   const [openUnset, setOpenUnset] = useRememberedSet('open.budgets.unset')
+  const [showUnset, setShowUnset] = useRemembered('open.budgets.nobudget', false)
   if (!txs || !categories || !bal) return <Header title="Budgets" />
 
   const spentBy = budgetSpend(txs)
@@ -142,11 +143,9 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
           </div>
         )}
 
-        <TripsSection />
-
         {offMonth.length > 0 && (
           <div>
-            <SectionTitle>Not this month</SectionTitle>
+            <SectionTitle>Skipped this month</SectionTitle>
             <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
               {offMonth.map((c) => (
                 <button key={c.id} onClick={() => setBudget(c)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
@@ -163,11 +162,22 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
           </div>
         )}
 
+        <TripsSection />
+
         {unbudgeted.length > 0 && (
           <div>
-            <SectionTitle>{budgeted.length ? 'No budget set' : 'Pick categories to budget'}</SectionTitle>
+            {/* Folded away once there are budgets; before that, it's where you start. */}
+            {budgeted.length === 0 && <SectionTitle>Pick categories to budget</SectionTitle>}
             <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
-              {unbudgeted.map(({ category: c, subs, unset }) => {
+              {budgeted.length > 0 && (
+                <button onClick={() => setShowUnset((o) => !o)} aria-expanded={showUnset} className="flex w-full items-center gap-3 px-4 py-3 text-left">
+                  <span className="min-w-0 flex-1 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                    No budget set <span className="font-normal">· {unbudgeted.reduce((n, g) => n + g.unset.length, 0)}</span>
+                  </span>
+                  <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${showUnset ? 'rotate-180' : ''}`} />
+                </button>
+              )}
+              {(showUnset || budgeted.length === 0) && unbudgeted.map(({ category: c, subs, unset }) => {
                 if (subs.length === 0) return <UnsetRow key={c.id} c={c} name={c.name} spent={spentBy.get(c.id) ?? 0} fmt={fmt} onClick={() => setBudget(c)} />
                 const isOpen = openUnset.has(c.id)
                 return (
