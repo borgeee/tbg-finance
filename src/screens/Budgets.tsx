@@ -41,6 +41,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
   const toggle = (id: number) => setOpen((s) => flip(s, id))
   /** The same, for the list of categories without a budget. */
   const [openUnset, setOpenUnset] = useRememberedSet('open.budgets.unset')
+  const [showSkipped, setShowSkipped] = useRemembered('open.budgets.skipped', false)
   const [showUnset, setShowUnset] = useRemembered('open.budgets.nobudget', false)
   if (!txs || !categories || !bal) return <Header title="Budgets" />
 
@@ -145,9 +146,9 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
 
         {offMonth.length > 0 && (
           <div>
-            <SectionTitle>Skipped this month</SectionTitle>
             <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
-              {offMonth.map((c) => (
+              <FoldTitle title="Skipped this month" count={offMonth.length} open={showSkipped} onToggle={() => setShowSkipped((o) => !o)} />
+              {showSkipped && offMonth.map((c) => (
                 <button key={c.id} onClick={() => setBudget(c)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <CategoryIcon icon={c.icon} size={36} />
                   <span className="min-w-0 flex-1">
@@ -170,12 +171,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
             {budgeted.length === 0 && <SectionTitle>Pick categories to budget</SectionTitle>}
             <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
               {budgeted.length > 0 && (
-                <button onClick={() => setShowUnset((o) => !o)} aria-expanded={showUnset} className="flex w-full items-center gap-3 px-4 py-3 text-left">
-                  <span className="min-w-0 flex-1 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                    No budget set <span className="font-normal">· {unbudgeted.reduce((n, g) => n + g.unset.length, 0)}</span>
-                  </span>
-                  <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${showUnset ? 'rotate-180' : ''}`} />
-                </button>
+                <FoldTitle title="No budget set" count={unbudgeted.reduce((n, g) => n + g.unset.length, 0)} open={showUnset} onToggle={() => setShowUnset((o) => !o)} />
               )}
               {(showUnset || budgeted.length === 0) && unbudgeted.map(({ category: c, subs, unset }) => {
                 if (subs.length === 0) return <UnsetRow key={c.id} c={c} name={c.name} spent={spentBy.get(c.id) ?? 0} fmt={fmt} onClick={() => setBudget(c)} />
@@ -214,6 +210,18 @@ const flip = (s: Set<number>, id: number) => {
   const n = new Set(s)
   n.has(id) ? n.delete(id) : n.add(id)
   return n
+}
+
+/** A section's title as a dropdown, with how many are in it. */
+function FoldTitle({ title, count, open, onToggle }: { title: string; count: number; open: boolean; onToggle: () => void }) {
+  return (
+    <button onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-3 text-left">
+      <span className="min-w-0 flex-1 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        {title} <span className="font-normal">· {count}</span>
+      </span>
+      <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+    </button>
+  )
 }
 
 /** A category without a budget yet: tap to set one. */
