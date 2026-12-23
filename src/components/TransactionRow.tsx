@@ -33,7 +33,7 @@ export function entryLook(e: Entry, category?: Category, account?: Account, toAc
   }
 }
 
-export function TransactionRow({ tx, category, account, toAccount, currency, showDate, forAccount, balanceAfter, detail, description, icon = true, onClick }: {
+export function TransactionRow({ tx, category, account, toAccount, currency, showDate, forAccount, balanceAfter, detail, description, icon = true, onClick, viewOnly }: {
   tx: Entry & { id: number; date: string }
   category?: Category
   account?: Account
@@ -52,11 +52,14 @@ export function TransactionRow({ tx, category, account, toAccount, currency, sho
   icon?: boolean
   /** Instead of opening it on its own screen. */
   onClick?: () => void
+  /** Can't be tapped, e.g. on a trip that's over. */
+  viewOnly?: boolean
 }) {
   const look = entryLook(tx, category, account, toAccount, forAccount)
   const meta = [detail ?? look.detail, showDate ? dayLabel(tx.date) : null].filter(Boolean).join(' · ')
   return (
     <button
+      disabled={viewOnly}
       onClick={onClick ?? (() => navigate(`/edit/${tx.id}`))}
       className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
     >

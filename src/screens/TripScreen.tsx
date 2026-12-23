@@ -15,8 +15,8 @@ import { useRemembered, useRememberedSet } from '../lib/remember'
 import { useCurrency } from '../lib/settings'
 import { isPast, tripDates, tripIcon, tripState } from '../lib/trips'
 
-/** One trip: its budget and parts, and what was spent on it. */
-export default function TripScreen({ id }: { id: number }) {
+/** One trip: its budget and parts, and what was spent on it. View-only once it's over, or when opened from Past trips (`past`). */
+export default function TripScreen({ id, past = false }: { id: number; past?: boolean }) {
   const currency = useCurrency()
   const data = useTripData()
   const categories = useCategories()
@@ -39,6 +39,7 @@ export default function TripScreen({ id }: { id: number }) {
         <p className="px-4 text-slate-500">This trip no longer exists.</p>
       </>
     )
+  const locked = past || isPast(trip)
   const fmt = (c: number) => formatMoney(c, currency)
   const s = tripState(trip, data.txs, data.money)
   const txs = sortTransactions(data.txs.filter((t) => t.tripId === id))
@@ -59,14 +60,14 @@ export default function TripScreen({ id }: { id: number }) {
       <Header
         title={`${tripIcon(trip)} ${trip.name}`}
         back="/budgets"
-        right={<button aria-label="Edit trip" onClick={() => setEditing(true)} className="rounded-full p-2 hover:bg-slate-200 dark:hover:bg-slate-800"><Pencil size={20} /></button>}
+        right={!locked && <button aria-label="Edit trip" onClick={() => setEditing(true)} className="rounded-full p-2 hover:bg-slate-200 dark:hover:bg-slate-800"><Pencil size={20} /></button>}
       />
       <div className="space-y-5 px-4">
         <Card className="p-4">
-          <p className="text-sm font-medium">{tripDates(trip)}{isPast(trip) && <span className="font-normal text-slate-500 dark:text-slate-400"> · Finished</span>}</p>
+          <p className="text-sm font-medium">{tripDates(trip)}{locked && <span className="font-normal text-slate-500 dark:text-slate-400"> · {isPast(trip) ? 'Finished' : 'View only'}</span>}</p>
           <div className="my-2"><ProgressBar value={s.spent} max={trip.budget} /></div>
           <Amounts rows={tripRows(trip, s, fmt)} />
-          {s.saving && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{s.saving.short > 0 ? `The budget is the plan. Add the money with Top up fund.` : `${s.saving.fund.name} has enough for this trip.`}{s.saving.lent > 0 && ` ${fmt(s.saving.lent)} of its top-ups is still to pay back.`}</p>}
+          {s.saving && !locked && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{s.saving.short > 0 ? `The budget is the plan. Add the money with Top up fund.` : `${s.saving.fund.name} has enough for this trip.`}{s.saving.lent > 0 && ` ${fmt(s.saving.lent)} of its top-ups is still to pay back.`}</p>}
         </Card>
 
         {s.parts.length > 0 && (
@@ -84,10 +85,10 @@ export default function TripScreen({ id }: { id: number }) {
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2">
+        {!locked && <div className="grid grid-cols-2 gap-2">
           <button onClick={() => setTopping({})} className={`${btnSecondary} !px-2`}>Top up fund</button>
           <button onClick={() => setSpending({})} className={`${btnPrimary} !px-2`}><Plus size={18} /> Add expense</button>
-        </div>
+        </div>}
 
         {fund && (added.length > 0 || outside.length > 0 || startedWith !== 0) && (
           <div>
@@ -96,10 +97,10 @@ export default function TripScreen({ id }: { id: number }) {
               {showFund && (
                 <>
                   {added.map((t) => (
-                    <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} currency={currency} showDate forAccount={fund.id} onClick={t.type === 'transfer' && !t.payback ? () => setTopping({ transfer: t }) : undefined} detail={t.type === 'transfer' ? accMap.get(t.accountId)?.name : catMap.get(t.categoryId)?.name} />
+                    <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} currency={currency} showDate forAccount={fund.id} viewOnly={locked} onClick={t.type === 'transfer' && !t.payback ? () => setTopping({ transfer: t }) : undefined} detail={t.type === 'transfer' ? accMap.get(t.accountId)?.name : catMap.get(t.categoryId)?.name} />
                   ))}
                   {outside.map((u) => (
-                    <button key={u.key} aria-label={`Edit top-up of ${fmt(u.amount)}`} onClick={() => setTopping({ topUp: u })} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                    <button key={u.key} aria-label={locked ? undefined : `Edit top-up of ${fmt(u.amount)}`} disabled={locked} onClick={() => setTopping({ topUp: u })} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <CategoryIcon icon="💵" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{u.note || 'Top-up'}</span>
@@ -120,7 +121,7 @@ export default function TripScreen({ id }: { id: number }) {
             <FoldTitle title="Expenses" count={txs.length} open={showSpent} onToggle={() => setShowSpent((o) => !o)} />
             {showSpent && (
               <>
-                {txs.length === 0 && <p className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">Nothing spent yet. Add bookings here too, even before the trip.</p>}
+                {txs.length === 0 && <p className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{locked ? 'Nothing was spent.' : 'Nothing spent yet. Add bookings here too, even before the trip.'}</p>}
                 {spentOn.map((g) => (
                   <div key={g.id}>
                     <button onClick={() => toggleCat(g.id)} aria-expanded={openCats.has(g.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
@@ -132,7 +133,7 @@ export default function TripScreen({ id }: { id: number }) {
                     {openCats.has(g.id) && (
                       <div className="divide-y divide-slate-100 border-t border-slate-100 pl-3 dark:divide-slate-800 dark:border-slate-800">
                         {g.txs.map((t) => (
-                          <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} currency={currency} showDate icon={false} onClick={() => setSpending({ expense: t })} detail={[partName.get(t.tripPart ?? ''), accMap.get(t.accountId)?.name].filter(Boolean).join(' · ')} description={t.description} />
+                          <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} currency={currency} showDate icon={false} viewOnly={locked} onClick={() => setSpending({ expense: t })} detail={[partName.get(t.tripPart ?? ''), accMap.get(t.accountId)?.name].filter(Boolean).join(' · ')} description={t.description} />
                         ))}
                       </div>
                     )}

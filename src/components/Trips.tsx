@@ -49,10 +49,10 @@ export function TripsSection({ month }: { month: string }) {
   const fmt = (c: number) => formatMoney(c, currency)
   const { shown: current, past: ended } = tripsIn(data.trips, month)
   const past = ended.reverse()
-  const row = (t: Trip) => {
+  const row = (t: Trip, over: boolean) => {
     const s = tripState(t, data.txs, data.money)
     return (
-      <button key={t.id} onClick={() => navigate(`/trips/${t.id}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
+      <button key={t.id} onClick={() => navigate(`/trips/${t.id}${over ? '/past' : ''}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
         <CategoryIcon icon={tripIcon(t)} size={36} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center justify-between gap-2">
@@ -70,14 +70,14 @@ export function TripsSection({ month }: { month: string }) {
     <div>
       <SectionTitle>Trips</SectionTitle>
       <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
-        {current.map(row)}
+        {current.map((t) => row(t, false))}
         {past.length > 0 && (
           <div>
             <button onClick={() => setOpenPast((o) => !o)} aria-expanded={openPast} className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium">
               <span className="flex-1">Past trips <span className="font-normal text-slate-500 dark:text-slate-400">· {past.length}</span></span>
               <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${openPast ? 'rotate-180' : ''}`} />
             </button>
-            {openPast && <div className="divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800">{past.map(row)}</div>}
+            {openPast && <div className="divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800">{past.map((t) => row(t, true))}</div>}
           </div>
         )}
         <button onClick={() => setAdding(true)} className="flex w-full items-center justify-center gap-1.5 px-4 py-3 text-sm font-semibold text-accent">
