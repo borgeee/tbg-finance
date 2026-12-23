@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pencil, Plus } from 'lucide-react'
+import { ChevronDown, Pencil, Plus } from 'lucide-react'
 import { Amounts, budgetRows } from '../components/Amounts'
 import { TransactionRow } from '../components/TransactionRow'
 import { TopUpSheet, TripSheet, tripRows, useTripData } from '../components/Trips'
@@ -10,7 +10,7 @@ import { dayLabel } from '../lib/dates'
 import { byId, sortTransactions, useCategories } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
 import { goBack, navigate } from '../lib/router'
-import { useRemembered } from '../lib/remember'
+import { useRemembered, useRememberedSet } from '../lib/remember'
 import { useCurrency } from '../lib/settings'
 import { isPast, tripDates, tripIcon, tripState } from '../lib/trips'
 
@@ -23,6 +23,8 @@ export default function TripScreen({ id }: { id: number }) {
   const [topping, setTopping] = useState<{ topUp?: TripTopUp } | null>(null)
   const [showFund, setShowFund] = useRemembered('open.trip.fund', false)
   const [showSpent, setShowSpent] = useRemembered('open.trip.expenses', false)
+  const [openCats, setOpenCats] = useRememberedSet('open.trip.categories')
+  const toggleCat = (cat: number) => setOpenCats((prev) => new Set(prev.has(cat) ? [...prev].filter((c) => c !== cat) : [...prev, cat]))
   const fundId = data?.trips.find((t) => t.id === id)?.fundId
   /** Money put in the trip's fund. */
   const added = useLiveQuery(async () => (fundId === undefined ? [] : sortTransactions(await db.transactions.filter((t) => (t.type === 'transfer' && t.toAccountId === fundId) || (t.type === 'income' && t.accountId === fundId)).toArray())), [fundId]) ?? []
@@ -39,6 +41,11 @@ export default function TripScreen({ id }: { id: number }) {
   const s = tripState(trip, data.txs, data.money)
   const txs = sortTransactions(data.txs.filter((t) => t.tripId === id))
   const catMap = byId(categories)
+  /** The expenses by category, the most spent first. */
+  const spentOn = [...new Set(txs.map((t) => t.categoryId))]
+    .map((cat) => ({ id: cat, txs: txs.filter((t) => t.categoryId === cat) }))
+    .map((g) => ({ ...g, total: g.txs.reduce((sum, t) => sum + t.amount, 0) }))
+    .sort((a, b) => b.total - a.total)
   const accMap = byId(data.money.accounts)
   const fund = trip.fundId !== undefined ? accMap.get(trip.fundId) : undefined
   /** Money from outside the app; the rest of the fund's starting balance was there before the trip. */
@@ -112,8 +119,22 @@ export default function TripScreen({ id }: { id: number }) {
             {showSpent && (
               <>
                 {txs.length === 0 && <p className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">Nothing spent yet. Add bookings here too, even before the trip.</p>}
-                {txs.map((t) => (
-                  <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} currency={currency} showDate detail={[partName.get(t.tripPart ?? ''), accMap.get(t.accountId)?.name].filter(Boolean).join(' · ')} description={t.description} />
+                {spentOn.map((g) => (
+                  <div key={g.id}>
+                    <button onClick={() => toggleCat(g.id)} aria-expanded={openCats.has(g.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <CategoryIcon icon={catMap.get(g.id)?.icon ?? '❔'} />
+                      <span className="min-w-0 flex-1 truncate font-medium">{catMap.get(g.id)?.name ?? 'Uncategorised'} <span className="font-normal text-slate-500 dark:text-slate-400">· {g.txs.length}</span></span>
+                      <span className="shrink-0 font-semibold tabular-nums">{fmt(g.total)}</span>
+                      <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${openCats.has(g.id) ? 'rotate-180' : ''}`} />
+                    </button>
+                    {openCats.has(g.id) && (
+                      <div className="divide-y divide-slate-100 border-t border-slate-100 pl-3 dark:divide-slate-800 dark:border-slate-800">
+                        {g.txs.map((t) => (
+                          <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} currency={currency} showDate icon={false} detail={[partName.get(t.tripPart ?? ''), accMap.get(t.accountId)?.name].filter(Boolean).join(' · ')} description={t.description} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 ))}
               </>
             )}

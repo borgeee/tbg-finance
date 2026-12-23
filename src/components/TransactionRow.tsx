@@ -33,7 +33,7 @@ export function entryLook(e: Entry, category?: Category, account?: Account, toAc
   }
 }
 
-export function TransactionRow({ tx, category, account, toAccount, currency, showDate, forAccount, balanceAfter, detail, description }: {
+export function TransactionRow({ tx, category, account, toAccount, currency, showDate, forAccount, balanceAfter, detail, description, icon = true }: {
   tx: Entry & { id: number; date: string }
   category?: Category
   account?: Account
@@ -48,6 +48,8 @@ export function TransactionRow({ tx, category, account, toAccount, currency, sho
   detail?: string
   /** More about it, below that. */
   description?: string
+  /** Off in a list under its category, which already shows it. */
+  icon?: boolean
 }) {
   const look = entryLook(tx, category, account, toAccount, forAccount)
   const meta = [detail ?? look.detail, showDate ? dayLabel(tx.date) : null].filter(Boolean).join(' · ')
@@ -56,7 +58,7 @@ export function TransactionRow({ tx, category, account, toAccount, currency, sho
       onClick={() => navigate(`/edit/${tx.id}`)}
       className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
     >
-      <CategoryIcon icon={look.icon} />
+      {icon && <CategoryIcon icon={look.icon} />}
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{look.title}</p>
         <p className="truncate text-sm text-slate-500 dark:text-slate-400">{meta}</p>
