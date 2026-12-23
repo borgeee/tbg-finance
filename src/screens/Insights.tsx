@@ -2,18 +2,17 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronDown } from 'lucide-react'
 import { MonthlyChart } from '../components/MonthlyChart'
 import { Card, CategoryIcon, EmptyState, Header, MonthPicker, SectionTitle } from '../components/ui'
-import { db, type Transaction } from '../lib/db'
+import { db } from '../lib/db'
 import { shiftMonth } from '../lib/dates'
 import { byId, sortTransactions, spendByCategory, sumOf, useAccounts, useCategories } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
 import { useCurrency } from '../lib/settings'
 import { CardsCard } from '../components/CardsCard'
-import { useRemembered } from '../lib/remember'
+import { useRemembered, useRememberedSet } from '../lib/remember'
 import { AccountsCard } from '../components/AccountsCard'
 import { IncomeFlowCard } from '../components/IncomeFlowCard'
 import { topLevel } from '../lib/categories'
-import { paidFrom } from '../lib/funds'
-import { guiltFreeAccounts, guiltFreeExpenses, guiltFreeOnCard } from '../lib/guiltFree'
+import { guiltFreeAccounts, guiltFreeExpenses, guiltFreeByAccount } from '../lib/guiltFree'
 import { coveredByOthers, useLoans } from '../lib/payBack'
 import { TransactionRow } from '../components/TransactionRow'
 
@@ -25,8 +24,8 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
   const accounts = useAccounts()
   /** Where it went: closed shows the total, open lists every category. */
   const [open, setOpen] = useRemembered('open.spending', false)
-  const [openFree, setOpenFree] = useRemembered('open.spending.free', false)
-  const [openCard, setOpenCard] = useRemembered('open.spending.card', false)
+  /** Accounts whose guilt-free spending is showing. */
+  const [openFree, setOpenFree] = useRememberedSet('open.spending.free')
   const loans = useLoans()
   const first = shiftMonth(month, -(MONTHS - 1))
   const range = useLiveQuery(() => db.transactions.where('date').between(`${first}-01`, `${month}-31`, true, true).toArray(), [first, month])
@@ -45,8 +44,10 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
   const free = guiltFreeExpenses(txs, accounts, covered)
   const spentTxs = txs.flatMap((t) => (!free.has(t.id) ? [t] : covered.has(t.id) ? [{ ...t, amount: covered.get(t.id)! }] : []))
   const spent = sumOf(spentTxs, 'expense')
-  const freeTxs = sortTransactions(txs.filter((t) => free.has(t.id)).map((t) => ({ ...t, amount: t.amount - (covered.get(t.id) ?? 0) })))
-  const cardTxs = sortTransactions(guiltFreeOnCard(txs, accounts, categories, free))
+  const freeRows = guiltFreeByAccount(txs, accounts, categories, free).map((r) => {
+    const inSpent = r.list.reduce((s, t) => s + (free.has(t.id) ? (covered.get(t.id) ?? 0) : t.amount), 0)
+    return { ...r, a: accMap.get(r.id), inSpent }
+  })
   // Spending per main category, with its subcategories (and anything put on the main category itself) beneath.
   const mainOf = topLevel(categories)
   const grouped = new Map<number, { amount: number; parts: Map<number, number> }>()
@@ -82,7 +83,7 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
         <div>
           <SectionTitle>Where it went</SectionTitle>
           <Card className="overflow-hidden">
-            {rows.length === 0 ? (
+            {rows.length + freeRows.length === 0 ? (
               <EmptyState icon="🧭" title="No spending this month" text="Add expenses to see where your money goes." />
             ) : (
               <>
@@ -125,40 +126,40 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
                   </li>
                 ))}
               </ul>}
+              {freeRows.length > 0 && (
+                <p className="border-y border-slate-200 bg-slate-100 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">Guilt-free, by account used</p>
+              )}
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {freeRows.map((r) => {
+                  const isOpen = openFree.has(r.id)
+                  return (
+                    <div key={r.id}>
+                      <button onClick={() => setOpenFree((prev) => new Set(isOpen ? [...prev].filter((x) => x !== r.id) : [...prev, r.id]))} aria-expanded={isOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                        <CategoryIcon icon={r.a?.icon ?? '❔'} size={32} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-semibold">{r.a?.name ?? 'Deleted account'}</span>
+                          <span className="block text-sm text-slate-500 dark:text-slate-400">
+                            {r.inSpent === 0 ? 'Not in Spent' : r.inSpent === r.amount ? 'In Spent' : `${fmt(r.inSpent)} in Spent`}
+                          </span>
+                        </span>
+                        <span className="shrink-0 font-semibold tabular-nums">{fmt(r.amount)}</span>
+                        <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                      </button>
+                      {isOpen && (
+                        <div className="divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800">
+                          {sortTransactions(r.list).map((t) => (
+                            <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} account={r.a} currency={currency} showDate detail={t.note ? (catMap.get(t.categoryId)?.name ?? '') : ''} />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
               </>
             )}
           </Card>
         </div>
-
-        {freeTxs.length + cardTxs.length > 0 && (
-          <div>
-            <SectionTitle>Guilt-free</SectionTitle>
-            <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
-              {([
-                ['With guilt-free money', 'Not in Spent', freeTxs, openFree, setOpenFree],
-                ['On credit card', 'In Spent', cardTxs, openCard, setOpenCard],
-              ] as [string, string, Transaction[], boolean, (o: boolean) => void][]).map(([title, where, list, isOpen, setIsOpen]) => list.length > 0 && (
-                <div key={title}>
-                  <button onClick={() => setIsOpen(!isOpen)} aria-expanded={isOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold">{title}</span>
-                      <span className="block text-sm text-slate-500 dark:text-slate-400">{list.length} {list.length === 1 ? 'expense' : 'expenses'} · {where}</span>
-                    </span>
-                    <span className="shrink-0 font-semibold tabular-nums">{fmt(sumOf(list, 'expense'))}</span>
-                    <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-                  </button>
-                  {isOpen && (
-                    <div className="divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800">
-                      {list.map((t) => (
-                        <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} account={accMap.get(t.accountId)} currency={currency} showDate detail={paidFrom(t, accMap)} />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </Card>
-          </div>
-        )}
 
         <CardsCard currency={currency} />
 

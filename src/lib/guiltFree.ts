@@ -24,12 +24,16 @@ export function guiltFreeExpenses(txs: Transaction[], accounts: Account[], cover
   return new Set(expenses.filter((t) => incomeAccounts.has(key(t))).map((t) => t.id))
 }
 
-/** Expenses in a Guilt-free category charged to a credit card without guilt-free money set aside (those not in `free`). They count as spent. */
-export function guiltFreeOnCard(txs: Transaction[], accounts: Account[], categories: Category[], free: Set<number>): Transaction[] {
-  const cards = new Set(accounts.filter((a) => a.card).map((a) => a.id))
+/** Guilt-free spending: with guilt-free money (`free`), or in a Guilt-free category whichever account paid. By the account that paid, guilt-free accounts first, then the most spent. */
+export function guiltFreeByAccount(txs: Transaction[], accounts: Account[], categories: Category[], free: Set<number>) {
   const cats = new Map(categories.map((c) => [c.id, c]))
   const isFree = (id: number) => [cats.get(id), cats.get(cats.get(id)?.parentId ?? 0)].some((c) => c && /guilt/i.test(c.name))
-  return txs.filter((t) => t.type === 'expense' && cards.has(t.accountId) && !free.has(t.id) && isFree(t.categoryId))
+  const by = new Map<number, Transaction[]>()
+  for (const t of txs) if (t.type === 'expense' && (free.has(t.id) || isFree(t.categoryId))) by.set(t.accountId, [...(by.get(t.accountId) ?? []), t])
+  const own = guiltFreeAccounts(accounts)
+  return [...by]
+    .map(([id, list]) => ({ id, list, amount: list.reduce((s, t) => s + t.amount, 0) }))
+    .sort((a, b) => Number(own.has(b.id)) - Number(own.has(a.id)) || b.amount - a.amount)
 }
 
 /** What was put in the guilt-free accounts: transfers in (less any moved back out) and income added directly. Paying another fund back isn't counted: the expense already was. */
