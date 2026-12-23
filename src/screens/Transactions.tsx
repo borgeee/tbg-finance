@@ -93,7 +93,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
     if (catSet && !catSet.has(t.categoryId)) return false
     if (accSet && !accSet.has(t.accountId) && ![t.toAccountId, t.asideFrom, t.asideTo].some((id) => id !== undefined && accSet.has(id))) return false
     if (!q) return true
-    const hay = [t.note, t.type === 'transfer' ? 'transfer' : catMap.get(t.categoryId)?.name, paidFrom(t, accMap) ?? accMap.get(t.accountId)?.name, t.toAccountId !== undefined ? accMap.get(t.toAccountId)?.name : '', (t.amount / 100).toFixed(2)].join(' ').toLowerCase()
+    const hay = [t.note, t.description, t.type === 'transfer' ? 'transfer' : catMap.get(t.categoryId)?.name, paidFrom(t, accMap) ?? accMap.get(t.accountId)?.name, t.toAccountId !== undefined ? accMap.get(t.toAccountId)?.name : '', (t.amount / 100).toFixed(2)].join(' ').toLowerCase()
     return hay.includes(q)
   })
   const active = !!f.query || f.type !== 'all' || !!f.categoryId || !!f.accountId

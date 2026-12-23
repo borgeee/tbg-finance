@@ -46,7 +46,7 @@ export default function TripScreen({ id }: { id: number }) {
           <p className="text-sm font-medium">{tripDates(trip)}{isPast(trip) && <span className="font-normal text-slate-500 dark:text-slate-400"> · Finished</span>}</p>
           <div className="my-2"><ProgressBar value={s.spent} max={s.budget} /></div>
           <Amounts rows={tripRows(s, fmt)} />
-          {s.saving && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{s.saving.short > 0 ? `Saving in ${s.saving.fund.name}.` : `${s.saving.fund.name} has enough for this trip.`}</p>}
+          {s.saving && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{s.saving.short > 0 ? `The budget is the plan. Add the money to ${s.saving.fund.name} with a Transfer.` : `${s.saving.fund.name} has enough for this trip.`}</p>}
         </Card>
 
         {s.parts.length > 0 && (
@@ -93,7 +93,7 @@ export default function TripScreen({ id }: { id: number }) {
           <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
             {txs.length === 0 && <p className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">Nothing spent yet. Add bookings here too, even before the trip.</p>}
             {txs.map((t) => (
-              <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} currency={currency} showDate detail={[partName.get(t.tripPart ?? ''), accMap.get(t.accountId)?.name].filter(Boolean).join(' · ')} />
+              <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} currency={currency} showDate detail={[partName.get(t.tripPart ?? ''), accMap.get(t.accountId)?.name].filter(Boolean).join(' · ')} description={t.description} />
             ))}
           </Card>
         </div>

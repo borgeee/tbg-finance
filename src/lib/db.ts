@@ -104,6 +104,8 @@ export interface Transaction extends Synced {
   tripId?: number
   /** Which part of the trip's budget (a TripPart's `key`), if any. */
   tripPart?: string
+  /** Trip expenses: more about it than fits the note, e.g. a booking number. */
+  description?: string
 }
 
 /** A part of a trip's budget, e.g. Hotel. */

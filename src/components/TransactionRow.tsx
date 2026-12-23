@@ -33,7 +33,7 @@ export function entryLook(e: Entry, category?: Category, account?: Account, toAc
   }
 }
 
-export function TransactionRow({ tx, category, account, toAccount, currency, showDate, forAccount, balanceAfter, detail }: {
+export function TransactionRow({ tx, category, account, toAccount, currency, showDate, forAccount, balanceAfter, detail, description }: {
   tx: Entry & { id: number; date: string }
   category?: Category
   account?: Account
@@ -46,6 +46,8 @@ export function TransactionRow({ tx, category, account, toAccount, currency, sho
   balanceAfter?: number
   /** Shown under the title instead of the usual category and account. */
   detail?: string
+  /** More about it, below that. */
+  description?: string
 }) {
   const look = entryLook(tx, category, account, toAccount, forAccount)
   const meta = [detail ?? look.detail, showDate ? dayLabel(tx.date) : null].filter(Boolean).join(' · ')
@@ -58,6 +60,7 @@ export function TransactionRow({ tx, category, account, toAccount, currency, sho
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{look.title}</p>
         <p className="truncate text-sm text-slate-500 dark:text-slate-400">{meta}</p>
+        {description && <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-xs text-slate-500 dark:text-slate-400">{description}</p>}
       </div>
       <span className="shrink-0 text-right">
         <span className={`block font-semibold tabular-nums ${look.amountClass}`}>{formatMoney(look.amount, currency, look.signDisplay)}</span>

@@ -58,6 +58,7 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
   const [paysBackPicked, setPaysBackPicked] = useState<boolean | undefined>(undefined)
   const [date, setDate] = useState(existing?.date ?? today())
   const [note, setNote] = useState(existing?.note ?? '')
+  const [description, setDescription] = useState(existing?.description ?? '')
   const [repeat, setRepeat] = useState<Frequency | 'never'>('never')
   const [tripId, setTripId] = useState(existing?.tripId ?? startTrip)
   const [tripPart, setTripPart] = useState(existing?.tripPart)
@@ -157,8 +158,8 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
     if (!date) return setError('Pick a date.')
     setSaving(true)
     const data = isTransfer
-      ? { type, amount: cents, categoryId: 0, accountId, toAccountId, date, note: note.trim(), ...(repeat === 'never' ? { payback: paysBack ? Math.min(cents, owedNow) : undefined, paybackFor: paysBack && debt.by.id !== accountId ? debt.by.id : undefined, owedBy: undefined, tripId: undefined, tripPart: undefined } : {}) }
-      : { type, amount: cents, categoryId: categoryId!, accountId, toAccountId: undefined, date, note: note.trim(), ...(card && payFund && asideFrom !== undefined ? { asideFrom, asideTo: payFund.id } : { asideFrom: undefined, asideTo: undefined }), ...(repeat === 'never' ? { owedBy, payback: undefined, paybackFor: undefined, tripId: trip?.id, tripPart: trip?.parts?.some((p) => p.key === tripPart) ? tripPart : undefined } : {}) }
+      ? { type, amount: cents, categoryId: 0, accountId, toAccountId, date, note: note.trim(), ...(repeat === 'never' ? { payback: paysBack ? Math.min(cents, owedNow) : undefined, paybackFor: paysBack && debt.by.id !== accountId ? debt.by.id : undefined, owedBy: undefined, tripId: undefined, tripPart: undefined, description: undefined } : {}) }
+      : { type, amount: cents, categoryId: categoryId!, accountId, toAccountId: undefined, date, note: note.trim(), ...(card && payFund && asideFrom !== undefined ? { asideFrom, asideTo: payFund.id } : { asideFrom: undefined, asideTo: undefined }), ...(repeat === 'never' ? { owedBy, payback: undefined, paybackFor: undefined, tripId: trip?.id, tripPart: trip?.parts?.some((p) => p.key === tripPart) ? tripPart : undefined, description: description.trim() || undefined } : {}) }
     if (existing) await db.transactions.update(existing.id, data)
     else if (repeat !== 'never') {
       // The rule creates this first transaction itself (if the date isn't in the future).
@@ -391,6 +392,12 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
           <DatePicker value={date} onChange={setDate} />
           <label htmlFor="tx-note" className="text-sm font-medium text-slate-600 dark:text-slate-300">Note</label>
           <input id="tx-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={isTransfer ? 'e.g. Bills money' : 'e.g. Weekly shop'} maxLength={80} className={inputCls} />
+          {(trip || (type === 'expense' && existing?.description)) && (
+            <>
+              <label htmlFor="tx-description" className="self-start pt-3 text-sm font-medium text-slate-600 dark:text-slate-300">Description</label>
+              <textarea id="tx-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Optional" rows={3} maxLength={500} className={`${inputCls} block resize-none`} />
+            </>
+          )}
           {!existing && (
             <>
               <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Repeat</span>

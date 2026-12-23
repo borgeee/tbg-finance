@@ -21,7 +21,7 @@ export function tripRows({ budget, spent, left, saving: s }: TripState, fmt: (c:
   const rows = budgetRows(left, spent, budget, fmt)
   if (!s) return rows
   rows.push({ label: 'In fund', value: s.inFund < 0 ? `-${fmt(-s.inFund)}` : fmt(s.inFund), red: s.inFund < 0 })
-  if (s.short > 0) rows.push(s.months > 0 ? { label: 'Put in each month', value: fmt(s.perMonth) } : { label: 'Still to save', value: fmt(s.short) })
+  if (s.short > 0) rows.push(s.months > 0 ? { label: 'Put in each month', value: fmt(s.perMonth) } : { label: 'Still to add to fund', value: fmt(s.short) })
   return rows
 }
 
