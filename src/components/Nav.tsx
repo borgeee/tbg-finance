@@ -1,4 +1,4 @@
-import { ChartColumn, House, PiggyBank, Plus, ReceiptText, Settings } from 'lucide-react'
+import { ChartColumn, House, PhilippinePeso, Plus, ReceiptText, Settings } from 'lucide-react'
 import { chooseType } from '../lib/addType'
 import { startFresh } from '../lib/remember'
 import { switchTab } from '../lib/router'
@@ -8,7 +8,7 @@ const TABS = [
   { path: '/', label: 'Home', Icon: House },
   { path: '/transactions', label: 'Activity', Icon: ReceiptText },
   { path: '/insights', label: 'Insights', Icon: ChartColumn },
-  { path: '/budgets', label: 'Budgets', Icon: PiggyBank },
+  { path: '/budgets', label: 'Budgets', Icon: PhilippinePeso },
   { path: '/settings', label: 'Settings', Icon: Settings },
 ]
 
