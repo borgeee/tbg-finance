@@ -109,6 +109,15 @@
     background-color: rgb(9 15 46 / 0.95);
   }
 }
+/* The floating menu: solid, so amounts scrolling behind it don't show through. */
+@utility glass-float {
+  background-color: rgb(255 255 255);
+  box-shadow: 0 8px 24px -6px rgb(15 27 72 / 0.35);
+  @media (prefers-color-scheme: dark) {
+    background-color: rgb(30 40 100);
+    box-shadow: 0 8px 24px -6px rgb(0 0 0 / 0.7);
+  }
+}
 /* A light tile on glass (category and account tiles, chips, keys). */
 @utility glass-tile {
   background-color: rgb(255 255 255 / 0.5);

@@ -11,39 +11,40 @@ const TABS = [
   { path: '/settings', label: 'Settings', Icon: Settings },
 ]
 
+/** The menu, floating over the bottom of the page, with Add beside it. */
 export function BottomNav({ route }: { route: string }) {
   return (
-    <>
-      <button
-        aria-label="Add transaction"
-        onClick={() => navigate('/add')}
-        className="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] right-[max(1rem,calc(50vw-15rem))] z-30 grid size-14 place-items-center rounded-2xl bg-linear-to-br from-[#6d8be0] to-primary text-white shadow-lg shadow-primary/40 ring-1 ring-white/30 transition hover:brightness-110 active:scale-90"
-      >
-        <Plus size={28} />
-      </button>
-      <nav className="glass-bar fixed inset-x-0 bottom-0 z-30 border-t border-white/60 pb-[env(safe-area-inset-bottom)] dark:border-white/10">
-        <ul className="mx-auto grid max-w-lg grid-cols-5">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-lg items-center gap-2 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+      <nav className="glass-float pointer-events-auto min-w-0 flex-1 rounded-full p-1 ring-1 ring-slate-900/10 dark:ring-white/15">
+        <ul className="grid grid-cols-5">
           {TABS.map(({ path, label, Icon }) => {
             const active = route === path
             return (
-              <li key={path}>
+              <li key={path} className="min-w-0">
                 <button
                   onClick={() => {
                     startFresh()
                     if (path === '/transactions') openActivity()
                     else switchTab(path)
                   }}
+                  aria-label={label}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex w-full flex-col items-center gap-0.5 py-2.5 text-xs font-medium ${active ? 'text-accent' : 'text-slate-500 dark:text-slate-400'}`}
+                  className={`grid h-12 w-full place-items-center rounded-full transition-colors ${active ? 'bg-primary/15 text-accent dark:bg-white/15 dark:text-white' : 'text-slate-600 dark:text-slate-300'}`}
                 >
-                  <Icon size={22} strokeWidth={active ? 2.4 : 2} />
-                  {label}
+                  <Icon size={24} strokeWidth={active ? 2.4 : 2} />
                 </button>
               </li>
             )
           })}
         </ul>
       </nav>
-    </>
+      <button
+        aria-label="Add transaction"
+        onClick={() => navigate('/add')}
+        className="pointer-events-auto grid size-14 shrink-0 place-items-center rounded-full bg-linear-to-br from-[#6d8be0] to-primary text-white shadow-lg shadow-black/30 ring-1 ring-white/30 transition hover:brightness-110 active:scale-90"
+      >
+        <Plus size={28} />
+      </button>
+    </div>
   )
 }
