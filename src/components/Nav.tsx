@@ -1,6 +1,7 @@
 import { ChartColumn, House, PiggyBank, Plus, ReceiptText, Settings } from 'lucide-react'
+import { chooseType } from '../lib/addType'
 import { startFresh } from '../lib/remember'
-import { navigate, switchTab } from '../lib/router'
+import { switchTab } from '../lib/router'
 import { openActivity } from '../screens/Transactions'
 
 const TABS = [
@@ -14,7 +15,7 @@ const TABS = [
 /** The menu, floating over the bottom of the page, with Add beside it. */
 export function BottomNav({ route }: { route: string }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-lg items-center gap-2 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+    <div className="bottom-menu pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-lg items-center gap-2 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
       <nav className="glass-float pointer-events-auto min-w-0 flex-1 rounded-full p-1 ring-1 ring-slate-900/10 dark:ring-white/15">
         <ul className="grid grid-cols-5">
           {TABS.map(({ path, label, Icon }) => {
@@ -40,7 +41,7 @@ export function BottomNav({ route }: { route: string }) {
       </nav>
       <button
         aria-label="Add transaction"
-        onClick={() => navigate('/add')}
+        onClick={chooseType}
         className="pointer-events-auto grid size-14 shrink-0 place-items-center rounded-full bg-linear-to-br from-[#6d8be0] to-primary text-white shadow-lg shadow-black/30 ring-1 ring-white/30 transition hover:brightness-110 active:scale-90"
       >
         <Plus size={28} />

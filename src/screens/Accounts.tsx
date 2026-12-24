@@ -66,7 +66,7 @@ export default function Accounts() {
           </button>
         }
       />
-      <div className="space-y-3 px-4">
+      <div className={`space-y-3 px-4 ${reordering.on ? 'pb-20' : ''}`}>
         {data && groups.length > 0 && (
           <Card className="flex items-baseline justify-between gap-3 p-4">
             <span className="font-semibold">Total</span>

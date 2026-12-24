@@ -52,7 +52,7 @@ export default function Categories() {
           </button>
         }
       />
-      <div className="space-y-4 px-4">
+      <div className={`space-y-4 px-4 ${reordering.on ? 'pb-20' : ''}`}>
         <Segmented value={kind} onChange={setKind} options={[{ value: 'expense', label: 'Expense' }, { value: 'income', label: 'Income' }]} />
         <div>
         <ReorderTitle title={kind === 'expense' ? 'Expense categories' : 'Income categories'} mode={reordering} show={list.length > 1} />

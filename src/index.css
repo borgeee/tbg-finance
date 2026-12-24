@@ -85,6 +85,19 @@
 @keyframes ask-fade-out {
   to { opacity: 0; }
 }
+@keyframes sheet-in {
+  from { transform: translateY(100%); }
+}
+@keyframes sheet-out {
+  to { transform: translateY(100%); }
+}
+/* The reorder bar takes the menu's place. */
+body:has(.reorder-bar) .bottom-menu {
+  visibility: hidden;
+}
+@keyframes bar-in {
+  from { opacity: 0; transform: translateY(100%); }
+}
 @keyframes shake {
   0%, 100% { transform: translateX(0); }
   25% { transform: translateX(-8px); }

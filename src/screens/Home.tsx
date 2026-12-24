@@ -16,6 +16,7 @@ import { budgetLines, inHalves, paidFrom } from '../lib/funds'
 import { guiltFreeAccounts, guiltFreeAdded, guiltFreeExpenses } from '../lib/guiltFree'
 import { coveredByOthers, useLoans } from '../lib/payBack'
 import { formatMoney } from '../lib/money'
+import { chooseType } from '../lib/addType'
 import { navigate, switchTab } from '../lib/router'
 import { useRemembered } from '../lib/remember'
 import { useCurrency } from '../lib/settings'
@@ -301,7 +302,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
                 icon="🧾"
                 title="No transactions this month"
                 text="Log your first expense or income to get started."
-                action={<button className={btnPrimary} onClick={() => navigate('/add')}>Add transaction</button>}
+                action={<button className={btnPrimary} onClick={chooseType}>Add transaction</button>}
               />
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-slate-800">

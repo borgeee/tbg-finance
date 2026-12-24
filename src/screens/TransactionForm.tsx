@@ -45,7 +45,7 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
   const currency = useCurrency()
   const categories = useCategories()
   const accounts = useAccounts()
-  const [type, setType] = useState<EntryType>(existing?.type ?? startType ?? lastAddType())
+  const [type, setType] = useState<EntryType>(existing?.type ?? startType ?? 'expense')
   const [amount, setAmount] = useState(existing || payBack ? centsToInput((existing ?? payBack)!.amount) : '')
   const [categoryId, setCategoryId] = useState<number | undefined>(existing?.categoryId)
   const [accountId, setAccountId] = useState<number | undefined>(existing?.accountId ?? payBack?.from)
@@ -164,7 +164,6 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
 
   const changeType = (t: EntryType) => {
     setType(t)
-    if (!existing) localStorage.setItem(ADD_TYPE_KEY, t)
     setError('')
     if (categories?.find((c) => c.id === categoryId)?.kind !== t) setCategoryId(undefined)
   }
@@ -199,7 +198,7 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
   return (
     <>
       <Header
-        title={existing ? 'Edit transaction' : 'Add transaction'}
+        title={existing ? 'Edit transaction' : `Add ${type}`}
         back="/"
         right={
           existing && (
@@ -216,15 +215,18 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
         }}
         className="space-y-5 px-4 pb-32"
       >
-        <Segmented
-          value={type}
-          onChange={changeType}
-          options={[
-            { value: 'expense', label: 'Expense' },
-            { value: 'income', label: 'Income' },
-            { value: 'transfer', label: 'Transfer' },
-          ]}
-        />
+        {/* A new one's type was chosen on the way here. */}
+        {existing && (
+          <Segmented
+            value={type}
+            onChange={changeType}
+            options={[
+              { value: 'expense', label: 'Expense' },
+              { value: 'income', label: 'Income' },
+              { value: 'transfer', label: 'Transfer' },
+            ]}
+          />
+        )}
 
         <label className="block text-center">
           <span className="sr-only">Amount</span>
@@ -458,11 +460,4 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
       </form>
     </>
   )
-}
-
-const ADD_TYPE_KEY = 'tbg.addType'
-/** Add transaction opens on the type you used last (Expense, Income or Transfer). */
-function lastAddType(): EntryType {
-  const t = localStorage.getItem(ADD_TYPE_KEY)
-  return t === 'income' || t === 'transfer' ? t : 'expense'
 }

@@ -11,7 +11,8 @@ import { today } from '../lib/dates'
 import { accountDelta, byId, sortTransactions, sumOf, useAccounts, useCategories, useMonthTransactions } from '../lib/hooks'
 import { allOwed, coveredByOthers, useLoans } from '../lib/payBack'
 import { formatMoney } from '../lib/money'
-import { navigate, switchTab } from '../lib/router'
+import { chooseType } from '../lib/addType'
+import { switchTab } from '../lib/router'
 import { useCurrency } from '../lib/settings'
 import { paidFrom } from '../lib/funds'
 import { guiltFreeAccounts, guiltFreeExpenses } from '../lib/guiltFree'
@@ -204,7 +205,7 @@ export default function Transactions({ month, setMonth }: { month: string; setMo
             {active ? (
               <EmptyState icon="🔍" title="No matches" text={f.allTime ? 'Nothing matches these filters.' : 'Nothing matches in this month. Try “All time”.'} action={<button className={btnPrimary} onClick={() => setF({ ...EMPTY, allTime: f.allTime })}>Clear filters</button>} />
             ) : (
-              <EmptyState icon="📭" title="Nothing here yet" text="Transactions you add will show up here." action={<button className={btnPrimary} onClick={() => navigate('/add')}>Add transaction</button>} />
+              <EmptyState icon="📭" title="Nothing here yet" text="Transactions you add will show up here." action={<button className={btnPrimary} onClick={chooseType}>Add transaction</button>} />
             )}
           </Card>
         ) : (

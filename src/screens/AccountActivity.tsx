@@ -14,6 +14,7 @@ import { cardUse } from '../lib/cards'
 import { CardBills } from '../components/CardBills'
 import { PayBackCard } from '../components/PayBackCard'
 import { CardUse } from '../components/CardsCard'
+import { chooseType } from '../lib/addType'
 import { navigate } from '../lib/router'
 import { useCurrency } from '../lib/settings'
 
@@ -112,7 +113,7 @@ export default function AccountActivity({ id }: { id: number }) {
         title={`${account.icon} ${account.name}`}
         back="/insights"
         right={
-          <button aria-label="Add transaction" onClick={() => navigate('/add')} className="rounded-full p-2 text-accent hover:bg-soft">
+          <button aria-label="Add transaction" onClick={chooseType} className="rounded-full p-2 text-accent hover:bg-soft">
             <Plus size={22} />
           </button>
         }
@@ -168,7 +169,7 @@ export default function AccountActivity({ id }: { id: number }) {
 
         {rows.length === 0 && upcoming.length === 0 ? (
           <Card>
-            <EmptyState icon={account.icon} title="Nothing here yet" text="Income, spending and transfers for this account will show up here." action={<button className={btnPrimary} onClick={() => navigate('/add')}>Add transaction</button>} />
+            <EmptyState icon={account.icon} title="Nothing here yet" text="Income, spending and transfers for this account will show up here." action={<button className={btnPrimary} onClick={chooseType}>Add transaction</button>} />
           </Card>
         ) : (
           <>

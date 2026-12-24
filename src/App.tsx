@@ -9,7 +9,9 @@ import Import from './screens/Import'
 import Security from './screens/Security'
 import { BottomNav } from './components/Nav'
 import { currentMonth } from './lib/dates'
-import { useRoute } from './lib/router'
+import { switchTab, useRoute } from './lib/router'
+import { chooseType } from './lib/addType'
+import { AddSheet } from './components/AddSheet'
 import type { EntryType } from './lib/db'
 import Accounts from './screens/Accounts'
 import Budgets from './screens/Budgets'
@@ -71,6 +73,13 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    // The app icon's Add shortcut: Home, with the question of what to add.
+    if (route !== '/add') return
+    switchTab('/')
+    chooseType()
+  }, [route])
+
+  useEffect(() => {
     window.scrollTo(0, 0)
   }, [route])
 
@@ -79,14 +88,14 @@ export default function App() {
   const accountView = route.match(/^\/accounts\/(\d+)$/)
   let screen
   let isTab = true
-  const add = route.match(/^\/add(?:\/(expense|income|transfer))?$/)
+  const add = route.match(/^\/add\/(expense|income|transfer)$/)
   const addTrip = route.match(/^\/add\/trip\/(\d+)$/)
   const tripView = route.match(/^\/trips\/(\d+)(\/past)?$/)
   const payback = route.match(/^\/add\/payback\/(\d+)\/(\d+)\/(\d+)$/)
   if (payback) (screen = <TransactionForm payBack={{ from: Number(payback[1]), to: Number(payback[2]), amount: Number(payback[3]) }} />), (isTab = false)
   else if (addTrip) (screen = <TransactionForm tripId={Number(addTrip[1])} />), (isTab = false)
   else if (tripView) (screen = <TripScreen key={route} id={Number(tripView[1])} past={!!tripView[2]} />), (isTab = false)
-  else if (add) (screen = <TransactionForm startType={add[1] as EntryType | undefined} />), (isTab = false)
+  else if (add) (screen = <TransactionForm startType={add[1] as EntryType} />), (isTab = false)
   else if (edit) (screen = <TransactionForm id={Number(edit[1])} />), (isTab = false)
   else if (accountView) (screen = <AccountActivity key={accountView[1]} id={Number(accountView[1])} />), (isTab = false)
   else if (route === '/settings/categories') (screen = <Categories />), (isTab = false)
@@ -110,6 +119,7 @@ export default function App() {
     <div className="min-h-dvh">
       <Toaster />
       <ExitPrompt />
+      <AddSheet />
       <main
         key={rises ? route : 'tabs'}
         className={`relative mx-auto max-w-lg ${isTab ? 'pb-[calc(env(safe-area-inset-bottom)+6.25rem)]' : 'pb-8'} ${rises ? 'animate-[rise-in_0.32s_cubic-bezier(0.2,0.8,0.2,1)]' : ''}`}

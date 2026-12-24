@@ -8,7 +8,7 @@ import { shortDate, today } from '../lib/dates'
 import { byId, useAccounts, useCategories } from '../lib/hooks'
 import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/money'
 import { FREQUENCY_LABEL, firstOnOrAfter, runRecurring } from '../lib/recurring'
-import { navigate } from '../lib/router'
+import { chooseType } from '../lib/addType'
 import { entryLook } from '../components/TransactionRow'
 import { Picker } from '../components/Picker'
 import { useCurrency } from '../lib/settings'
@@ -59,7 +59,7 @@ export default function RecurringScreen() {
         </p>
         {rules.length === 0 ? (
           <Card>
-            <EmptyState icon="🔁" title="No recurring transactions" text="Rent, subscriptions or your salary are good candidates." action={<button className={btnPrimary} onClick={() => navigate('/add')}>Add transaction</button>} />
+            <EmptyState icon="🔁" title="No recurring transactions" text="Rent, subscriptions or your salary are good candidates." action={<button className={btnPrimary} onClick={chooseType}>Add transaction</button>} />
           </Card>
         ) : (
           <>
