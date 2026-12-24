@@ -66,10 +66,19 @@ function settle(loans: Transaction[], now: string, onPaid?: (expense: Transactio
 }
 
 /** What a fund still owes: to accounts that paid its expenses, and for money it was lent. */
-export function stillOwes(loans: Transaction[], by: number, now = today()) {
+export function stillOwes(loans: Transaction[], by: number, now = today(), only: (t: Transaction) => boolean = () => true) {
   const owed = { expenses: 0, lent: 0 }
-  for (const { t, left } of settle(loans, now)) if (t.owedBy === by) owed[t.type === 'expense' ? 'expenses' : 'lent'] += left
+  for (const { t, left } of settle(loans, now)) if (t.owedBy === by && only(t)) owed[t.type === 'expense' ? 'expenses' : 'lent'] += left
   return owed
+}
+
+/** What a fund has paid back itself for one trip's expenses and top-ups. */
+export function paidBackFor(loans: Transaction[], by: number, tripId: number, now = today()) {
+  let sum = 0
+  settle(loans, now, (e, p, part) => {
+    if (e.owedBy === by && e.tripId === tripId && p.accountId === by) sum += part
+  })
+  return sum
 }
 
 /** Expenses and top-ups not fully paid back yet, newest first. */

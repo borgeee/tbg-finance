@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, ChevronDown, Repeat, Trash2 } from 'lucide-react'
 import { CategoryIcon, Header, Segmented, Sheet, Switch, btnPrimary, inputCls, TileFace, tileCls, tileRow } from '../components/ui'
-import { db, type Category, type EntryType, type Frequency, type Transaction, removeRecord } from '../lib/db'
+import { db, type Category, type EntryType, type Frequency, type Transaction, removeRecord, type Trip } from '../lib/db'
 import { today } from '../lib/dates'
 import { accountDelta, useAccounts, useBalances, useCategories } from '../lib/hooks'
 import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/money'
@@ -21,7 +21,8 @@ import { DatePicker } from '../components/DatePicker'
 import { FieldRow, Picker, accountGroups } from '../components/Picker'
 import { AccountPicker, scrollToPicked } from '../components/AccountPicker'
 import { groupCategories } from '../lib/categories'
-import { isPast, tripChoices, tripDates, useTrips } from '../lib/trips'
+import { useTripData } from '../components/Trips'
+import { inFundOf, isPast, ownsStart, tripChoices, tripDates } from '../lib/trips'
 
 /** A transfer that pays back what one account owes another, filled in from Home. */
 type PayBack = { from: number; to: number; amount: number }
@@ -65,6 +66,8 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
   const [repeat, setRepeat] = useState<Frequency | 'never'>('never')
   const [tripId, setTripId] = useState(existing?.tripId ?? startTrip)
   const [tripPart, setTripPart] = useState(existing?.tripPart)
+  /** Transfers in or out of the trips' account: whose money it is, once picked. */
+  const [moveTripPicked, setMoveTripPicked] = useState<number | undefined>(undefined)
   const rule = useLiveQuery(async () => (existing?.recurringId ? ((await db.recurring.get(existing.recurringId)) ?? null) : null), [existing?.recurringId])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -92,7 +95,8 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
   const after = available === undefined ? undefined : available + (type === 'income' ? 1 : -1) * (parseAmount(amount) ?? 0)
 
   // A trip's expense comes out of the trip's budget. When its money is saved in a fund, that fund pays, whatever the category.
-  const trips = useTrips()
+  const tripData = useTripData()
+  const trips = tripData?.trips
   const tripOptions = type === 'expense' && repeat === 'never' && trips ? tripChoices(trips, date, existing?.tripId ?? startTrip) : []
   const trip = tripOptions.find((t) => t.id === tripId)
   const tripFund = trip && activeAccounts.some((a) => a.id === trip.fundId) ? trip.fundId : undefined
@@ -133,6 +137,14 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
   const canLend = isTransfer && repeat === 'never' && !paysBack && !from?.card && (wasLent || !!trips?.some((t) => t.fundId === toAccountId && toAccountId !== undefined && !isPast(t)))
   const lent = canLend && (lentPicked ?? (existing ? wasLent : true))
 
+  // Trips share an account, so money moved in or out of it is for one of them. What the account pays back follows the trip it was for.
+  const moveFund = isTransfer && repeat === 'never' ? accounts?.find((a) => a.id === [toAccountId, accountId].find((x) => x !== undefined && trips?.some((t) => t.fundId === x))) : undefined
+  const movesIn = !!moveFund && moveFund.id === toAccountId
+  const tripShare = (t: Trip) => (moveFund && tripData ? inFundOf(t, moveFund, tripData.txs, tripData.money) : 0)
+  const wasFor = existing?.type === 'transfer' && moveFund ? trips?.find((t) => (existing.tripId === undefined ? ownsStart(t, moveFund) : t.id === existing.tripId)) : undefined
+  const moveTrips = !moveFund || (!movesIn && paysBack) ? [] : (trips ?? []).filter((t) => t === wasFor || (t.fundId === moveFund.id && (!isPast(t) || (!movesIn && tripShare(t) !== 0))))
+  const moveTrip = moveTrips.find((t) => t.id === moveTripPicked) ?? wasFor ?? moveTrips[0]
+
   const visibleCats = categories?.filter((c) => c.kind === type && (!c.archived || c.id === existing?.categoryId)) ?? []
   const catGroups = groupCategories(visibleCats)
   const catBox = useRef<HTMLDivElement>(null)
@@ -166,7 +178,7 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
     if (!date) return setError('Pick a date.')
     setSaving(true)
     const data = isTransfer
-      ? { type, amount: cents, categoryId: 0, accountId, toAccountId, date, note: note.trim(), ...(repeat === 'never' ? { payback: paysBack ? Math.min(cents, owedNow) : undefined, paybackFor: paysBack && debt.by.id !== accountId ? debt.by.id : undefined, owedBy: lent ? toAccountId : undefined, tripId: undefined, tripPart: undefined, description: undefined } : {}) }
+      ? { type, amount: cents, categoryId: 0, accountId, toAccountId, date, note: note.trim(), ...(repeat === 'never' ? { payback: paysBack ? Math.min(cents, owedNow) : undefined, paybackFor: paysBack && debt.by.id !== accountId ? debt.by.id : undefined, owedBy: lent ? toAccountId : undefined, tripId: moveTrips.length ? moveTrip?.id : undefined, tripPart: undefined, description: undefined } : {}) }
       : { type, amount: cents, categoryId: categoryId!, accountId, toAccountId: undefined, date, note: note.trim(), ...(card && payFund && asideFrom !== undefined ? { asideFrom, asideTo: payFund.id } : { asideFrom: undefined, asideTo: undefined }), ...(repeat === 'never' ? { owedBy, payback: undefined, paybackFor: undefined, tripId: trip?.id, tripPart: trip?.parts?.some((p) => p.key === tripPart) ? tripPart : undefined, description: description.trim() || undefined } : {}) }
     if (existing) await db.transactions.update(existing.id, data)
     else if (repeat !== 'never') {
@@ -319,6 +331,17 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
             />
           )}
         </fieldset>
+
+        {moveTrips.length > 1 && (
+          <FieldRow label={movesIn ? 'For trip' : 'From trip'}>
+            <Picker
+              title={movesIn ? 'For trip' : 'From trip'}
+              value={moveTrip ? String(moveTrip.id) : ''}
+              onChange={(v) => setMoveTripPicked(Number(v))}
+              groups={[{ options: moveTrips.map((t) => ({ value: String(t.id), label: t.name, note: tripDates(t), end: `${tripShare(t) < 0 ? '-' : ''}${formatMoney(Math.abs(tripShare(t)), currency)}` })) }]}
+            />
+          </FieldRow>
+        )}
 
         {tripOptions.length > 0 && (
           <div className="space-y-3">

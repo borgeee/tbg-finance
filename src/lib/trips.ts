@@ -1,14 +1,16 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, removeRecord, type Account, type Transaction, type Trip, type TripPart, type TripTopUp } from './db'
+import { db, newUid, removeRecord, type Account, type Transaction, type Trip, type TripPart, type TripTopUp } from './db'
 import { addDays, parseISODate, shiftMonth, today } from './dates'
-import { HALF } from './funds'
-import { stillOwes } from './payBack'
+import { HALF, externalIn, postable, startBalance } from './funds'
+import { accountDelta } from './hooks'
+import { paidBackFor, stillOwes } from './payBack'
 
 /** Days after a trip its expenses can still be added, for ones you forgot. */
 const LATE = 14
 
 export const useTrips = () => useLiveQuery(async () => sortTrips(await db.trips.toArray()), [])
-export const useTripTransactions = () => useLiveQuery(() => db.transactions.filter((t) => t.tripId !== undefined && t.type === 'expense').toArray(), [])
+/** Every trip's expenses, and the transfers in or out of their account that are for a trip. */
+export const useTripTransactions = () => useLiveQuery(() => db.transactions.filter((t) => t.tripId !== undefined).toArray(), [])
 
 /** Soonest first. */
 export const sortTrips = (trips: Trip[]) => [...trips].sort((a, b) => a.start.localeCompare(b.start) || a.id - b.id)
@@ -47,7 +49,7 @@ export interface PartState {
 
 export interface Saving {
   fund: Account
-  /** What's in the fund now. */
+  /** What's in the fund now for this trip. */
   inFund: number
   /** Top-ups from your other accounts that it hasn't paid back. */
   lent: number
@@ -70,8 +72,42 @@ export interface TripState {
 const monthsApart = (from: string, to: string) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7))
 const total = (txs: { amount: number }[]) => txs.reduce((s, t) => s + t.amount, 0)
 
-/** How a trip is doing. `txs` are trip expenses (any trip's); `loans` what accounts owe each other, for what the trip's fund has yet to pay back. */
-export function tripState(trip: Trip, txs: Transaction[], money?: { accounts: Account[]; balances: Map<number, number>; loans: Transaction[] }, now = today()): TripState {
+export interface TripMoney {
+  accounts: Account[]
+  balances: Map<number, number>
+  loans: Transaction[]
+  trips: Trip[]
+}
+
+/** Whether the account's own start balance, and money in or out that isn't for another trip, is this trip's. */
+export const ownsStart = (trip: Trip, fund: Account) => !!fund.startTrip && fund.startTrip === trip.uid
+
+/** The account every trip uses: the one the latest trip uses, or else the one named Trip. */
+export function tripAccount(trips: Trip[], accounts: Account[]) {
+  const ok = postable(accounts).filter((a) => !a.card)
+  for (const t of sortTrips(trips).reverse()) {
+    const used = ok.find((a) => a.id === t.fundId)
+    if (used) return used
+  }
+  return ok.find((a) => /^trips?$/i.test(a.name.trim())) ?? ok.find((a) => /trip|travel/i.test(a.name))
+}
+
+/** A trip's own part of the account trips share. The parts add up to the account's balance. `txs` as in tripState. */
+export function inFundOf(trip: Trip, fund: Account, txs: Transaction[], { balances, loans, trips }: TripMoney, now = today()) {
+  const part = (t: Trip) =>
+    total((t.topUps ?? []).filter((u) => u.fundUid === fund.uid)) +
+    txs.reduce((s, x) => (x.tripId === t.id && x.date <= now ? s + accountDelta(x, fund.id) : s), 0) -
+    paidBackFor(loans, fund.id, t.id, now)
+  if (!ownsStart(trip, fund)) return part(trip)
+  return (balances.get(fund.id) ?? 0) - trips.reduce((s, t) => (t.id === trip.id ? s : s + part(t)), 0)
+}
+
+/** Whether money in or out of the fund, or owed by it, is this trip's. */
+export const isTripsOwn = (trip: Trip, fund: Account, trips: Trip[]) => (t: Pick<Transaction, 'tripId'>) =>
+  t.tripId === trip.id || (ownsStart(trip, fund) && !trips.some((x) => x.id === t.tripId))
+
+/** How a trip is doing. `txs` are trips' transactions (any trip's); `loans` what accounts owe each other, for what the trip's fund has yet to pay back. */
+export function tripState(trip: Trip, txs: Transaction[], money?: TripMoney, now = today()): TripState {
   const mine = txs.filter((t) => t.type === 'expense' && t.tripId === trip.id)
   const spent = total(mine)
   const left = trip.budget - spent
@@ -84,9 +120,9 @@ export function tripState(trip: Trip, txs: Transaction[], money?: { accounts: Ac
   }
   const fund = money?.accounts.find((a) => a.id === trip.fundId)
   if (!money || !fund || isPast(trip, now)) return { spent, left, parts }
-  const inFund = money.balances.get(fund.id) ?? 0
+  const inFund = inFundOf(trip, fund, txs, money, now)
   // Still to be spent, and what the fund has to pay back to accounts that paid for it. Money it was lent is there to spend.
-  const owes = stillOwes(money.loans, fund.id, now)
+  const owes = stillOwes(money.loans, fund.id, now, isTripsOwn(trip, fund, money.trips))
   const short = Math.max(Math.max(left, 0) + owes.expenses - inFund, 0)
   // Top-ups come on paydays (the 15th and the last day), so a trip early in a month is saved for by the month before.
   const last = Number(trip.start.slice(8)) > HALF ? trip.start.slice(0, 7) : shiftMonth(trip.start.slice(0, 7), -1)
@@ -116,15 +152,48 @@ export async function saveOutside(tripId: number, fundUid: string, topUp: Omit<T
   })
 }
 
-/** Whether top-ups from when they raised the trip's budget, or money missing from a fund, are still to be put right. */
+/** What a trip started with, in cents. */
+export const startAmount = (trip: Trip, fund: Account) => (ownsStart(trip, fund) ? (startBalance(fund) ?? 0) : (trip.topUps?.find((u) => u.start && u.fundUid === fund.uid)?.amount ?? 0))
+
+/** Adds or changes a trip. `startWith` is its start amount, when that changed. */
+export async function saveTrip(data: Omit<Trip, 'id'>, id?: number, startWith?: number) {
+  // Trips from before start amounts get their account's money first.
+  await convertTopUps()
+  return db.transaction('rw', db.trips, db.accounts, async () => {
+    if (id === undefined) id = (await db.trips.add(data as Trip)) as number
+    else await db.trips.update(id, data)
+    const fund = data.fundId !== undefined ? await db.accounts.get(data.fundId) : undefined
+    if (!fund) return id
+    // The first trip here: what was in the account already isn't the trip's.
+    if (fund.startTrip === undefined) await db.accounts.update(fund.id, { startTrip: '' })
+    if (startWith === undefined) return id
+    const trip = (await db.trips.get(id))!
+    if (ownsStart(trip, fund)) await db.accounts.update(fund.id, { openingBalance: startWith + externalIn(fund) })
+    else {
+      const old = trip.topUps?.find((u) => u.start && u.fundUid === fund.uid)
+      if (old || startWith > 0) await saveOutside(id, fund.uid!, startWith > 0 ? { key: old?.key ?? newUid(), date: old?.date ?? today(), amount: startWith, start: true } : undefined, old?.key)
+    }
+    return id
+  })
+}
+
+const noAccount = (t: Trip, accounts: Account[], now: string) => !isPast(t, now) && !accounts.some((a) => a.id === t.fundId)
+const unclaimed = (a: Account, trips: Trip[]) => a.startTrip === undefined && trips.some((t) => t.fundId === a.id)
+
+/** Whether trips from an older version of the app are still to be put right (see convertTopUps). */
 export const needsConverting = (trips: Trip[], accounts: Account[]) =>
-  trips.some((t) => t.topUps?.some((u) => !u.fundUid || accounts.some((a) => a.uid === u.fundUid && a.topUps?.[u.key] === undefined)))
+  trips.some((t) => t.topUps?.some((u) => !u.fundUid || accounts.some((a) => a.uid === u.fundUid && a.topUps?.[u.key] === undefined))) ||
+  accounts.some((a) => unclaimed(a, trips)) ||
+  (trips.some((t) => noAccount(t, accounts, today())) && !!tripAccount(trips, accounts))
 
 /**
  * Top-ups used to raise the trip's budget only. The budget keeps what they added, and their money goes in the trip's fund
  * (unless a transfer already put it there). Each phone may do this on its own: the records count as barely newer than
  * before, so both get the same result and a real change made since on another phone still wins. When that brings back an
  * older trip or fund, this runs again, and the fund's own list keeps money from being added twice or left out.
+ *
+ * Also from before trips shared one account: the money already in it goes to the trip that was using it, and trips without
+ * an account get it.
  */
 export async function convertTopUps() {
   await db.transaction('rw', db.trips, db.accounts, async () => {
@@ -150,12 +219,37 @@ export async function convertTopUps() {
         })
       }
     }
+    const trips = sortTrips(await db.trips.toArray())
+    const accounts = await db.accounts.toArray()
+    const claim = async () => {
+      for (const a of accounts.filter((a) => unclaimed(a, trips))) {
+        const mine = trips.filter((t) => t.fundId === a.id)
+        const owner = mine.find((t) => t.topUps?.length) ?? mine.find((t) => !isPast(t)) ?? mine[0]
+        a.startTrip = owner.uid
+        await db.accounts.update(a.id, { startTrip: owner.uid, updatedAt: (a.updatedAt ?? 0) + 1 })
+      }
+    }
+    await claim()
+    const shared = tripAccount(trips, accounts)
+    if (!shared) return
+    for (const t of trips.filter((t) => noAccount(t, accounts, today()))) {
+      t.fundId = shared.id
+      await db.trips.update(t.id, { fundId: shared.id, updatedAt: (t.updatedAt ?? 0) + 1 })
+    }
+    await claim()
   })
 }
 
+/** Money from outside the app that leaves the account when the trip is deleted: only while the trip's money is untouched. */
+export const outsideToRemove = (trip: Trip, fund: Account | undefined, txs: Transaction[]) =>
+  !fund || ownsStart(trip, fund) || txs.some((t) => t.tripId === trip.id) ? [] : (trip.topUps ?? []).filter((u) => u.fundUid === fund.uid)
+
 /** Deletes a trip. Its expenses stay, and count in the monthly budgets again. */
 export async function removeTrip(id: number) {
-  await db.transaction('rw', db.trips, db.transactions, db.deletions, async () => {
+  await db.transaction('rw', db.trips, db.transactions, db.accounts, db.deletions, async () => {
+    const trip = await db.trips.get(id)
+    const fund = trip?.fundId !== undefined ? await db.accounts.get(trip.fundId) : undefined
+    if (trip && fund) for (const u of outsideToRemove(trip, fund, await db.transactions.filter((t) => t.tripId === id).toArray())) await saveOutside(id, fund.uid!, undefined, u.key)
     await db.transactions.filter((t) => t.tripId === id).modify({ tripId: undefined, tripPart: undefined })
     await removeRecord('trips', id)
   })

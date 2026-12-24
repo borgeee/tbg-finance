@@ -13,7 +13,7 @@ import { formatMoney } from '../lib/money'
 import { goBack } from '../lib/router'
 import { useRemembered, useRememberedSet } from '../lib/remember'
 import { useCurrency } from '../lib/settings'
-import { isPast, tripDates, tripState } from '../lib/trips'
+import { isPast, isTripsOwn, ownsStart, startAmount, tripDates, tripState } from '../lib/trips'
 
 /** One trip: its budget and parts, and what was spent on it. View-only once it's over, or when opened from Past trips (`past`). */
 export default function TripScreen({ id, past = false }: { id: number; past?: boolean }) {
@@ -28,8 +28,8 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
   const [openCats, setOpenCats] = useRememberedSet('open.trip.categories')
   const toggleCat = (cat: number) => setOpenCats((prev) => new Set(prev.has(cat) ? [...prev].filter((c) => c !== cat) : [...prev, cat]))
   const fundId = data?.trips.find((t) => t.id === id)?.fundId
-  /** Money put in the trip's fund. */
-  const added = useLiveQuery(async () => (fundId === undefined ? [] : sortTransactions(await db.transactions.filter((t) => (t.type === 'transfer' && t.toAccountId === fundId) || (t.type === 'income' && t.accountId === fundId)).toArray())), [fundId]) ?? []
+  /** Money put in the trips' account. */
+  const allAdded = useLiveQuery(async () => (fundId === undefined ? [] : sortTransactions(await db.transactions.filter((t) => (t.type === 'transfer' && t.toAccountId === fundId) || (t.type === 'income' && t.accountId === fundId)).toArray())), [fundId]) ?? []
   if (!data || !categories) return <Header title="Trip" back="/budgets" />
   const trip = data.trips.find((t) => t.id === id)
   if (!trip)
@@ -42,7 +42,7 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
   const locked = past || isPast(trip)
   const fmt = (c: number) => formatMoney(c, currency)
   const s = tripState(trip, data.txs, data.money)
-  const txs = sortTransactions(data.txs.filter((t) => t.tripId === id))
+  const txs = sortTransactions(data.txs.filter((t) => t.tripId === id && t.type === 'expense'))
   const catMap = byId(categories)
   /** The expenses by category, the most spent first. */
   const spentOn = [...new Set(txs.map((t) => t.categoryId))]
@@ -51,9 +51,10 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
     .sort((a, b) => b.total - a.total)
   const accMap = byId(data.money.accounts)
   const fund = trip.fundId !== undefined ? accMap.get(trip.fundId) : undefined
-  /** Money from outside the app; the rest of the fund's starting balance was there before the trip. */
-  const outside = (trip.topUps ?? []).filter((u) => fund && u.fundUid === fund.uid).sort((a, b) => b.date.localeCompare(a.date))
-  const startedWith = (fund?.openingBalance ?? 0) - outside.reduce((sum, u) => sum + u.amount, 0)
+  const added = fund ? allAdded.filter(isTripsOwn(trip, fund, data.trips)) : []
+  /** Money from outside the app, apart from the start amount. */
+  const outside = (trip.topUps ?? []).filter((u) => fund && !(u.start && !ownsStart(trip, fund)) && u.fundUid === fund.uid).sort((a, b) => b.date.localeCompare(a.date))
+  const startedWith = fund ? startAmount(trip, fund) : 0
   const partName = new Map((trip.parts ?? []).map((p) => [p.key, p.name]))
   return (
     <>
@@ -67,7 +68,7 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
           <p className="text-sm font-medium">{tripDates(trip)}{locked && <span className="font-normal text-slate-500 dark:text-slate-400"> · {isPast(trip) ? 'Finished' : 'View only'}</span>}</p>
           {locked ? <div className="h-2" /> : <div className="my-2"><ProgressBar value={s.spent} max={trip.budget} /></div>}
           <Amounts rows={tripRows(trip, s, fmt)} />
-          {s.saving && !locked && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{s.saving.short > 0 ? `The budget is the plan. Add the money with Top up fund.` : `${s.saving.fund.name} has enough for this trip.`}{s.saving.lent > 0 && ` ${fmt(s.saving.lent)} of its top-ups is still to pay back.`}</p>}
+          {s.saving && !locked && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{s.saving.short > 0 ? `The budget is the plan. Add the money with Top up fund.` : `There's enough in the fund for this trip.`}{s.saving.lent > 0 && ` ${fmt(s.saving.lent)} of its top-ups is still to pay back.`}</p>}
         </Card>
 
         {s.parts.length > 0 && (
@@ -109,7 +110,7 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
                       <span className="shrink-0 font-semibold tabular-nums text-positive">+{fmt(u.amount)}</span>
                     </button>
                   ))}
-                  {startedWith !== 0 && <p className="flex justify-between gap-3 px-4 py-3 text-sm"><span>Start balance</span><span className="font-medium tabular-nums">{startedWith < 0 ? '-' : ''}{fmt(Math.abs(startedWith))}</span></p>}
+                  {startedWith !== 0 && <p className="flex justify-between gap-3 px-4 py-3 text-sm"><span>Start amount</span><span className="font-medium tabular-nums">{startedWith < 0 ? '-' : ''}{fmt(Math.abs(startedWith))}</span></p>}
                 </>
               )}
             </Card>
@@ -144,8 +145,8 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
           </Card>
         </div>
       </div>
-      <TopUpSheet open={!!topping} trip={trip} topUp={topping?.topUp} transfer={topping?.transfer} short={s.saving?.short} onClose={() => setTopping(null)} onChooseFund={() => { setTopping(null); setEditing(true) }} />
-      <TripExpenseSheet open={!!spending} trip={trip} expense={spending?.expense} left={s.left} money={data.money} categories={categories} onClose={() => setSpending(null)} />
+      <TopUpSheet open={!!topping} trip={trip} topUp={topping?.topUp} transfer={topping?.transfer} short={s.saving?.short} inFund={s.saving?.inFund} onClose={() => setTopping(null)} onChooseFund={() => { setTopping(null); setEditing(true) }} />
+      <TripExpenseSheet open={!!spending} trip={trip} expense={spending?.expense} left={s.left} inFund={s.saving?.inFund} money={data.money} categories={categories} onClose={() => setSpending(null)} />
       <TripSheet open={editing} trip={trip} onClose={() => setEditing(false)} onRemoved={() => goBack('/budgets')} />
     </>
   )

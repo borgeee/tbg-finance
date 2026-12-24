@@ -12,7 +12,7 @@ import { useRemembered } from '../lib/remember'
 import { navigate } from '../lib/router'
 import { useCurrency } from '../lib/settings'
 import { whenSynced } from '../lib/sync'
-import { convertTopUps, needsConverting, removeTrip, saveOutside, tripDates, tripState, tripsIn, useTripTransactions, useTrips, type TripState } from '../lib/trips'
+import { convertTopUps, needsConverting, outsideToRemove, ownsStart, removeTrip, saveOutside, saveTrip, startAmount, tripAccount, tripDates, tripState, tripsIn, useTripTransactions, useTrips, type TripState } from '../lib/trips'
 import { Amounts, budgetRows, type Row } from './Amounts'
 import { DatePicker } from './DatePicker'
 import { FieldRow, Picker, accountGroups } from './Picker'
@@ -37,7 +37,7 @@ export function useTripData() {
   useEffect(() => {
     if (convert) whenSynced().then(convertTopUps).catch(console.error)
   }, [convert])
-  return trips && txs && bal && loans ? { trips, txs, money: { accounts: bal.accounts, balances: bal.balances, loans } } : undefined
+  return trips && txs && bal && loans ? { trips, txs, money: { accounts: bal.accounts, balances: bal.balances, loans, trips } } : undefined
 }
 
 /** Budgets' Trips section: trips now or coming up, past ones folded away, and Add trip. */
@@ -108,14 +108,24 @@ const SUGGESTED = ['Hotel', 'Food', 'Transport', 'Activities']
 function TripForm({ trip, onClose, onAdded, onRemoved }: { trip?: Trip; onClose: () => void; onAdded?: (trip: Trip) => void; onRemoved?: () => void }) {
   const currency = useCurrency()
   const accounts = useAccounts()
-  const used = useLiveQuery(async () => (trip ? db.transactions.filter((t) => t.tripId === trip.id).count() : 0), [trip?.id])
+  const trips = useTrips()
+  const own = useLiveQuery(async () => (trip ? db.transactions.filter((t) => t.tripId === trip.id).toArray() : []), [trip?.id]) ?? []
+  const used = own.filter((t) => t.type === 'expense').length
   const [name, setName] = useState(trip?.name ?? '')
   const [start, setStart] = useState(trip?.start ?? today())
   const [end, setEnd] = useState(trip?.end ?? today())
   const [budget, setBudget] = useState(trip ? centsToInput(trip.budget) : '')
   const [parts, setParts] = useState((trip?.parts ?? []).map((p) => ({ key: p.key, name: p.name, amount: centsToInput(p.amount) })))
-  const [fundId, setFundId] = useState(trip?.fundId)
+  const [fundId, setFundId] = useState<number>()
+  const [startText, setStartText] = useState<string>()
   const [error, setError] = useState('')
+
+  // Every trip uses the same account; it's only asked for when there's none yet.
+  const known = accounts && trips ? (accounts.find((a) => a.id === trip?.fundId) ?? tripAccount(trips, accounts)) : undefined
+  const fund = known ?? accounts?.find((a) => a.id === fundId)
+  const startedWith = trip && fund ? startAmount(trip, fund) : 0
+  const startShown = startText ?? (startedWith ? centsToInput(startedWith) : '')
+  const startCents = startText?.trim() ? parseAmount(startText) : 0
 
   const planned = parts.reduce((s, p) => s + (parseAmount(p.amount) ?? 0), 0)
   const cents = parseAmount(budget) ?? 0
@@ -128,6 +138,8 @@ function TripForm({ trip, onClose, onAdded, onRemoved }: { trip?: Trip; onClose:
   const save = async () => {
     if (!name.trim()) return setError('Give the trip a name.')
     if (cents <= 0) return setError('Enter a budget greater than zero.')
+    if (startText !== undefined && (startCents === null || startCents === undefined || startCents < 0)) return setError('Enter a start amount, or leave it blank.')
+    if (startText !== undefined && startCents && !fund) return setError('Choose the account trips are paid from.')
     // A part left completely empty is dropped.
     const kept = parts.filter((p) => p.name.trim() || p.amount.trim())
     if (kept.some((p) => !p.name.trim())) return setError('Give each part a name.')
@@ -140,17 +152,18 @@ function TripForm({ trip, onClose, onAdded, onRemoved }: { trip?: Trip; onClose:
       end,
       budget: cents,
       parts: kept.length ? kept.map((p) => ({ key: p.key, name: p.name.trim(), amount: parseAmount(p.amount)! })) : undefined,
-      fundId,
+      fundId: fund?.id,
     }
-    if (trip) await db.trips.update(trip.id, data)
-    const id = trip ? undefined : ((await db.trips.add(data as Trip)) as number)
+    const id = await saveTrip(data, trip?.id, startText !== undefined && startCents !== startedWith ? (startCents ?? 0) : undefined)
     onClose()
-    if (id !== undefined) onAdded?.({ ...(data as Trip), id })
+    if (!trip) onAdded?.({ ...data, id })
   }
   const remove = async () => {
     if (!trip) return
     const kept = used ? `Its ${used} ${used === 1 ? 'expense stays and counts' : 'expenses stay and count'} in your monthly budgets again. ` : ''
-    if (!(await ask({ title: `Delete "${trip.name}"?`, text: `${kept}This cannot be undone.`, yes: 'Delete' }))) return
+    const back = outsideToRemove(trip, fund, own).reduce((s, u) => s + u.amount, 0)
+    const out = back ? `${formatMoney(back, currency)} you put in for it leaves ${fund!.name}. ` : ''
+    if (!(await ask({ title: `Delete "${trip.name}"?`, text: `${kept}${out}This cannot be undone.`, yes: 'Delete' }))) return
     await removeTrip(trip.id)
     onClose()
     onRemoved?.()
@@ -184,16 +197,24 @@ function TripForm({ trip, onClose, onAdded, onRemoved }: { trip?: Trip; onClose:
         <DatePicker title="Last day" value={end} onChange={(d) => { setEnd(d); if (d < start) setStart(d) }} />
       </FieldRow>
       <FieldRow label="Total budget">{money(budget, (v) => { setBudget(v); setError('') }, 'Total budget')}</FieldRow>
-      {accounts && (
-        <FieldRow label="Save in">
+      {accounts && trips && !known && (
+        <FieldRow label="Trip account">
           <Picker
-            title="Save in"
+            title="Trip account"
             value={fundId === undefined ? '' : String(fundId)}
-            onChange={(v) => setFundId(v ? Number(v) : undefined)}
-            groups={[{ options: [{ value: '', label: 'None' }] }, ...accountGroups(accounts, { allowed: new Set(postable(accounts, [trip?.fundId]).filter((a) => !a.card).map((a) => a.id)) })]}
+            onChange={(v) => { setFundId(v ? Number(v) : undefined); setError('') }}
+            groups={[{ options: [{ value: '', label: 'None' }] }, ...accountGroups(accounts, { allowed: new Set(postable(accounts).filter((a) => !a.card).map((a) => a.id)) })]}
           />
         </FieldRow>
       )}
+      <div>
+        <FieldRow label="Start amount">{money(startShown, (v) => { setStartText(v); setError('') }, 'Start amount')}</FieldRow>
+        {fund && (
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {trip && ownsStart(trip, fund) ? `The same as ${fund.name}'s start balance in Accounts.` : `Optional. New money that goes in ${fund.name}. For money from another account, use Top up fund instead.`}
+          </p>
+        )}
+      </div>
 
       <div className="space-y-2 pt-1">
         <p className="text-sm font-medium">Split the budget <span className="font-normal text-slate-500 dark:text-slate-400">(optional)</span></p>
@@ -238,23 +259,23 @@ export function AmountField({ label, value, onChange }: { label: string; value: 
 const OUTSIDE = 'outside'
 
 /** The popup to put money in a trip's fund. The trip's budget stays as it is. */
-export function TopUpSheet({ open, trip, topUp, transfer, short = 0, onClose, onChooseFund }: { open: boolean; trip: Trip; /** Money from outside the app, to change. */ topUp?: TripTopUp; /** Or a transfer from one of your accounts, to change. */ transfer?: Transaction; short?: number; onClose: () => void; onChooseFund: () => void }) {
+export function TopUpSheet({ open, trip, topUp, transfer, short = 0, inFund, onClose, onChooseFund }: { open: boolean; trip: Trip; /** Money from outside the app, to change. */ topUp?: TripTopUp; /** Or a transfer from one of your accounts, to change. */ transfer?: Transaction; short?: number; /** What the trip has in the fund. */ inFund?: number; onClose: () => void; onChooseFund: () => void }) {
   const bal = useBalances()
   const fund = bal?.accounts.find((a) => a.id === trip.fundId)
   return (
     <Sheet open={open} onClose={onClose} title={topUp || transfer ? 'Edit top-up' : 'Top up fund'}>
-      {open && bal && fund && <TopUpForm trip={trip} topUp={topUp} transfer={transfer} fund={fund} bal={bal} short={short} onClose={onClose} />}
+      {open && bal && fund && <TopUpForm trip={trip} topUp={topUp} transfer={transfer} fund={fund} bal={bal} short={short} inFund={inFund ?? 0} onClose={onClose} />}
       {open && bal && !fund && (
         <div className="space-y-4">
-          <p className="text-sm text-slate-500 dark:text-slate-400">This trip has no fund yet. Choose one under <b>Save in</b> first, so the money has somewhere to go.</p>
-          <button type="button" onClick={onChooseFund} className={`${btnPrimary} w-full`}>Choose a fund</button>
+          <p className="text-sm text-slate-500 dark:text-slate-400">This trip has no account yet. Choose its <b>Trip account</b> first, so the money has somewhere to go.</p>
+          <button type="button" onClick={onChooseFund} className={`${btnPrimary} w-full`}>Choose an account</button>
         </div>
       )}
     </Sheet>
   )
 }
 
-function TopUpForm({ trip, topUp, transfer, fund, bal, short, onClose }: { trip: Trip; topUp?: TripTopUp; transfer?: Transaction; fund: Account; bal: { accounts: Account[]; balances: Map<number, number> }; short: number; onClose: () => void }) {
+function TopUpForm({ trip, topUp, transfer, fund, bal, short, inFund, onClose }: { trip: Trip; topUp?: TripTopUp; transfer?: Transaction; fund: Account; bal: { accounts: Account[]; balances: Map<number, number> }; short: number; inFund: number; onClose: () => void }) {
   const currency = useCurrency()
   const old = topUp ?? transfer
   const [amount, setAmount] = useState(old ? centsToInput(old.amount) : '')
@@ -269,7 +290,6 @@ function TopUpForm({ trip, topUp, transfer, fund, bal, short, onClose }: { trip:
   const from = sources.find((a) => String(a.id) === fromId)
   const outside = fromId === OUTSIDE
   const cents = parseAmount(amount) ?? 0
-  const inFund = bal.balances.get(fund.id) ?? 0
   /** What the top-up being changed already put in the fund. */
   const before = topUp?.amount ?? (transfer && transfer.date <= today() ? transfer.amount : 0)
   const now = outside || date <= today() ? cents : 0
@@ -285,7 +305,7 @@ function TopUpForm({ trip, topUp, transfer, fund, bal, short, onClose }: { trip:
     if (!outside && topUp) await saveOutside(trip.id, fund.uid!, undefined, topUp.key)
     if (outside) await saveOutside(trip.id, fund.uid!, { key: topUp?.key ?? newUid(), date, amount: cents, ...(note.trim() ? { note: note.trim() } : {}) }, topUp?.key)
     else {
-      const data = { amount: cents, accountId: from!.id, date, note: note.trim() || 'Trip top-up', owedBy: lent ? fund.id : undefined }
+      const data = { amount: cents, accountId: from!.id, date, note: note.trim() || 'Trip top-up', owedBy: lent ? fund.id : undefined, tripId: trip.id }
       if (transfer) await db.transactions.update(transfer.id, data)
       else await db.transactions.add({ ...data, type: 'transfer', categoryId: 0, toAccountId: fund.id, createdAt: Date.now() } as Transaction)
     }

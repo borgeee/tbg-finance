@@ -19,6 +19,8 @@ interface Props {
   expense?: Transaction
   /** The trip's budget left, with `expense` counted. */
   left: number
+  /** What the trip has in its fund, with `expense` counted. */
+  inFund?: number
   money: { accounts: Account[]; balances: Map<number, number> }
   categories: Category[]
   onClose: () => void
@@ -42,7 +44,7 @@ function travelCategories(categories: Category[], current?: number) {
   return own && !subs.includes(own) ? [...subs, own] : subs
 }
 
-function ExpenseForm({ trip, expense, left, money, categories, onClose }: Props) {
+function ExpenseForm({ trip, expense, left, inFund, money, categories, onClose }: Props) {
   const currency = useCurrency()
   const [amount, setAmount] = useState(expense ? centsToInput(expense.amount) : '')
   const [categoryId, setCategoryId] = useState(expense?.categoryId)
@@ -161,7 +163,7 @@ function ExpenseForm({ trip, expense, left, money, categories, onClose }: Props)
           <Switch on={owed} onChange={setOwed} label={`Pay back ${account.name}`} />
         </div>
       )}
-      <Amounts rows={[row('Budget left after', left + (expense?.amount ?? 0) - cents), ...(paying ? [row(`${paying.name} after`, (money.balances.get(paying.id) ?? 0) + counted - (date <= today() ? cents : 0))] : [])]} />
+      <Amounts rows={[row('Budget left after', left + (expense?.amount ?? 0) - cents), ...(paying ? [row(paying.id === fund?.id && inFund !== undefined ? 'In fund after' : `${paying.name} after`, (paying.id === fund?.id && inFund !== undefined ? inFund : (money.balances.get(paying.id) ?? 0)) + counted - (date <= today() ? cents : 0))] : [])]} />
       {account?.card && paying && <p className="text-xs text-slate-500 dark:text-slate-400">Set aside from {paying.name} to pay {account.name}.</p>}
       {error && <p role="alert" className="text-sm font-medium text-rose-600 dark:text-rose-400">{error}</p>}
       <div className="flex gap-2">
