@@ -1,9 +1,9 @@
 import { ask } from '../lib/ask'
-import { useRemembered, useRememberedSet } from '../lib/remember'
+import { useRememberedSet } from '../lib/remember'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronDown, Pencil, Plus } from 'lucide-react'
-import { Card, Header, RowIcon, Segmented, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls, openedCls } from '../components/ui'
+import { Card, Header, RowIcon, SectionTitle, Segmented, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls, openedCls } from '../components/ui'
 import { db, type Category, type TxType, removeRecord } from '../lib/db'
 import { useAccounts, useCategories } from '../lib/hooks'
 import { cardForBill } from '../lib/cards'
@@ -26,7 +26,6 @@ export default function Categories() {
   /** A card's bill category (e.g. Mcc) holds the bill's due date, so it's tagged with its card. */
   const billFor = (id: number) => (accounts ? cardForBill(accounts, id) : undefined)
   const billTag = (id: number) => billFor(id) && <span className="block text-xs text-slate-500 dark:text-slate-400">Card bill · {billFor(id)!.name}</span>
-  const [kind, setKind] = useRemembered<TxType>('categories.kind', 'expense')
   const [draft, setDraft] = useState<Draft | null>(null)
   /** Categories whose subcategories are showing (all collapsed to start). */
   const [open, setOpen] = useRememberedSet('open.categories')
@@ -37,8 +36,10 @@ export default function Categories() {
       return n
     })
   const reordering = useReordering()
-  const list = categories?.filter((c) => c.kind === kind) ?? []
-  const groups = groupCategories(list)
+  const sections = (['expense', 'income'] as const)
+    .map((kind) => ({ kind, title: kind === 'expense' ? 'Expense categories' : 'Income categories', list: categories?.filter((c) => c.kind === kind) ?? [] }))
+    .filter((s) => s.list.length > 0)
+    .map((s) => ({ ...s, groups: groupCategories(s.list) }))
   const addSub = (p: Category) => setDraft({ kind: p.kind, parentId: p.id, icon: p.icon, color: p.color, name: '' })
 
   return (
@@ -47,15 +48,16 @@ export default function Categories() {
         title="Categories"
         back="/settings"
         right={
-          <button aria-label="Add category" onClick={() => setDraft({ kind, icon: '🏷️', color: COLORS[list.length % COLORS.length], name: '' })} className="rounded-full p-2 text-accent hover:bg-soft">
+          <button aria-label="Add category" onClick={() => setDraft({ kind: 'expense', icon: '🏷️', name: '' })} className="rounded-full p-2 text-accent hover:bg-soft">
             <Plus size={22} />
           </button>
         }
       />
       <div className={`space-y-4 px-4 ${reordering.on ? 'pb-20' : ''}`}>
-        <Segmented value={kind} onChange={setKind} options={[{ value: 'expense', label: 'Expense' }, { value: 'income', label: 'Income' }]} />
-        <div>
-        <ReorderTitle title={kind === 'expense' ? 'Expense categories' : 'Income categories'} mode={reordering} show={list.length > 1} />
+        {sections.map(({ kind, title, groups }, i) => (
+        <div key={kind}>
+        {/* One Reorder, on the first list, for both. */}
+        {i === 0 ? <ReorderTitle title={title} mode={reordering} show={sections.some((s) => s.list.length > 1)} /> : <SectionTitle>{title}</SectionTitle>}
         <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
           <SortableList items={groups.map((g) => g.category)} mode={reordering} onReorder={reorderCategories} label={(c) => c.name}>
             {(c) => {
@@ -107,6 +109,7 @@ export default function Categories() {
           </SortableList>
         </Card>
         </div>
+        ))}
       </div>
       <Sheet
         open={!!draft}
@@ -141,6 +144,7 @@ function CategoryForm({ draft, categories, currency, nextOrder, onAddSub, onClos
   const hasSubs = !!draft.id && categories.some((c) => c.parentId === draft.id)
   const [name, setName] = useState(draft.name ?? '')
   const [icon, setIcon] = useState(draft.icon ?? '🏷️')
+  const [kind, setKind] = useState(draft.kind)
   const [error, setError] = useState('')
   /** Adding the first subcategory to a category that has a budget: budgets go on subcategories, so it moves there. */
   const moveBudget = !draft.id && !!parent?.budget && parent.kind === 'expense' && !categories.some((c) => c.parentId === parent.id && !c.archived)
@@ -148,11 +152,11 @@ function CategoryForm({ draft, categories, currency, nextOrder, onAddSub, onClos
 
   const save = async () => {
     if (!name.trim()) return setError('Give it a name.')
-    const data = { name: name.trim(), icon: icon.trim() || '🏷️', color: draft.color ?? COLORS[0] }
+    const data = { name: name.trim(), icon: icon.trim() || '🏷️', color: draft.color ?? COLORS[draft.id ? 0 : categories.filter((c) => c.kind === kind).length % COLORS.length] }
     if (draft.id) await db.categories.update(draft.id, data)
     else {
       const moved = moveBudget ? { budget: parent!.budget } : {}
-      await db.categories.add({ ...data, ...moved, kind: draft.kind, order: nextOrder, ...(parent ? { parentId: parent.id } : {}) })
+      await db.categories.add({ ...data, ...moved, kind, order: nextOrder, ...(parent ? { parentId: parent.id } : {}) })
       if (moveBudget) {
         await db.categories.update(parent!.id, { budget: undefined })
         showToast(`${parent!.name}'s ${formatMoney(parent!.budget!, currency)} monthly budget is now on ${data.name}. Change it in Budgets.`, 'info', 7000)
@@ -184,6 +188,13 @@ function CategoryForm({ draft, categories, currency, nextOrder, onAddSub, onClos
           <input autoFocus={!draft.id} value={name} onChange={(e) => { setName(e.target.value); setError('') }} maxLength={30} className={inputCls} />
         </label>
       </div>
+      {/* Only for a new main category: a subcategory follows its category, and one in use keeps its type. */}
+      {!draft.id && !parent && (
+        <div>
+          <span className="mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300">Type of category</span>
+          <Segmented value={kind} onChange={setKind} options={[{ value: 'expense', label: 'Expense' }, { value: 'income', label: 'Income' }]} />
+        </div>
+      )}
       {error && <p className="text-sm text-rose-600">{error}</p>}
       <div className="flex flex-wrap gap-2">
         {draft.id && (
