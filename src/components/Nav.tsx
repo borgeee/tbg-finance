@@ -12,6 +12,22 @@ const TABS = [
   { path: '/settings', label: 'Settings', Icon: Settings },
 ]
 
+const addCls = 'pointer-events-auto grid size-14 shrink-0 place-items-center rounded-full bg-linear-to-br from-[#6d8be0] to-primary text-white shadow-lg shadow-black/30 ring-1 ring-white/30 transition hover:brightness-110 active:scale-90'
+
+/** The round + on screens without the menu, in the same spot. Put it last on the screen: it keeps the end of the list clear of it. */
+export function FloatingAdd({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <>
+      <div className="h-14" />
+      <div className="bottom-menu pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-lg justify-end px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+        <button aria-label={label} onClick={onClick} className={addCls}>
+          <Plus size={28} />
+        </button>
+      </div>
+    </>
+  )
+}
+
 /** The menu, floating over the bottom of the page, with Add beside it. */
 export function BottomNav({ route }: { route: string }) {
   return (
@@ -42,7 +58,7 @@ export function BottomNav({ route }: { route: string }) {
       <button
         aria-label="Add transaction"
         onClick={chooseType}
-        className="pointer-events-auto grid size-14 shrink-0 place-items-center rounded-full bg-linear-to-br from-[#6d8be0] to-primary text-white shadow-lg shadow-black/30 ring-1 ring-white/30 transition hover:brightness-110 active:scale-90"
+        className={addCls}
       >
         <Plus size={28} />
       </button>

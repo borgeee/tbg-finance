@@ -3,12 +3,14 @@ import { useRememberedSet } from '../lib/remember'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronDown, Pencil, Plus } from 'lucide-react'
-import { Card, Header, RowIcon, SectionTitle, Segmented, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls, openedCls } from '../components/ui'
+import { Card, Header, RowIcon, SectionTitle, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls, openedCls } from '../components/ui'
 import { db, type Category, type TxType, removeRecord } from '../lib/db'
 import { useAccounts, useCategories } from '../lib/hooks'
 import { cardForBill } from '../lib/cards'
 import { formatMoney } from '../lib/money'
 import { useCurrency } from '../lib/settings'
+import { Picker } from '../components/Picker'
+import { FloatingAdd } from '../components/Nav'
 import { ReorderTitle, useReordering } from '../components/ReorderTitle'
 import { SortableList } from '../components/SortableList'
 import { nextOrder, reorderCategories } from '../lib/reorder'
@@ -47,13 +49,8 @@ export default function Categories() {
       <Header
         title="Categories"
         back="/settings"
-        right={
-          <button aria-label="Add category" onClick={() => setDraft({ kind: 'expense', icon: '🏷️', name: '' })} className="rounded-full p-2 text-accent hover:bg-soft">
-            <Plus size={22} />
-          </button>
-        }
       />
-      <div className={`space-y-4 px-4 ${reordering.on ? 'pb-20' : ''}`}>
+      <div className="space-y-4 px-4">
         {sections.map(({ kind, title, groups }, i) => (
         <div key={kind}>
         {/* One Reorder, on the first list, for both. */}
@@ -111,6 +108,7 @@ export default function Categories() {
         </div>
         ))}
       </div>
+      <FloatingAdd label="Add category" onClick={() => setDraft({ kind: 'expense', icon: '🏷️', name: '' })} />
       <Sheet
         open={!!draft}
         onClose={() => setDraft(null)}
@@ -191,8 +189,8 @@ function CategoryForm({ draft, categories, currency, nextOrder, onAddSub, onClos
       {/* Only for a new main category: a subcategory follows its category, and one in use keeps its type. */}
       {!draft.id && !parent && (
         <div>
-          <span className="mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300">Type of category</span>
-          <Segmented value={kind} onChange={setKind} options={[{ value: 'expense', label: 'Expense' }, { value: 'income', label: 'Income' }]} />
+          <span className="mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300">Add category for</span>
+          <Picker title="Add category for" value={kind} onChange={(v) => setKind(v as TxType)} groups={[{ options: [{ value: 'expense', label: 'Expense' }, { value: 'income', label: 'Income' }] }]} />
         </div>
       )}
       {error && <p className="text-sm text-rose-600">{error}</p>}

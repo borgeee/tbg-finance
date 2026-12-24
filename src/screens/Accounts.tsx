@@ -11,6 +11,7 @@ import { useCurrency } from '../lib/settings'
 import { FieldRow, Picker, categoryGroups } from '../components/Picker'
 import { payFundOf } from '../lib/cards'
 import { DayPicker } from '../components/DatePicker'
+import { FloatingAdd } from '../components/Nav'
 import { ReorderTitle, useReordering } from '../components/ReorderTitle'
 import { SortableList } from '../components/SortableList'
 import { nextOrder, reorderAccounts } from '../lib/reorder'
@@ -60,13 +61,8 @@ export default function Accounts() {
       <Header
         title="Accounts"
         back="/settings"
-        right={
-          <button aria-label="Add account" onClick={() => setDraft({ name: '', icon: '🏦' })} className="rounded-full p-2 text-accent hover:bg-soft">
-            <Plus size={22} />
-          </button>
-        }
       />
-      <div className={`space-y-3 px-4 ${reordering.on ? 'pb-20' : ''}`}>
+      <div className="space-y-3 px-4">
         {data && groups.length > 0 && (
           <Card className="flex items-baseline justify-between gap-3 p-4">
             <span className="font-semibold">Total</span>
@@ -140,6 +136,7 @@ export default function Accounts() {
         </Card>
         </div>
       </div>
+      <FloatingAdd label="Add account" onClick={() => setDraft({ name: '', icon: '🏦' })} />
       <Sheet open={!!draft} onClose={() => setDraft(null)} title={draft?.id ? (draft.parentId !== undefined ? 'Edit fund' : 'Edit account') : draft?.parentId !== undefined ? 'New fund' : 'New account'}>
         {draft && accounts && categories && (
           <AccountForm
