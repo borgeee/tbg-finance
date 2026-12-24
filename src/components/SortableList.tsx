@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { GripVertical } from 'lucide-react'
+import type { Reordering } from './ReorderTitle'
 
 interface Drag {
   id: number
@@ -9,15 +10,18 @@ interface Drag {
 }
 
 /**
- * A list you can rearrange by dragging the grip on the left of each row (mouse or finger).
- * Tapping the row itself still works as normal. `onReorder` gets the ids in their new order.
+ * A list you can rearrange, while `mode` is on, by dragging the grip on the left of each row (mouse or finger).
+ * Until then there are no grips; while it's on, only the grips work. `onReorder` gets the ids in their new order.
  */
-export function SortableList<T extends { id: number }>({ items, onReorder, children, label }: {
+export function SortableList<T extends { id: number }>({ items, mode, onReorder, children, label, inner = false }: {
   items: T[]
+  mode: Reordering
   onReorder: (ids: number[]) => void | Promise<void>
   children: (item: T) => ReactNode
   /** Used for the grip's accessible name, e.g. "Groceries". */
   label: (item: T) => string
+  /** Inside another list's row: set in a little. */
+  inner?: boolean
 }) {
   const [drag, setDrag] = useState<Drag | null>(null)
   // After a drop, show the new order straight away while the database catches up.
@@ -26,7 +30,7 @@ export function SortableList<T extends { id: number }>({ items, onReorder, child
   const start = useRef({ y: 0, mids: [] as number[], height: 0 })
 
   const ids = items.map((i) => i.id).join(',')
-  useEffect(() => setPending(null), [ids])
+  useEffect(() => setPending(null), [ids, mode.undone])
   const ordered = pending ? (pending.map((id) => items.find((i) => i.id === id)).filter(Boolean) as T[]) : items
   const list = ordered.length === items.length ? ordered : items
 
@@ -37,6 +41,7 @@ export function SortableList<T extends { id: number }>({ items, onReorder, child
     return next
   }
   const commit = (next: number[]) => {
+    mode.moved(onReorder, list.map((i) => i.id))
     setPending(next)
     Promise.resolve(onReorder(next)).catch(console.error)
   }
@@ -103,7 +108,7 @@ export function SortableList<T extends { id: number }>({ items, onReorder, child
             style={{ transform: `translateY(${dragging ? drag.dy : shift}px)` }}
             className={`relative flex items-center ${dragging ? 'z-10 bg-white shadow-lg ring-1 ring-slate-900/5 dark:bg-slate-800' : drag ? 'transition-transform duration-150' : ''}`}
           >
-            <button
+            {mode.on && <button
               type="button"
               aria-label={`Move ${label(item)}. Drag, or use the arrow keys.`}
               onPointerDown={(e) => down(e, i, item.id)}
@@ -112,11 +117,11 @@ export function SortableList<T extends { id: number }>({ items, onReorder, child
               onPointerCancel={up}
               onKeyDown={(e) => key(e, i)}
               onClick={(e) => e.preventDefault()}
-              className={`flex shrink-0 touch-none items-start self-stretch pl-3 pr-2 pt-[0.95rem] text-slate-400 ${dragging ? 'cursor-grabbing text-accent' : 'cursor-grab hover:text-slate-600 dark:hover:text-slate-300'}`}
+              className={`pointer-events-auto flex shrink-0 touch-none items-start self-stretch pl-3 pr-2 pt-[0.95rem] text-slate-400 ${dragging ? 'cursor-grabbing text-accent' : 'cursor-grab hover:text-slate-600 dark:hover:text-slate-300'}`}
             >
               <GripVertical size={20} />
-            </button>
-            <div className="min-w-0 flex-1">{children(item)}</div>
+            </button>}
+            <div className={`min-w-0 flex-1 ${mode.on ? 'pointer-events-none' : inner ? 'pl-8' : 'pl-3'}`}>{children(item)}</div>
           </div>
         )
       })}

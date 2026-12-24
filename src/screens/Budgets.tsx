@@ -10,6 +10,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { budgetSpend, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
 import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/money'
 import { useCurrency } from '../lib/settings'
+import { ReorderTitle, useReordering } from '../components/ReorderTitle'
 import { SortableList } from '../components/SortableList'
 import { reorderCategories } from '../lib/reorder'
 import { HALF, budgetLines, forTotals, fundFor, inHalves, splitStart, type BudgetLine } from '../lib/funds'
@@ -44,6 +45,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
   const [showLeft, setShowLeft] = useRemembered('open.budgets.left', false)
   const [showSkipped, setShowSkipped] = useRemembered('open.budgets.skipped', false)
   const [showUnset, setShowUnset] = useRemembered('open.budgets.nobudget', false)
+  const reordering = useReordering()
   if (!txs || !categories || !bal) return <Header title="Budgets" />
 
   const spentBy = budgetSpend(txs)
@@ -114,9 +116,9 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
 
         {budgeted.length > 0 && (
           <div>
-            <SectionTitle>Monthly budgets</SectionTitle>
+            <ReorderTitle title="Monthly budgets" mode={reordering} show={lines.length > 1} />
             <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
-              <SortableList items={budgeted} onReorder={reorderCategories} label={(c) => c.name}>
+              <SortableList items={budgeted} mode={reordering} onReorder={reorderCategories} label={(c) => c.name}>
               {(c) => {
                 const g = groupOf.get(c.id)!
                 // A category without subcategories: one row, as before.
@@ -144,12 +146,12 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
                       <div className="border-t border-slate-100 dark:border-slate-800">
                         {/* Only while the main category still has a budget or fund of its own. */}
                         {g.own && (
-                          <div className="pl-10">
+                          <div className={reordering.on ? 'pl-10' : 'pl-8'}>
                             <LineRow line={g.own} name={`${c.name} (general)`} fmt={fmt} small onClick={() => edit(g.own!)} />
                           </div>
                         )}
                         {g.subLines.length > 0 && (
-                          <SortableList items={g.subLines.map((l) => l.c)} onReorder={reorderCategories} label={(x) => x.name}>
+                          <SortableList items={g.subLines.map((l) => l.c)} mode={reordering} inner onReorder={reorderCategories} label={(x) => x.name}>
                             {(x) => <LineRow line={lineOf.get(x.id)!} name={x.name} fmt={fmt} small onClick={() => edit(lineOf.get(x.id)!)} />}
                           </SortableList>
                         )}

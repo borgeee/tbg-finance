@@ -11,6 +11,7 @@ import { useCurrency } from '../lib/settings'
 import { FieldRow, Picker, categoryGroups } from '../components/Picker'
 import { payFundOf } from '../lib/cards'
 import { DayPicker } from '../components/DatePicker'
+import { ReorderTitle, useReordering } from '../components/ReorderTitle'
 import { SortableList } from '../components/SortableList'
 import { nextOrder, reorderAccounts } from '../lib/reorder'
 import { externalIn, grouped, startBalance } from '../lib/funds'
@@ -33,6 +34,7 @@ export default function Accounts() {
     n.has(id) ? n.delete(id) : n.add(id)
     return n
   })
+  const reordering = useReordering()
   const groups = accounts ? grouped(accounts) : []
   /** Everything in every account, funds included (the same total as on Insights). */
   const total = data ? groups.reduce((s, g) => s + (data.totals.get(g.account.id) ?? 0), 0) : 0
@@ -71,8 +73,10 @@ export default function Accounts() {
             <span className={`text-lg font-semibold tabular-nums ${total < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>{formatMoney(total, currency)}</span>
           </Card>
         )}
+        <div>
+        <ReorderTitle title="Your accounts" mode={reordering} show={(accounts?.length ?? 0) > 1} />
         <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
-          <SortableList items={groups.map((g) => g.account)} onReorder={reorderAccounts} label={(a) => a.name}>
+          <SortableList items={groups.map((g) => g.account)} mode={reordering} onReorder={reorderAccounts} label={(a) => a.name}>
             {(a) => {
               const funds = groups.find((g) => g.account.id === a.id)?.funds ?? []
               return (
@@ -95,7 +99,7 @@ export default function Accounts() {
                   {a.card && funds.length === 0 && open.has(a.id) && data && (
                     <div className="border-t border-slate-100 pt-1 dark:border-slate-800">
                       <CardUseRows {...cardUse(a, data.balances.get(a.id) ?? 0)} currency={currency} className="pl-3 pr-4" />
-                      <div className="border-t border-slate-100 py-2 pl-1 pr-4 dark:border-slate-800">
+                      <div className={`${reordering.on ? 'hidden' : ''} border-t border-slate-100 py-2 pl-1 pr-4 dark:border-slate-800`}>
                         <button onClick={() => setDraft(a)} aria-label={`Edit ${a.name}`} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-soft">
                           <Pencil size={14} /> Edit
                         </button>
@@ -104,7 +108,7 @@ export default function Accounts() {
                   )}
                   {funds.length > 0 && open.has(a.id) && (
                     <div className="border-t border-slate-100 dark:border-slate-800">
-                      <SortableList items={funds} onReorder={reorderAccounts} label={(f) => f.name}>
+                      <SortableList items={funds} mode={reordering} inner onReorder={reorderAccounts} label={(f) => f.name}>
                         {(f) => {
                           return (
                             <button onClick={() => setDraft(f)} className={`flex w-full items-center gap-3 py-2.5 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${f.archived ? 'opacity-50' : ''}`}>
@@ -119,7 +123,7 @@ export default function Accounts() {
                           )
                         }}
                       </SortableList>
-                      <div className="flex justify-between gap-2 whitespace-nowrap border-t border-slate-100 py-2 pl-1 pr-2 dark:border-slate-800">
+                      <div className={`${reordering.on ? 'hidden' : 'flex'} justify-between gap-2 whitespace-nowrap border-t border-slate-100 py-2 pl-1 pr-2 dark:border-slate-800`}>
                         <button onClick={() => setDraft(a)} aria-label={`Edit ${a.name}`} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-soft">
                           <Pencil size={14} /> Edit
                         </button>
@@ -134,6 +138,7 @@ export default function Accounts() {
             }}
           </SortableList>
         </Card>
+        </div>
       </div>
       <Sheet open={!!draft} onClose={() => setDraft(null)} title={draft?.id ? (draft.parentId !== undefined ? 'Edit fund' : 'Edit account') : draft?.parentId !== undefined ? 'New fund' : 'New account'}>
         {draft && accounts && categories && (

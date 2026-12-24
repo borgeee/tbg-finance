@@ -9,6 +9,7 @@ import { useAccounts, useCategories } from '../lib/hooks'
 import { cardForBill } from '../lib/cards'
 import { formatMoney } from '../lib/money'
 import { useCurrency } from '../lib/settings'
+import { ReorderTitle, useReordering } from '../components/ReorderTitle'
 import { SortableList } from '../components/SortableList'
 import { nextOrder, reorderCategories } from '../lib/reorder'
 import { groupCategories } from '../lib/categories'
@@ -35,6 +36,7 @@ export default function Categories() {
       n.has(id) ? n.delete(id) : n.add(id)
       return n
     })
+  const reordering = useReordering()
   const list = categories?.filter((c) => c.kind === kind) ?? []
   const groups = groupCategories(list)
   const addSub = (p: Category) => setDraft({ kind: p.kind, parentId: p.id, icon: p.icon, color: p.color, name: '' })
@@ -52,8 +54,10 @@ export default function Categories() {
       />
       <div className="space-y-4 px-4">
         <Segmented value={kind} onChange={setKind} options={[{ value: 'expense', label: 'Expense' }, { value: 'income', label: 'Income' }]} />
+        <div>
+        <ReorderTitle title={kind === 'expense' ? 'Expense categories' : 'Income categories'} mode={reordering} show={list.length > 1} />
         <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
-          <SortableList items={groups.map((g) => g.category)} onReorder={reorderCategories} label={(c) => c.name}>
+          <SortableList items={groups.map((g) => g.category)} mode={reordering} onReorder={reorderCategories} label={(c) => c.name}>
             {(c) => {
               const subs = groups.find((g) => g.category.id === c.id)?.subs ?? []
               const isOpen = open.has(c.id)
@@ -75,7 +79,7 @@ export default function Categories() {
                   </button>
                   {subs.length > 0 && isOpen && (
                     <div className="border-t border-slate-100 dark:border-slate-800">
-                      <SortableList items={subs} onReorder={reorderCategories} label={(s) => s.name}>
+                      <SortableList items={subs} mode={reordering} inner onReorder={reorderCategories} label={(s) => s.name}>
                         {(s) => (
                           <button onClick={() => setDraft(s)} className={`flex w-full items-center gap-3 py-2.5 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${s.archived ? 'opacity-50' : ''}`}>
                             <CategoryIcon icon={s.icon} size={30} />
@@ -87,7 +91,7 @@ export default function Categories() {
                           </button>
                         )}
                       </SortableList>
-                      <div className="flex justify-between gap-2 whitespace-nowrap border-t border-slate-100 py-2 pl-1 pr-2 dark:border-slate-800">
+                      <div className={`${reordering.on ? 'hidden' : 'flex'} justify-between gap-2 whitespace-nowrap border-t border-slate-100 py-2 pl-1 pr-2 dark:border-slate-800`}>
                         <button onClick={() => setDraft(c)} aria-label={`Edit ${c.name}`} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-soft">
                           <Pencil size={14} /> Edit
                         </button>
@@ -102,6 +106,7 @@ export default function Categories() {
             }}
           </SortableList>
         </Card>
+        </div>
       </div>
       <Sheet
         open={!!draft}
