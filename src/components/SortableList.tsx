@@ -13,15 +13,13 @@ interface Drag {
  * A list you can rearrange, while `mode` is on, by dragging the grip on the left of each row (mouse or finger).
  * Until then there are no grips; while it's on, only the grips work. `onReorder` gets the ids in their new order.
  */
-export function SortableList<T extends { id: number }>({ items, mode, onReorder, children, label, inner = false }: {
+export function SortableList<T extends { id: number }>({ items, mode, onReorder, children, label }: {
   items: T[]
   mode: Reordering
   onReorder: (ids: number[]) => void | Promise<void>
   children: (item: T) => ReactNode
   /** Used for the grip's accessible name, e.g. "Groceries". */
   label: (item: T) => string
-  /** Inside another list's row: set in a little. */
-  inner?: boolean
 }) {
   const [drag, setDrag] = useState<Drag | null>(null)
   // After a drop, show the new order straight away while the database catches up.
@@ -121,7 +119,7 @@ export function SortableList<T extends { id: number }>({ items, mode, onReorder,
             >
               <GripVertical size={20} />
             </button>}
-            <div className={`min-w-0 flex-1 ${mode.on ? 'pointer-events-none' : inner ? 'pl-8' : 'pl-3'}`}>{children(item)}</div>
+            <div className={`min-w-0 flex-1 ${mode.on ? 'pointer-events-none' : 'pl-3'}`}>{children(item)}</div>
           </div>
         )
       })}

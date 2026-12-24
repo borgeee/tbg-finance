@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Plus } from 'lucide-react'
 import { DayGroup, NothingToday, useDays } from '../components/DayGroup'
 import { TransactionRow } from '../components/TransactionRow'
-import { Card, EmptyState, Header, SectionTitle, btnPrimary, btnSecondary } from '../components/ui'
+import { Card, EmptyState, Header, RowIcon, SectionTitle, btnPrimary, btnSecondary } from '../components/ui'
 import { db, type Transaction } from '../lib/db'
 import { monthLabel, today } from '../lib/dates'
 import { accountDelta, byId, computeBalances, sortTransactions, txsTouching, useAccounts, useCategories } from '../lib/hooks'
@@ -147,7 +147,7 @@ export default function AccountActivity({ id }: { id: number }) {
                 const v = own.get(f.id) ?? 0
                 return (
                   <button key={f.id} onClick={() => navigate(`/accounts/${f.id}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <span className="text-lg">{f.icon}</span>
+                    <RowIcon icon={f.icon} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{f.name}</span>
                     </span>

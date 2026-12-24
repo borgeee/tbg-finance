@@ -6,7 +6,7 @@ import { formatMoney } from '../lib/money'
 import { cardUse } from '../lib/cards'
 import { navigate } from '../lib/router'
 import { CardUseRows } from './CardsCard'
-import { Card, SectionTitle } from './ui'
+import { Card, RowIcon, SectionTitle, openedCls } from './ui'
 
 /** What's in each account right now (banks with their funds), and the total. */
 export function AccountsCard({ currency }: { currency: string }) {
@@ -43,7 +43,7 @@ export function AccountsCard({ currency }: { currency: string }) {
                 aria-expanded={opens ? open.has(a.id) : undefined}
                 className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
               >
-                <span className="text-xl">{a.icon}</span>
+                <RowIcon icon={a.icon} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{a.name}</span>
                   {funds.length > 0 && <span className="block text-xs text-slate-500 dark:text-slate-400">{funds.length} {funds.length === 1 ? 'fund' : 'funds'}</span>}
@@ -55,24 +55,24 @@ export function AccountsCard({ currency }: { currency: string }) {
                   <ChevronRight size={16} className="shrink-0 text-slate-400" />
                 )}
               </button>
-              {open.has(a.id) && opens && (
-                <button onClick={() => navigate(`/accounts/${a.id}`)} className="flex w-full items-center gap-3 py-2 pl-12 pr-4 text-left text-sm font-medium text-accent hover:bg-slate-50 dark:hover:bg-slate-800/50">
+              {open.has(a.id) && opens && <div className={openedCls}>
+                <button onClick={() => navigate(`/accounts/${a.id}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-accent hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <span className="flex-1">All {a.name} activity</span>
                   <ChevronRight size={14} className="shrink-0" />
                 </button>
-              )}
-              {open.has(a.id) && a.card && <CardUseRows {...cardUse(a, bal)} currency={currency} className="pl-12 pr-4" />}
-              {open.has(a.id) && funds.map((f) => {
+              {a.card && <CardUseRows {...cardUse(a, bal)} currency={currency} className="px-4" />}
+              {funds.map((f) => {
                 const v = balances.get(f.id) ?? 0
                 return (
-                  <button key={f.id} onClick={() => navigate(`/accounts/${f.id}`)} className="flex w-full items-center gap-3 py-2 pl-12 pr-4 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <span>{f.icon}</span>
+                  <button key={f.id} onClick={() => navigate(`/accounts/${f.id}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                    <RowIcon icon={f.icon} small />
                     <span className="min-w-0 flex-1 truncate text-slate-600 dark:text-slate-300">{f.name}</span>
                     <span className={`shrink-0 tabular-nums ${v < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600 dark:text-slate-300'}`}>{formatMoney(v, currency)}</span>
                     <ChevronRight size={14} className="shrink-0 text-slate-400" />
                   </button>
                 )
               })}
+              </div>}
             </div>
           )
         })}

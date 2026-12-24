@@ -52,7 +52,7 @@ export function MonthGroup({ month, count, total, open, onToggle, children }: { 
           <ChevronDown size={18} className={`shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
         </button>
       </Card>
-      {open && <div className="mt-2 space-y-2 pl-4">{children}</div>}
+      {open && <div className="mt-2 space-y-2">{children}</div>}
     </div>
   )
 }

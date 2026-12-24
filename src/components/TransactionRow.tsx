@@ -3,7 +3,7 @@ import { dayLabel } from '../lib/dates'
 import { displayAmount } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
 import { navigate } from '../lib/router'
-import { CategoryIcon } from './ui'
+import { RowIcon } from './ui'
 
 type Entry = { type: EntryType; amount: number; note: string; accountId: number; toAccountId?: number; asideFrom?: number; asideTo?: number }
 
@@ -63,7 +63,7 @@ export function TransactionRow({ tx, category, account, toAccount, currency, sho
       onClick={onClick ?? (() => navigate(`/edit/${tx.id}`))}
       className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
     >
-      {icon && <CategoryIcon icon={look.icon} />}
+      {icon && <RowIcon icon={look.icon} />}
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{look.title}</p>
         <p className="truncate text-sm text-slate-500 dark:text-slate-400">{meta}</p>

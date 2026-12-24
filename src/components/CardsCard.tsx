@@ -2,7 +2,7 @@ import { cardUse } from '../lib/cards'
 import { useBalances } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
 import { navigate } from '../lib/router'
-import { Card, CategoryIcon, ProgressBar, SectionTitle } from './ui'
+import { Card, ProgressBar, RowIcon, SectionTitle } from './ui'
 
 /** Credit cards: what's been spent on each and not paid yet, and how much of the limit is left. */
 export function CardsCard({ currency }: { currency: string }) {
@@ -15,7 +15,7 @@ export function CardsCard({ currency }: { currency: string }) {
       <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
         {cards.map((a) => (
           <button key={a.id} onClick={() => navigate(`/accounts/${a.id}`)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
-            <CategoryIcon icon={a.icon} size={36} />
+            <RowIcon icon={a.icon} small />
             <span className="min-w-0 flex-1">
               <span className="mb-1.5 block truncate text-sm font-medium">{a.name}</span>
               <CardUse {...cardUse(a, data.balances.get(a.id) ?? 0)} currency={currency} />

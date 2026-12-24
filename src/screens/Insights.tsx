@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronDown } from 'lucide-react'
 import { MonthlyChart } from '../components/MonthlyChart'
-import { Card, CategoryIcon, EmptyState, Header, MonthPicker, SectionTitle } from '../components/ui'
+import { Card, EmptyState, Header, MonthPicker, RowIcon, SectionTitle } from '../components/ui'
 import { db } from '../lib/db'
 import { shiftMonth } from '../lib/dates'
 import { byId, spendByCategory, sumOf, useAccounts, useCategories } from '../lib/hooks'
@@ -104,7 +104,7 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
                 {rows.map(({ key, c, amount, parts }) => (
                   <li key={key} className="px-4 py-3">
                     <div className="flex items-center gap-3">
-                    <CategoryIcon icon={c?.icon ?? '❔'} size={32} />
+                    <RowIcon icon={c?.icon ?? '❔'} small />
                     <div className="min-w-0 flex-1">
                       <div className="mb-1.5 flex justify-between gap-2 text-sm">
                         <span className="truncate font-medium">{c?.name ?? 'Uncategorised'}</span>
@@ -119,10 +119,11 @@ export default function Insights({ month, setMonth }: { month: string; setMonth:
                     </div>
                     </div>
                     {parts.length > 0 && (
-                      <ul className="mt-2 space-y-1 pl-11 text-sm text-slate-600 dark:text-slate-300">
+                      <ul className="mt-3 space-y-2 text-sm text-slate-600 dark:text-slate-300">
                         {parts.map((p, j) => (
-                          <li key={p.c?.id ?? j} className="flex justify-between gap-2">
-                            <span className="truncate">{p.general ? `${p.c?.name ?? ''} (general)` : `${p.c?.icon ?? ''} ${p.c?.name ?? 'Uncategorised'}`}</span>
+                          <li key={p.c?.id ?? j} className="flex gap-3">
+                            <RowIcon icon={p.c?.icon ?? '❔'} small />
+                            <span className="min-w-0 flex-1 truncate">{p.general ? `${p.c?.name ?? ''} (general)` : (p.c?.name ?? 'Uncategorised')}</span>
                             <span className="shrink-0 tabular-nums">{fmt(p.amount)}</span>
                           </li>
                         ))}

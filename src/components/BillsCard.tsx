@@ -7,7 +7,7 @@ import { formatMoney } from '../lib/money'
 import { useCurrency } from '../lib/settings'
 import { useRemembered } from '../lib/remember'
 import { switchTab } from '../lib/router'
-import { Card, CategoryIcon, SectionTitle } from './ui'
+import { Card, RowIcon, SectionTitle } from './ui'
 
 const tone = (days: number) =>
   days < 0 ? 'font-medium text-rose-600 dark:text-rose-400' : days <= 1 ? 'font-medium text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'
@@ -31,9 +31,9 @@ export function BillsCard() {
       <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
         <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-3 text-left">
           {unpaid.length === 0 ? (
-            <Check size={20} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <Check size={20} className="mx-1 shrink-0 text-emerald-600 dark:text-emerald-400" />
           ) : (
-            <TriangleAlert size={20} className={`shrink-0 ${overdue > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}`} />
+            <TriangleAlert size={20} className={`mx-1 shrink-0 ${overdue > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}`} />
           )}
           <span className="min-w-0 flex-1">
             <span className="whitespace-nowrap font-medium">{unpaid.length === 0 ? (counted === 0 ? 'Nothing to pay' : 'All bills paid') : `${unpaid.length} not paid`}</span>
@@ -53,7 +53,7 @@ function BillRow({ bill: b }: { bill: Bill }) {
   const setPaid = (date: string) => db.categories.update(b.c.id, { duePaid: date })
   return (
     <div className="flex items-center gap-3 px-4 py-3">
-      <CategoryIcon icon={b.c.icon} size={36} />
+      <RowIcon icon={b.c.icon} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{b.c.name}</p>
         {b.nothing ? (

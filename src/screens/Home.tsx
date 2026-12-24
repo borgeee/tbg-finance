@@ -2,7 +2,7 @@ import { groupCategories } from '../lib/categories'
 import { BillsCard } from '../components/BillsCard'
 import { PayBackCard } from '../components/PayBackCard'
 import { TransactionRow, entryLook } from '../components/TransactionRow'
-import { Card, CategoryIcon, EmptyState, Header, MonthPicker, ProgressBar, SectionTitle, btnPrimary } from '../components/ui'
+import { Card, EmptyState, Header, MonthPicker, ProgressBar, RowIcon, SectionTitle, btnPrimary } from '../components/ui'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../lib/db'
 import { lastBackupAt } from '../lib/backup'
@@ -215,7 +215,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
               {watch.map(({ c, spent: s, budget, left: rem, fund, period }) => {
                 return (
                   <div key={c.id} className="flex items-center gap-3 px-4 py-3">
-                    <CategoryIcon icon={c.icon} size={36} />
+                    <RowIcon icon={c.icon} small />
                     <div className="min-w-0 flex-1">
                       <div className="mb-1.5 flex justify-between gap-2 text-sm">
                         <span className="truncate font-medium">{c.name}</span>
@@ -278,7 +278,7 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
                 const look = entryLook(r, catMap.get(r.categoryId), accMap.get(r.accountId), r.toAccountId !== undefined ? accMap.get(r.toAccountId) : undefined)
                 return (
                   <div key={r.id} className="flex items-center gap-3 px-4 py-3">
-                    <CategoryIcon icon={look.icon} size={36} />
+                    <RowIcon icon={look.icon} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{look.title}</p>
                       <p className="truncate text-sm text-slate-500 dark:text-slate-400">{[dayLabel(r.nextDate), r.type === 'transfer' ? look.detail : null].filter(Boolean).join(' · ')}</p>

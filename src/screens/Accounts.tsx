@@ -3,7 +3,7 @@ import { useRememberedSet } from '../lib/remember'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronDown, Pencil, Plus } from 'lucide-react'
-import { Card, Header, Sheet, Switch, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
+import { Card, Header, RowIcon, Sheet, Switch, btnDanger, btnPrimary, btnSecondary, inputCls, openedCls } from '../components/ui'
 import { db, type Account, type Category, removeRecord } from '../lib/db'
 import { computeBalances, txsTouching, useAccounts, useBalances, useCategories } from '../lib/hooks'
 import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/money'
@@ -86,7 +86,7 @@ export default function Accounts() {
                     aria-expanded={funds.length || a.card ? open.has(a.id) : undefined}
                     className={`flex w-full items-center gap-3 py-3.5 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${a.archived ? 'opacity-50' : ''}`}
                   >
-                    <span className="text-xl">{a.icon}</span>
+                    <RowIcon icon={a.icon} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{a.name}</span>
                       {funds.length > 0 && <span className="block text-xs text-slate-500 dark:text-slate-400">{funds.length} {funds.length === 1 ? 'fund' : 'funds'}</span>}
@@ -97,9 +97,9 @@ export default function Accounts() {
                     {(funds.length > 0 || a.card) && <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${open.has(a.id) ? 'rotate-180' : ''}`} />}
                   </button>
                   {a.card && funds.length === 0 && open.has(a.id) && data && (
-                    <div className="border-t border-slate-100 pt-1 dark:border-slate-800">
-                      <CardUseRows {...cardUse(a, data.balances.get(a.id) ?? 0)} currency={currency} className="pl-3 pr-4" />
-                      <div className={`${reordering.on ? 'hidden' : ''} border-t border-slate-100 py-2 pl-1 pr-4 dark:border-slate-800`}>
+                    <div className={`${openedCls} pt-1 ${reordering.on ? '-ml-10' : '-ml-3'}`}>
+                      <CardUseRows {...cardUse(a, data.balances.get(a.id) ?? 0)} currency={currency} className="px-4" />
+                      <div className={`${reordering.on ? 'hidden' : ''} border-t border-slate-100 px-2 py-2 dark:border-slate-800`}>
                         <button onClick={() => setDraft(a)} aria-label={`Edit ${a.name}`} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-soft">
                           <Pencil size={14} /> Edit
                         </button>
@@ -107,12 +107,12 @@ export default function Accounts() {
                     </div>
                   )}
                   {funds.length > 0 && open.has(a.id) && (
-                    <div className="border-t border-slate-100 dark:border-slate-800">
-                      <SortableList items={funds} mode={reordering} inner onReorder={reorderAccounts} label={(f) => f.name}>
+                    <div className={`${openedCls} ${reordering.on ? '-ml-10' : '-ml-3'}`}>
+                      <SortableList items={funds} mode={reordering} onReorder={reorderAccounts} label={(f) => f.name}>
                         {(f) => {
                           return (
-                            <button onClick={() => setDraft(f)} className={`flex w-full items-center gap-3 py-2.5 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${f.archived ? 'opacity-50' : ''}`}>
-                              <span className="text-lg">{f.icon}</span>
+                            <button onClick={() => setDraft(f)} className={`flex w-full items-center gap-3 py-3 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${f.archived ? 'opacity-50' : ''}`}>
+                              <RowIcon icon={f.icon} small />
                               <span className="min-w-0 flex-1">
                                 <span className="block truncate text-sm font-medium">{f.name}</span>
                                 {start(f)}
@@ -123,7 +123,7 @@ export default function Accounts() {
                           )
                         }}
                       </SortableList>
-                      <div className={`${reordering.on ? 'hidden' : 'flex'} justify-between gap-2 whitespace-nowrap border-t border-slate-100 py-2 pl-1 pr-2 dark:border-slate-800`}>
+                      <div className={`${reordering.on ? 'hidden' : 'flex'} justify-between gap-2 whitespace-nowrap border-t border-slate-100 px-2 py-2 dark:border-slate-800`}>
                         <button onClick={() => setDraft(a)} aria-label={`Edit ${a.name}`} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-soft">
                           <Pencil size={14} /> Edit
                         </button>

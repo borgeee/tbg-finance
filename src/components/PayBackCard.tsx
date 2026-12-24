@@ -5,7 +5,7 @@ import { navigate } from '../lib/router'
 import { useRemembered } from '../lib/remember'
 import { useCurrency } from '../lib/settings'
 import { openActivity } from '../screens/Transactions'
-import { Card, CategoryIcon, FoldTitle, SectionTitle } from './ui'
+import { Card, FoldTitle, RowIcon, SectionTitle } from './ui'
 
 /** Purchases named on each row; the rest are a tap away in Activity. */
 const NAMED = 3
@@ -36,7 +36,7 @@ export function PayBackCard({ accountIds }: { accountIds?: Set<number> }) {
           return (
             <div key={`${o.by.id}-${o.to.id}`} className="flex items-center gap-3 pr-4">
               <button onClick={showAll} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left">
-                <CategoryIcon icon={o.to.icon} size={36} />
+                <RowIcon icon={o.to.icon} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{o.to.name}</span>
                   <span className="block truncate text-sm font-medium tabular-nums text-amber-600 dark:text-amber-400">{formatMoney(o.amount, currency)}</span>

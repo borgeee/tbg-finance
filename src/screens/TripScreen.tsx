@@ -4,7 +4,7 @@ import { Amounts, budgetRows } from '../components/Amounts'
 import { TransactionRow } from '../components/TransactionRow'
 import { TripExpenseSheet } from '../components/TripExpense'
 import { TopUpSheet, TripSheet, tripRows, useTripData } from '../components/Trips'
-import { Card, CategoryIcon, FoldTitle, Header, ProgressBar, SectionTitle, btnPrimary, btnSecondary } from '../components/ui'
+import { Card, FoldTitle, Header, ProgressBar, RowIcon, SectionTitle, btnPrimary, btnSecondary, openedCls } from '../components/ui'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Transaction, type TripTopUp } from '../lib/db'
 import { dayLabel } from '../lib/dates'
@@ -102,7 +102,7 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
                   ))}
                   {outside.map((u) => (
                     <button key={u.key} aria-label={locked ? undefined : `Edit top-up of ${fmt(u.amount)}`} disabled={locked} onClick={() => setTopping({ topUp: u })} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                      <CategoryIcon icon="💵" />
+                      <RowIcon icon="💵" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{u.note || 'Top-up'}</span>
                         <span className="block truncate text-sm text-slate-500 dark:text-slate-400">{dayLabel(u.date)}</span>
@@ -126,13 +126,13 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
                 {spentOn.map((g) => (
                   <div key={g.id}>
                     <button onClick={() => toggleCat(g.id)} aria-expanded={openCats.has(g.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                      <CategoryIcon icon={catMap.get(g.id)?.icon ?? '❔'} />
+                      <RowIcon icon={catMap.get(g.id)?.icon ?? '❔'} />
                       <span className="min-w-0 flex-1 truncate font-medium">{catMap.get(g.id)?.name ?? 'Uncategorised'} <span className="font-normal text-slate-500 dark:text-slate-400">· {g.txs.length}</span></span>
                       <span className="shrink-0 font-semibold tabular-nums">{fmt(g.total)}</span>
                       <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${openCats.has(g.id) ? 'rotate-180' : ''}`} />
                     </button>
                     {openCats.has(g.id) && (
-                      <div className="divide-y divide-slate-100 border-t border-slate-100 pl-3 dark:divide-slate-800 dark:border-slate-800">
+                      <div className={`divide-y divide-slate-100 dark:divide-slate-800 ${openedCls}`}>
                         {g.txs.map((t) => (
                           <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} currency={currency} showDate icon={false} viewOnly={locked} onClick={() => setSpending({ expense: t })} detail={[partName.get(t.tripPart ?? ''), accMap.get(t.accountId)?.name].filter(Boolean).join(' · ')} description={t.description} />
                         ))}

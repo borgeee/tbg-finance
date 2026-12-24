@@ -4,7 +4,7 @@ import type { Account, Category } from '../lib/db'
 import { groupCategories } from '../lib/categories'
 import { grouped } from '../lib/funds'
 import { useKeyboardHeight } from '../lib/keyboard'
-import { CategoryIcon, Sheet, inputCls } from './ui'
+import { RowIcon, Sheet, inputCls } from './ui'
 
 export interface PickOption {
   value: string
@@ -76,7 +76,7 @@ export function Picker({ title, value, groups, onChange, placeholder = 'Choose o
                   }}
                   className={`flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left ${o.value === value ? 'bg-soft text-on-soft' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
                 >
-                  {o.icon && <CategoryIcon icon={o.icon} size={30} />}
+                  {o.icon && <RowIcon icon={o.icon} />}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{o.label}</span>
                     {o.note && <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{o.note}</span>}

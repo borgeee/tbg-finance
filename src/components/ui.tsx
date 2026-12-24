@@ -120,6 +120,18 @@ export function CategoryIcon({ icon, size = 40 }: { icon: string; size?: number 
   )
 }
 
+/** The icon of a row in a list: beside the name, at the top. Always as wide, so icons and names line up down the list. */
+export function RowIcon({ icon, small }: { icon: string; /** Beside a smaller name. */ small?: boolean }) {
+  return (
+    <span aria-hidden className={`grid w-7 shrink-0 place-items-center self-start leading-none ${small ? 'h-5 text-xl' : 'h-6 text-2xl'}`}>
+      {icon}
+    </span>
+  )
+}
+
+/** What a row opens to, inside its own card: in line with the row, on a slightly darker background. */
+export const openedCls = 'border-t border-slate-100 bg-slate-900/[0.03] dark:border-slate-800 dark:bg-black/20'
+
 export function EmptyState({ icon, title, text, action }: { icon: string; title: string; text: string; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center px-6 py-10 text-center">

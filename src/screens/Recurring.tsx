@@ -2,7 +2,7 @@ import { ask } from '../lib/ask'
 import { withFullNames } from '../lib/categories'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Card, CategoryIcon, EmptyState, Header, SectionTitle, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
+import { Card, EmptyState, Header, RowIcon, SectionTitle, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
 import { db, type Frequency, type Recurring, removeRecord } from '../lib/db'
 import { shortDate, today } from '../lib/dates'
 import { byId, useAccounts, useCategories } from '../lib/hooks'
@@ -35,7 +35,7 @@ export default function RecurringScreen() {
         const look = entryLook(r, catMap.get(r.categoryId), accMap.get(r.accountId), r.toAccountId !== undefined ? accMap.get(r.toAccountId) : undefined)
         return (
           <button key={r.id} onClick={() => setEditing(r)} className={`flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${r.active ? '' : 'opacity-60'}`}>
-            <CategoryIcon icon={look.icon} />
+            <RowIcon icon={look.icon} />
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">{look.title}</p>
               <p className="truncate text-sm text-slate-500 dark:text-slate-400">

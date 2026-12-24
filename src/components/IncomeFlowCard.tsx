@@ -3,7 +3,7 @@ import type { Account, Category, Transaction } from '../lib/db'
 import { byId } from '../lib/hooks'
 import { incomeFlows } from '../lib/incomeFlow'
 import { useRememberedSet } from '../lib/remember'
-import { Card, CategoryIcon, EmptyState, SectionTitle } from './ui'
+import { Card, EmptyState, RowIcon, SectionTitle } from './ui'
 
 /** Insights: for each income category, the accounts and funds its money was transferred to. */
 export function IncomeFlowCard({ txs, categories, accounts, fmt }: { txs: Transaction[]; categories: Category[]; accounts: Account[]; fmt: (cents: number) => string }) {
@@ -32,7 +32,7 @@ export function IncomeFlowCard({ txs, categories, accounts, fmt }: { txs: Transa
                   const c = catMap.get(s.categoryId)
                   return (
                     <li key={s.categoryId} className="flex items-center gap-3">
-                      <CategoryIcon icon={c?.icon ?? '❔'} size={32} />
+                      <RowIcon icon={c?.icon ?? '❔'} />
                       <span className="min-w-0 flex-1 truncate font-semibold">{c?.name ?? 'Uncategorised'}</span>
                       <span className="shrink-0 font-semibold tabular-nums">{fmt(s.amount)}</span>
                     </li>
@@ -47,10 +47,11 @@ export function IncomeFlowCard({ txs, categories, accounts, fmt }: { txs: Transa
                   <li key={m.account?.id ?? `gone-${i}`}>
                     <Share icon={m.account?.icon ?? '❔'} name={m.account?.name ?? 'Deleted account'} amount={m.amount} of={f.income} fmt={fmt} />
                     {m.funds.length > 0 && (
-                      <ul className="mt-2 space-y-1 pl-11 text-sm text-slate-600 dark:text-slate-300">
+                      <ul className="mt-3 space-y-2 text-sm text-slate-600 dark:text-slate-300">
                         {m.funds.map((x) => (
-                          <li key={x.account.id} className="flex justify-between gap-2">
-                            <span className="truncate">{x.account.icon} {x.account.name}</span>
+                          <li key={x.account.id} className="flex gap-3">
+                            <RowIcon icon={x.account.icon} small />
+                            <span className="min-w-0 flex-1 truncate">{x.account.name}</span>
                             <span className="shrink-0 tabular-nums">{fmt(x.amount)}</span>
                           </li>
                         ))}
@@ -82,7 +83,7 @@ function Share({ icon, name, amount, of, fmt }: { icon: string; name: string; am
   const pct = of > 0 ? (amount / of) * 100 : 0
   return (
     <div className="flex items-center gap-3">
-      <CategoryIcon icon={icon} size={32} />
+      <RowIcon icon={icon} small />
       <div className="min-w-0 flex-1">
         <div className="mb-1.5 flex justify-between gap-2 text-sm">
           <span className="truncate font-medium">{name}</span>

@@ -4,7 +4,7 @@ import type { Account } from '../lib/db'
 import { grouped } from '../lib/funds'
 import { useBalances } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
-import { Sheet, TileFace, tileCls, tileRow } from './ui'
+import { RowIcon, Sheet, TileFace, tileCls, tileRow } from './ui'
 
 /**
  * Account chips that show only banks (and cash, cards). Tapping a bank that has funds opens a
@@ -64,7 +64,7 @@ export function AccountPicker({ accounts, options, value, onChange, currency }: 
                     }}
                     className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
                   >
-                    <span className="text-xl">{f.icon}</span>
+                    <RowIcon icon={f.icon} />
                     <span className="min-w-0 flex-1 truncate font-medium">{f.name}</span>
                     {v !== undefined && <span className={`shrink-0 text-sm tabular-nums ${v < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>{formatMoney(v, currency)}</span>}
                     <Check size={18} className={`shrink-0 text-accent ${f.id === value ? '' : 'invisible'}`} />

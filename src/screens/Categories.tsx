@@ -3,7 +3,7 @@ import { useRemembered, useRememberedSet } from '../lib/remember'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronDown, Pencil, Plus } from 'lucide-react'
-import { Card, CategoryIcon, Header, Segmented, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
+import { Card, Header, RowIcon, Segmented, Sheet, btnDanger, btnPrimary, btnSecondary, inputCls, openedCls } from '../components/ui'
 import { db, type Category, type TxType, removeRecord } from '../lib/db'
 import { useAccounts, useCategories } from '../lib/hooks'
 import { cardForBill } from '../lib/cards'
@@ -68,7 +68,7 @@ export default function Categories() {
                     aria-expanded={subs.length ? isOpen : undefined}
                     className={`flex w-full items-center gap-3 py-3 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${c.archived ? 'opacity-50' : ''}`}
                   >
-                    <CategoryIcon icon={c.icon} size={36} />
+                    <RowIcon icon={c.icon} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{c.name}</span>
                       {subs.length > 0 && <span className="block text-xs text-slate-500 dark:text-slate-400">{subs.length} {subs.length === 1 ? 'subcategory' : 'subcategories'}</span>}
@@ -78,11 +78,11 @@ export default function Categories() {
                     {subs.length > 0 && <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />}
                   </button>
                   {subs.length > 0 && isOpen && (
-                    <div className="border-t border-slate-100 dark:border-slate-800">
-                      <SortableList items={subs} mode={reordering} inner onReorder={reorderCategories} label={(s) => s.name}>
+                    <div className={`${openedCls} ${reordering.on ? '-ml-10' : '-ml-3'}`}>
+                      <SortableList items={subs} mode={reordering} onReorder={reorderCategories} label={(s) => s.name}>
                         {(s) => (
-                          <button onClick={() => setDraft(s)} className={`flex w-full items-center gap-3 py-2.5 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${s.archived ? 'opacity-50' : ''}`}>
-                            <CategoryIcon icon={s.icon} size={30} />
+                          <button onClick={() => setDraft(s)} className={`flex w-full items-center gap-3 py-3 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${s.archived ? 'opacity-50' : ''}`}>
+                            <RowIcon icon={s.icon} small />
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-sm font-medium">{s.name}</span>
                               {billTag(s.id)}
@@ -91,7 +91,7 @@ export default function Categories() {
                           </button>
                         )}
                       </SortableList>
-                      <div className={`${reordering.on ? 'hidden' : 'flex'} justify-between gap-2 whitespace-nowrap border-t border-slate-100 py-2 pl-1 pr-2 dark:border-slate-800`}>
+                      <div className={`${reordering.on ? 'hidden' : 'flex'} justify-between gap-2 whitespace-nowrap border-t border-slate-100 px-2 py-2 dark:border-slate-800`}>
                         <button onClick={() => setDraft(c)} aria-label={`Edit ${c.name}`} className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-soft">
                           <Pencil size={14} /> Edit
                         </button>

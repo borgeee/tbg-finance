@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { CalendarPlus, ChevronDown } from 'lucide-react'
 import { DayPicker, MonthsPicker } from '../components/DatePicker'
 import { Picker } from '../components/Picker'
-import { Card, CategoryIcon, FoldTitle, Header, MonthPicker, ProgressBar, SectionTitle, Sheet, Switch, btnDanger, btnPrimary, btnSecondary, inputCls } from '../components/ui'
+import { Card, FoldTitle, Header, MonthPicker, ProgressBar, RowIcon, SectionTitle, Sheet, Switch, btnDanger, btnPrimary, btnSecondary, inputCls, openedCls } from '../components/ui'
 import { db, type Category } from '../lib/db'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { budgetSpend, useBalances, useCategories, useMonthTransactions } from '../lib/hooks'
@@ -102,8 +102,8 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
               <FoldTitle title="Budget left" count={withLeft.length} end={fmt(withLeft.reduce((s, l) => s + l.left, 0))} endClass="" open={showLeft} onToggle={() => setShowLeft((o) => !o)} />
             )}
             {showLeft && withLeft.map((l) => (
-              <button key={l.c.id} onClick={() => edit(l)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                <CategoryIcon icon={l.c.icon} size={32} />
+              <button key={l.c.id} onClick={() => edit(l)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                <RowIcon icon={l.c.icon} small />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">
                   {l.c.name}
                   {l.period && <span className="font-normal text-slate-500 dark:text-slate-400"> · {l.period}</span>}
@@ -130,7 +130,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
                 return (
                   <div>
                     <button onClick={() => toggle(c.id)} aria-expanded={isOpen} className="flex w-full items-center gap-3 py-3 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                      <CategoryIcon icon={c.icon} />
+                      <RowIcon icon={c.icon} />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
                           <span className="truncate font-medium">{c.name}</span>
@@ -143,15 +143,15 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
                       </div>
                     </button>
                     {isOpen && (
-                      <div className="border-t border-slate-100 dark:border-slate-800">
+                      <div className={`${openedCls} ${reordering.on ? '-ml-10' : '-ml-3'}`}>
                         {/* Only while the main category still has a budget or fund of its own. */}
                         {g.own && (
-                          <div className={reordering.on ? 'pl-10' : 'pl-8'}>
+                          <div className={reordering.on ? 'pl-10' : 'pl-3'}>
                             <LineRow line={g.own} name={`${c.name} (general)`} fmt={fmt} small onClick={() => edit(g.own!)} />
                           </div>
                         )}
                         {g.subLines.length > 0 && (
-                          <SortableList items={g.subLines.map((l) => l.c)} mode={reordering} inner onReorder={reorderCategories} label={(x) => x.name}>
+                          <SortableList items={g.subLines.map((l) => l.c)} mode={reordering} onReorder={reorderCategories} label={(x) => x.name}>
                             {(x) => <LineRow line={lineOf.get(x.id)!} name={x.name} fmt={fmt} small onClick={() => edit(lineOf.get(x.id)!)} />}
                           </SortableList>
                         )}
@@ -171,7 +171,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
               <FoldTitle title="Skipped this month" count={offMonth.length} open={showSkipped} onToggle={() => setShowSkipped((o) => !o)} />
               {showSkipped && offMonth.map((c) => (
                 <button key={c.id} onClick={() => setBudget(c)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                  <CategoryIcon icon={c.icon} size={36} />
+                  <RowIcon icon={c.icon} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{c.name}</span>
                     <span className="block text-xs tabular-nums text-slate-500 dark:text-slate-400">
@@ -198,7 +198,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
                 return (
                   <div key={c.id}>
                     <button onClick={() => setOpenUnset((s) => flip(s, c.id))} aria-expanded={isOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                      <CategoryIcon icon={c.icon} size={36} />
+                      <RowIcon icon={c.icon} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{c.name}</span>
                         <span className="block text-xs text-slate-500 dark:text-slate-400">{unset.length} without a budget</span>
@@ -206,7 +206,7 @@ export default function Budgets({ month, setMonth }: { month: string; setMonth: 
                       <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                     </button>
                     {isOpen && (
-                      <div className="divide-y divide-slate-100 border-t border-slate-100 pl-8 dark:divide-slate-800 dark:border-slate-800">
+                      <div className={`divide-y divide-slate-100 dark:divide-slate-800 ${openedCls}`}>
                         {unset.map((x) => (
                           <UnsetRow key={x.id} c={x} name={x.name} spent={spentBy.get(x.id) ?? 0} fmt={fmt} small onClick={() => setBudget(x)} />
                         ))}
@@ -236,8 +236,8 @@ const flip = (s: Set<number>, id: number) => {
 /** A category without a budget yet: tap to set one. */
 function UnsetRow({ c, name, spent, fmt, small, onClick }: { c: Category; name: string; spent: number; fmt: (c: number) => string; small?: boolean; onClick: () => void }) {
   return (
-    <button onClick={onClick} className={`flex w-full items-center gap-3 px-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${small ? 'py-2.5' : 'py-3'}`}>
-      <CategoryIcon icon={c.icon} size={small ? 30 : 36} />
+    <button onClick={onClick} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
+      <RowIcon icon={c.icon} small={small} />
       <span className={`min-w-0 flex-1 truncate font-medium ${small ? 'text-sm' : ''}`}>{name}</span>
       {spent > 0 && <span className="text-sm tabular-nums text-slate-500 dark:text-slate-400">{fmt(spent)} spent</span>}
       <span className="text-sm font-semibold text-accent">Set</span>
@@ -268,7 +268,7 @@ function LineRow({ line, name, fmt, small, onClick }: { line: BudgetLine; name: 
   const rows: Row[] = !fund ? [...budgetRows(rem, s, budget, fmt), ...carried] : c.budget ? [...budgetRows(rem, s, budget, fmt), ...moved, ...carried, inFund, ...goal] : [inFund, { label: 'Spent', value: fmt(s) }, ...goal]
   return (
     <button onClick={onClick} className={`flex w-full items-center gap-3 pl-1 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 ${small ? 'py-2.5' : 'py-3'}`}>
-      <CategoryIcon icon={c.icon} size={small ? 32 : undefined} />
+      <RowIcon icon={c.icon} small={small} />
       <div className="min-w-0 flex-1">
         <span className="flex items-center justify-between gap-2">
           <span className={`min-w-0 truncate font-medium ${small ? 'text-sm' : ''}`}>{name}</span>
