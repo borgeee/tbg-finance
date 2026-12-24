@@ -150,6 +150,7 @@ export default function Accounts() {
             currency={currency}
             order={nextOrder(accounts)}
             onAddFund={(bank) => setDraft({ name: `${bank.name} `, icon: '💰', parentId: bank.id })}
+            onMoved={(bank) => setOpen((o) => new Set(o).add(bank))}
             onClose={() => setDraft(null)}
           />
         )}
@@ -169,13 +170,15 @@ function parseSigned(input: string) {
 /** Every transaction in or out of an account. */
 const txsOf = (id: number) => txsTouching([id])
 
-function AccountForm({ draft, accounts, categories, currency, order, onAddFund, onClose }: {
+function AccountForm({ draft, accounts, categories, currency, order, onAddFund, onMoved, onClose }: {
   draft: Partial<Account>
   accounts: Account[]
   categories: Category[]
   currency: string
   order: number
   onAddFund: (bank: Account) => void
+  /** Moved into this account: opens it, so it shows where it went. */
+  onMoved: (bankId: number) => void
   onClose: () => void
 }) {
   const [name, setName] = useState(draft.name ?? '')
@@ -193,8 +196,11 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
   const [holder, setHolder] = useState(() => (sharedHolder ? `new-${sharedHolder.parentId}` : String((draft.id && payFundOf(accounts, draft.id)?.id) || '')))
   const [error, setError] = useState('')
 
-  const isFund = draft.parentId !== undefined
-  const bank = isFund ? accounts.find((a) => a.id === draft.parentId) : undefined
+  /** The account it's inside (undefined for one on its own). Saving with another one moves it there. */
+  const [parentId, setParentId] = useState(draft.parentId)
+  const moving = parentId !== draft.parentId
+  const isFund = parentId !== undefined
+  const bank = isFund ? accounts.find((a) => a.id === parentId) : undefined
   const funds = draft.id ? accounts.filter((a) => a.parentId === draft.id) : []
   const hasFunds = funds.length > 0
   // The first fund in a bank takes over the bank's money and history (a bank with funds keeps all its money in them).
@@ -220,6 +226,21 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
     return all.reduce((s, v) => s + v, 0)
   }, [hasFunds, funds.map((f) => f.id).join()])
 
+  // Where it can move: accounts with funds, or with nothing in them yet. One with its own money has to put that in a fund first.
+  const canMove = !!draft.id && !hasFunds && !draft.card && !card
+  const others = canMove ? accounts.filter((a) => a.parentId === undefined && a.id !== draft.id && !a.card && (!a.archived || a.id === draft.parentId)) : []
+  const inUse = useLiveQuery(async () => {
+    const ids = new Set<number | undefined>()
+    await db.transactions.each((t) => [t.accountId, t.toAccountId, t.asideFrom, t.asideTo, t.owedBy, t.paybackFor].forEach((x) => ids.add(x)))
+    await db.recurring.each((t) => [t.accountId, t.toAccountId, t.asideFrom, t.asideTo].forEach((x) => ids.add(x)))
+    await db.trips.each((t) => ids.add(t.fundId))
+    return ids
+  }, [])
+  const homes = others.filter((b) => b.id === draft.parentId || accounts.some((a) => a.parentId === b.id) || (!b.openingBalance && !!inUse && !inUse.has(b.id)))
+  const notYet = others.filter((b) => !homes.includes(b))
+  const oldBank = accounts.find((a) => a.id === draft.parentId)
+  const wasFree = draft.id ? isGuiltFree(draft as Account) || (!!oldBank && isGuiltFree(oldBank)) : false
+  const nowFree = (guiltFree ?? isGuiltFree({ name })) || (!!bank && isGuiltFree(bank))
   const linkedTo = (c: Category) => accounts.find((a) => a.parentId !== undefined && a.categoryId === c.id && a.id !== draft.id && !a.archived)
 
   const save = async () => {
@@ -234,7 +255,9 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
     const limitCents = isCard && limit.trim() ? parseAmount(limit) : undefined
     if (limitCents === null) return setError('Enter the card limit as a number, e.g. 15000.')
     const data: Partial<Account> = { name: name.trim(), icon: icon.trim() || '🏦', openingBalance }
+    if (moving) Object.assign(data, { parentId, order })
     if (isFund) data.categoryId = categoryId
+    else if (moving) data.categoryId = undefined
     else if (isCard || draft.card) Object.assign(data, { card: isCard || undefined, limit: limitCents || undefined, cutoff: isCard ? cutoff : undefined, onHome: isCard && !onHome ? false : undefined, categoryId: isCard ? billId : undefined })
     /** Points the chosen fund at this card, making it first if asked to. */
     const saveHolder = async (cardId: number) => {
@@ -253,6 +276,7 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
       if (draft.id) {
         await db.accounts.update(draft.id, data)
         await saveHolder(draft.id)
+        if (moving && parentId !== undefined) onMoved(parentId)
         return
       }
       const id = (await db.accounts.add({ ...(data as Account), ...(isFund ? { parentId: draft.parentId } : {}), order })) as number
@@ -315,7 +339,7 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
   const amber = 'font-medium text-amber-600 dark:text-amber-400'
   return (
     <form onSubmit={(e) => { e.preventDefault(); save() }} className="space-y-4">
-      {bank && <p className="text-sm text-slate-500 dark:text-slate-400">A fund inside {bank.icon} {bank.name}.</p>}
+      {bank && !canMove && <p className="text-sm text-slate-500 dark:text-slate-400">A fund inside {bank.icon} {bank.name}.</p>}
       <div className="flex gap-3">
         <label className="w-20">
           <span className={label}>Icon</span>
@@ -326,6 +350,32 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
           <input autoFocus={!draft.id} value={name} onChange={(e) => { setName(e.target.value); setError('') }} maxLength={30} placeholder={isFund ? 'e.g. BPI Auto' : 'e.g. BPI'} className={inputCls} />
         </label>
       </div>
+
+      {canMove && (homes.length > 0 || isFund) && (
+        <div>
+          <span className={label}>Inside</span>
+          <Picker
+            title="Inside"
+            value={parentId === undefined ? '' : String(parentId)}
+            onChange={(v) => setParentId(v ? Number(v) : undefined)}
+            valueClassName={moving ? amber : ''}
+            groups={[
+              // Money set aside for a card stays in a fund.
+              { options: draft.holdsFor !== undefined ? [] : [{ value: '', label: 'On its own', note: 'Not inside another account' }] },
+              { options: homes.map((b) => ({ value: String(b.id), label: b.name, icon: b.icon })) },
+            ]}
+          />
+          {moving ? (
+            <span role="status" className={`mt-1.5 block text-sm ${amber}`}>
+              {bank ? `Moves to ${bank.name} when you save, with its balance and past transactions.` : 'Leaves its account when you save, with its balance and past transactions.'}
+              {!bank && before ? ` It stops paying for ${before.name}.` : ''}
+              {wasFree !== nowFree ? ` It ${nowFree ? 'will count' : 'no longer counts'} as guilt-free money, past months too.` : ''}
+            </span>
+          ) : (
+            notYet.length > 0 && <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">Not listed: {notYet.map((b) => b.name).join(', ')}. Add a fund there first.</span>
+          )}
+        </div>
+      )}
 
       {isFund && (
         <div>
@@ -441,7 +491,7 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
             {draft.archived ? 'Unhide' : used > 0 || hasFunds ? 'Hide' : 'Delete'}
           </button>
         )}
-        {draft.id && !isFund && !card && !draft.archived && (
+        {draft.id && !isFund && !moving && !card && !draft.archived && (
           <button type="button" onClick={() => onAddFund(draft as Account)} className={btnSecondary}>
             <Plus size={16} /> Add fund
           </button>
