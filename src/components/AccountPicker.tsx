@@ -22,6 +22,12 @@ export function AccountPicker({ accounts, options, value, onChange, currency }: 
   const box = useRef<HTMLDivElement>(null)
   const hasValue = value !== undefined
   useEffect(() => scrollToPicked(box.current), [hasValue])
+  // Choosing a category can switch the account: slide to it when it's off to the side.
+  useEffect(() => {
+    const row = box.current?.getBoundingClientRect()
+    const tile = box.current?.querySelector('[aria-pressed="true"]')?.getBoundingClientRect()
+    if (row && tile && (tile.left < row.left || tile.right > row.right)) scrollToPicked(box.current)
+  }, [value])
   const balances = useBalances()?.balances
   const allowed = new Set(options.map((a) => a.id))
   const groups = grouped(accounts)

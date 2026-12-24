@@ -263,6 +263,22 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
           </p>
         )}
 
+        <fieldset className="min-w-0">
+          <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">{isTransfer ? 'From' : 'Account'}</legend>
+          {accounts && (
+            <AccountPicker
+              accounts={accounts}
+              options={activeAccounts}
+              value={accountId}
+              currency={currency}
+              onChange={(id) => {
+                setAccountId(id)
+                setAccountPicked(true)
+              }}
+            />
+          )}
+        </fieldset>
+
         {!isTransfer && (
         <fieldset className="min-w-0">
           <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">Category</legend>
@@ -315,22 +331,6 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
           </Sheet>
         </fieldset>
         )}
-
-        <fieldset className="min-w-0">
-          <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">{isTransfer ? 'From' : 'Account'}</legend>
-          {accounts && (
-            <AccountPicker
-              accounts={accounts}
-              options={activeAccounts}
-              value={accountId}
-              currency={currency}
-              onChange={(id) => {
-                setAccountId(id)
-                setAccountPicked(true)
-              }}
-            />
-          )}
-        </fieldset>
 
         {moveTrips.length > 1 && (
           <FieldRow label={movesIn ? 'For trip' : 'From trip'}>
