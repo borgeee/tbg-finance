@@ -6,7 +6,7 @@ import { navigate } from '../lib/router'
 import { alertsEnabled, phoneNotificationsOn, setAlertsEnabled, setPhoneNotifications, useAlertSettings } from '../lib/alerts'
 import { lastBackupAt } from '../lib/backup'
 import { getLock, useLockSetting } from '../lib/lock'
-import { showToast } from '../lib/toast'
+import { tell } from '../lib/ask'
 import { backupAgeLabel } from './Data'
 import { isConnected, lastSyncAt, syncAgeLabel, useSyncStatus } from '../lib/sync'
 import { currencyOptions, setCurrency, useCurrency } from '../lib/settings'
@@ -154,8 +154,8 @@ export default function Settings() {
                   on={phoneNotificationsOn()}
                   onChange={async (on) => {
                     const r = await setPhoneNotifications(on)
-                    if (r === 'denied') showToast('Notifications are blocked. Allow them for this app in Android Settings → Apps → Chrome, or the TBG Finance app → Notifications.', 'warning', 9000)
-                    if (r === 'unsupported') showToast("This browser doesn't support notifications.", 'warning')
+                    if (r === 'denied') tell('Notifications are blocked', 'Allow them for this app in Android Settings → Apps → Chrome, or the TBG Finance app → Notifications.')
+                    if (r === 'unsupported') tell("This browser doesn't support notifications")
                   }}
                 />
               </div>

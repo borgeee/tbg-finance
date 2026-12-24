@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { LockScreen } from './components/LockScreen'
 import { ExitPrompt } from './components/ExitPrompt'
-import { Toaster } from './components/Toaster'
 import { checkBudgetAlerts, checkDueReminders } from './lib/alerts'
 import { getLock, useLockSetting } from './lib/lock'
 import Data from './screens/Data'
 import Import from './screens/Import'
 import Security from './screens/Security'
 import { BottomNav } from './components/Nav'
+import { holdMessages } from './lib/ask'
 import { currentMonth } from './lib/dates'
 import { switchTab, useRoute } from './lib/router'
 import { chooseType } from './lib/addType'
@@ -41,6 +41,8 @@ export default function App() {
   // Coming straight back from Google sign-in the user just started: don't ask for the PIN again.
   const [locked, setLocked] = useState(() => !!getLock() && !justSignedIn)
   const unlock = useCallback(() => setLocked(false), [])
+  const lockShowing = locked && !!lock
+  useLayoutEffect(() => holdMessages(lockShowing), [lockShowing])
 
   useEffect(() => {
     // Re-lock after the app has been in the background for the chosen time.
@@ -117,7 +119,6 @@ export default function App() {
 
   return (
     <div className="min-h-dvh">
-      <Toaster />
       <ExitPrompt />
       <AddSheet />
       <main

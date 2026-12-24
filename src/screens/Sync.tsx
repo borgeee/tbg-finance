@@ -1,4 +1,4 @@
-import { ask } from '../lib/ask'
+import { ask, tell } from '../lib/ask'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AlertTriangle, CalendarClock, Cloud, CloudOff, FolderLock, RefreshCw, Smartphone, Timer } from 'lucide-react'
@@ -6,8 +6,7 @@ import { Card, Header, Sheet, Switch, btnDanger, btnPrimary, btnSecondary } from
 import { db } from '../lib/db'
 import { accountEmail, getToken, hasCalendarAccess } from '../lib/google'
 import { calendarError, calendarState } from '../lib/calendar'
-import { connect, connectCalendar, disconnect, disconnectCalendar, isConnected, lastSyncAt, signInAgain, syncAgeLabel, syncNow, useSyncStatus, type SyncMode } from '../lib/sync'
-import { showToast } from '../lib/toast'
+import { connect, connectCalendar, disconnect, disconnectCalendar, isConnected, lastSyncAt, signInAgain, syncAgeLabel, syncNow, useSyncStatus, type SyncMode, syncWorked } from '../lib/sync'
 
 export default function SyncScreen() {
   const status = useSyncStatus()
@@ -33,7 +32,7 @@ export default function SyncScreen() {
     setBusy(true)
     await syncNow(mode)
     setBusy(false)
-    showToast(mode === 'useDrive' ? 'This device now has your Google Drive data.' : 'Google Drive now has this device’s data.', 'success')
+    if (syncWorked()) tell('Synced', mode === 'useDrive' ? 'This device now has your Google Drive data.' : 'Google Drive now has this device’s data.')
   }
 
   const cal = calendarState()
@@ -51,12 +50,12 @@ export default function SyncScreen() {
 
   const toggleCalendar = async (on: boolean) => {
     if (!on && !(await ask({ title: 'Turn off calendar reminders?', text: 'This deletes the TBG Finance calendar and the reminders in it. Your other calendars are not affected.', yes: 'Turn off' }))) return
-    if (!on && cal.id && !getToken()) return showToast('Tap Sync now to sign in first, then turn this off.', 'warning')
+    if (!on && cal.id && !getToken()) return tell('Sign in first', 'Tap Sync now to sign in, then turn this off.')
     setBusy(true)
     try {
       await (on ? connectCalendar() : disconnectCalendar())
     } catch (e) {
-      showToast(`Couldn't update Google Calendar: ${(e as Error).message}`, 'error', 8000)
+      tell("Couldn't update Google Calendar", (e as Error).message)
     } finally {
       setBusy(false)
     }
@@ -66,10 +65,10 @@ export default function SyncScreen() {
     setBusy(true)
     try {
       await disconnect({ deleteDriveCopy: deleteCopy })
-      showToast(deleteCopy ? 'Disconnected, and the copy in Google Drive was deleted.' : 'Disconnected from Google Drive.', 'success')
+      tell('Disconnected from Google Drive', deleteCopy ? 'The copy in Google Drive was deleted.' : undefined)
       setDisconnectOpen(false)
     } catch (e) {
-      showToast(`Couldn't disconnect: ${(e as Error).message}`, 'error')
+      tell("Couldn't disconnect", (e as Error).message)
     } finally {
       setBusy(false)
     }

@@ -3,11 +3,10 @@ import { RefreshCw } from 'lucide-react'
 import { leave, stay, useExitGuard } from '../lib/exitGuard'
 import { getToken } from '../lib/google'
 import { hasUnsyncedChanges, signInAgain, syncNow, useSyncStatus } from '../lib/sync'
-import { showToast } from '../lib/toast'
+import { tell } from '../lib/ask'
 import { Sheet, btnPrimary, btnSecondary } from './ui'
 
 const LEAVING = 'tbg.syncThenLeave'
-const DONE = 'Synced. You can close the app now.'
 
 /** Asks to sync when Back is about to close the app and there are changes that haven't been synced. */
 export function ExitPrompt() {
@@ -22,7 +21,7 @@ export function ExitPrompt() {
     sessionStorage.removeItem(LEAVING)
     if (!asking && !returned) return
     if (asking) stay()
-    showToast(DONE, 'success')
+    tell('Synced', 'You can close the app now.')
   }, [asking, sync])
 
   const syncFirst = () => {
@@ -36,7 +35,7 @@ export function ExitPrompt() {
       <p className="text-sm text-slate-500 dark:text-slate-400">Your latest changes are only on this device.</p>
       {sync.phase === 'error' && <p className="mt-2 text-sm text-rose-600 dark:text-rose-400">{sync.error}</p>}
       <div className="mt-4 flex gap-2">
-        <button onClick={() => leave(() => showToast('Press back once more to close.', 'info'))} className={`${btnSecondary} flex-1`}>Exit</button>
+        <button onClick={() => leave(() => tell('Press back once more to close'))} className={`${btnSecondary} flex-1`}>Exit</button>
         <button onClick={syncFirst} disabled={busy} className={`${btnPrimary} flex-1`}>
           <RefreshCw size={18} className={busy ? 'animate-spin' : ''} /> {busy ? 'Syncing…' : 'Sync now'}
         </button>

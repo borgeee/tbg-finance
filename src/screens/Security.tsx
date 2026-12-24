@@ -4,7 +4,7 @@ import { Picker } from '../components/Picker'
 import { PinPad } from '../components/PinPad'
 import { Card, Header, SectionTitle, Sheet, btnDanger, btnPrimary, btnSecondary } from '../components/ui'
 import { getLock, removePin, setLockAfter, setPin, useLockSetting, verifyPin } from '../lib/lock'
-import { showToast } from '../lib/toast'
+import { tell } from '../lib/ask'
 
 type Step = { kind: 'verify'; then: 'change' | 'remove' } | { kind: 'new' } | { kind: 'confirm'; first: string }
 
@@ -78,13 +78,13 @@ function PinFlow({ step, length, setStep }: { step: Step; length: number; setSte
     if (step.kind === 'confirm') {
       if (value !== step.first) return setPinValue(''), setError("PINs didn't match. Try again.")
       await setPin(value)
-      showToast('PIN lock is on.', 'success')
+      tell('PIN lock is on')
       return setStep(null)
     }
     if (!(await verifyPin(value))) return setPinValue(''), setError('Wrong PIN.')
     if (step.then === 'remove') {
       removePin()
-      showToast('PIN lock is off.', 'info')
+      tell('PIN lock is off')
       return setStep(null)
     }
     setStep({ kind: 'new' })

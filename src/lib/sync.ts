@@ -12,7 +12,7 @@ import { changeEvents, db, type Account, type Category, type Deletion, type Recu
 import * as google from './google'
 import { calendarState, deleteCalendar, ensureCalendar, resetCalendar, setCalendarError, setCalendarState, syncCalendar, type CalendarState } from './calendar'
 import { getCurrency, setCurrency } from './settings'
-import { showToast } from './toast'
+import { tell } from './ask'
 
 type Meta = { uid: string; updatedAt: number }
 type SCategory = Omit<Category, 'id' | 'parentId'> & Meta & { parentUid?: string }
@@ -71,6 +71,9 @@ function setStatus(s: SyncStatus) {
   listeners.forEach((l) => l())
 }
 const touch = () => setStatus({ ...status })
+
+/** Whether the last sync finished without trouble. */
+export const syncWorked = () => status.phase === 'idle'
 
 export const useSyncStatus = () =>
   useSyncExternalStore(
@@ -436,10 +439,10 @@ export function initSync(signIn: google.SignInResult | null) {
       // Google needs the user to pick an account or confirm: show its page this time.
       return google.startSignIn({ returnTo: location.hash.slice(1) || '/' })
     }
-    if (signIn.error === 'access_denied') showToast('Google sign-in was cancelled.', 'info')
+    if (signIn.error === 'access_denied') tell('Google sign-in was cancelled')
     else if (signIn.error === 'scope')
-      showToast('TBG Finance needs permission to keep its own file in your Google Drive. Try again and leave that box ticked.', 'warning', 9000)
-    else showToast(`Google sign-in didn't finish (${signIn.error}). Please try again.`, 'error')
+      tell('Permission needed', 'TBG Finance needs permission to keep its own file in your Google Drive. Try again and leave that box ticked.')
+    else tell("Google sign-in didn't finish", `Please try again. (${signIn.error})`)
     if (isConnected()) setStatus({ phase: 'signin' })
   } else if (isConnected() && google.getToken()) {
     syncNow()

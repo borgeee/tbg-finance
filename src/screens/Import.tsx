@@ -12,7 +12,7 @@ import { formatMoney } from '../lib/money'
 import { goBack } from '../lib/router'
 import { useCurrency } from '../lib/settings'
 import { postable } from '../lib/funds'
-import { showToast } from '../lib/toast'
+import { tell } from '../lib/ask'
 
 interface Mapping {
   hasHeader: boolean
@@ -68,7 +68,7 @@ export default function Import() {
     if (!file) return
     const rows = parseCsv(await file.text())
     if (fileInput.current) fileInput.current.value = ''
-    if (rows.length < 2) return showToast("That file doesn't look like a CSV with transactions.", 'error')
+    if (rows.length < 2) return tell("Couldn't read that file", "It doesn't look like a CSV with transactions.")
     const g = guessColumns(rows[0])
     const hasHeader = g.date >= 0
     const dateCol = hasHeader ? g.date : 0
@@ -191,7 +191,7 @@ export default function Import() {
         return { ...base, type: r.type, categoryId: id, accountId: account }
       }),
     )
-    showToast(`Imported ${chosen.length} transactions.`, 'success')
+    tell('Import finished', `${chosen.length} ${chosen.length === 1 ? 'transaction' : 'transactions'} added.`)
     goBack('/settings/data')
   }
 

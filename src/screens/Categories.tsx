@@ -1,4 +1,4 @@
-import { ask } from '../lib/ask'
+import { ask, tell } from '../lib/ask'
 import { useRememberedSet } from '../lib/remember'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -15,7 +15,6 @@ import { ReorderTitle, useReordering } from '../components/ReorderTitle'
 import { SortableList } from '../components/SortableList'
 import { nextOrder, reorderCategories } from '../lib/reorder'
 import { groupCategories } from '../lib/categories'
-import { showToast } from '../lib/toast'
 
 export const COLORS = ['#10b981', '#14b8a6', '#0ea5e9', '#6366f1', '#8b5cf6', '#d946ef', '#ec4899', '#f43f5e', '#ef4444', '#f97316', '#eab308', '#64748b']
 
@@ -157,7 +156,7 @@ function CategoryForm({ draft, categories, currency, nextOrder, onAddSub, onClos
       await db.categories.add({ ...data, ...moved, kind, order: nextOrder, ...(parent ? { parentId: parent.id } : {}) })
       if (moveBudget) {
         await db.categories.update(parent!.id, { budget: undefined })
-        showToast(`${parent!.name}'s ${formatMoney(parent!.budget!, currency)} monthly budget is now on ${data.name}. Change it in Budgets.`, 'info', 7000)
+        tell(`Budget moved to ${data.name}`, `${parent!.name}'s ${formatMoney(parent!.budget!, currency)} monthly budget is now on ${data.name}. Change it in Budgets.`)
       }
     }
     onClose()

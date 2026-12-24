@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useQuestion } from '../lib/ask'
+import { usePopup } from '../lib/ask'
 
 const LEAVE_MS = 180
+/** Going to another screen this soon after a message appears is part of what it's about (saved, then back to the list). */
+const SETTLE_MS = 700
 
-/** The popup behind `ask()`, in the middle of the screen, over any sheet and the lock screen. */
+/** The popup behind `ask()` and `tell()`, in the middle of the screen, over any sheet and the lock screen. */
 export function AskPrompt() {
-  const q = useQuestion()
+  const q = usePopup()
   /** Stays on screen a moment after the answer, to fade out. */
   const [shown, setShown] = useState(q)
   if (q && q !== shown) setShown(q)
@@ -21,6 +23,10 @@ export function AskPrompt() {
     const before = document.activeElement as HTMLElement | null
     cancel.current?.focus({ preventScroll: true })
     const no = () => q.answer(false)
+    const since = Date.now()
+    const onLeave = () => {
+      if (q.yes || Date.now() - since > SETTLE_MS) no()
+    }
     // Before the sheet underneath hears it, so Escape closes only this.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
@@ -28,11 +34,11 @@ export function AskPrompt() {
       no()
     }
     window.addEventListener('keydown', onKey, true)
-    // Going back to another screen is a no.
-    window.addEventListener('hashchange', no)
+    // Going back to another screen is a no, and closes a message.
+    window.addEventListener('hashchange', onLeave)
     return () => {
       window.removeEventListener('keydown', onKey, true)
-      window.removeEventListener('hashchange', no)
+      window.removeEventListener('hashchange', onLeave)
       before?.focus?.({ preventScroll: true })
     }
   }, [q])
@@ -52,12 +58,12 @@ export function AskPrompt() {
         onClick={(e) => e.stopPropagation()}
         className={`glass-sheet w-full max-w-[18rem] overflow-hidden rounded-[1.75rem] text-center shadow-xl ring-1 ring-white/60 dark:ring-white/10 ${leaving ? 'animate-[ask-out_0.18s_ease-in_forwards]' : 'animate-[ask-in_0.28s_cubic-bezier(0.2,0.9,0.3,1.2)]'}`}
       >
-        <div className="px-6 pb-7 pt-8">
+        <div className="max-h-[60dvh] overflow-y-auto px-6 pb-7 pt-8">
           <h2 className="text-lg font-semibold [overflow-wrap:anywhere]">{shown.title}</h2>
-          {shown.text && <p className="mt-2 text-[0.95rem] leading-snug text-slate-600 dark:text-slate-200">{shown.text}</p>}
+          {shown.text && <p className="mt-2 text-[0.95rem] leading-snug whitespace-pre-line [overflow-wrap:anywhere] text-slate-600 dark:text-slate-200">{shown.text}</p>}
         </div>
-        <button type="button" onClick={() => q?.answer(true)} className={`${choice} font-bold`}>{shown.yes}</button>
-        <button ref={cancel} type="button" onClick={() => q?.answer(false)} className={choice}>Cancel</button>
+        {shown.yes && <button type="button" onClick={() => q?.answer(true)} className={`${choice} font-bold`}>{shown.yes}</button>}
+        <button ref={cancel} type="button" onClick={() => q?.answer(false)} className={`${choice} ${shown.yes ? '' : 'font-bold'}`}>{shown.yes ? 'Cancel' : 'OK'}</button>
       </div>
     </div>,
     document.body,

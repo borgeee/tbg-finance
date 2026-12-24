@@ -237,7 +237,13 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
   const notYet = others.filter((b) => !homes.includes(b))
   const oldBank = accounts.find((a) => a.id === draft.parentId)
   const wasFree = draft.id ? isGuiltFree(draft as Account) || (!!oldBank && isGuiltFree(oldBank)) : false
+  const before = categories.find((c) => c.id === draft.categoryId)
   const nowFree = (guiltFree ?? isGuiltFree({ name })) || (!!bank && isGuiltFree(bank))
+  /** What else changes when it moves. */
+  const moveEffects = [
+    !bank && before ? `It stops paying for ${before.name}.` : '',
+    wasFree !== nowFree ? `It ${nowFree ? 'will count' : 'no longer counts'} as guilt-free money, past months too.` : '',
+  ].filter(Boolean).join(' ')
   const linkedTo = (c: Category) => accounts.find((a) => a.parentId !== undefined && a.categoryId === c.id && a.id !== draft.id && !a.archived)
 
   const save = async () => {
@@ -265,6 +271,15 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
       else if (chosen) await db.accounts.update(Number(chosen), { holdsFor: cardId })
     }
     if (guiltFree !== undefined) data.guiltFree = guiltFree
+
+    if (moving) {
+      const ok = await ask({
+        title: bank ? `Move ${name.trim()} to ${bank.name}?` : `Take ${name.trim()} out of ${oldBank?.name ?? 'its account'}?`,
+        text: `Its ${formatMoney(current, currency)} and past transactions go with it.${moveEffects ? ` ${moveEffects}` : ''}`,
+        yes: bank ? 'Move' : 'Take out',
+      })
+      if (!ok) return
+    }
 
     await db.transaction('rw', db.accounts, db.transactions, db.recurring, db.trips, async () => {
       // One fund per category: linking here unlinks any other fund.
@@ -327,7 +342,6 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
   const paysFor = categories.find((c) => c.id === categoryId)
   /** Pays for was changed here but not saved yet: shown in amber, with what saving will do. */
   const changed = categoryId !== draft.categoryId
-  const before = categories.find((c) => c.id === draft.categoryId)
   const takenFrom = paysFor && linkedTo(paysFor)
   const changeNote = [
     draft.id ? `Changed from ${before?.name ?? 'Nothing in particular'}.` : '',
@@ -365,8 +379,7 @@ function AccountForm({ draft, accounts, categories, currency, order, onAddFund, 
           {moving ? (
             <span role="status" className={`mt-1.5 block text-sm ${amber}`}>
               {bank ? `Moves to ${bank.name} when you save, with its balance and past transactions.` : 'Leaves its account when you save, with its balance and past transactions.'}
-              {!bank && before ? ` It stops paying for ${before.name}.` : ''}
-              {wasFree !== nowFree ? ` It ${nowFree ? 'will count' : 'no longer counts'} as guilt-free money, past months too.` : ''}
+              {moveEffects && ` ${moveEffects}`}
             </span>
           ) : (
             notYet.length > 0 && <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">Not listed: {notYet.map((b) => b.name).join(', ')}. Add a fund there first.</span>

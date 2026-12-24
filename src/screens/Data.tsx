@@ -5,7 +5,7 @@ import { Card, Header, SectionTitle, Sheet, btnPrimary, btnSecondary } from '../
 import { canShareFiles, createBackupFile, createCsvFile, lastBackupAt, markBackedUp, parseBackup, restoreBackup, saveFile, type BackupFile } from '../lib/backup'
 import { db } from '../lib/db'
 import { navigate } from '../lib/router'
-import { showToast } from '../lib/toast'
+import { tell } from '../lib/ask'
 import { isConnected } from '../lib/sync'
 
 export function backupAgeLabel(at: number) {
@@ -28,20 +28,20 @@ export default function Data() {
       if (result === 'cancelled') return
       markBackedUp()
       setLast(lastBackupAt())
-      if (result === 'shared') showToast('Backup shared.', 'success')
-      else if (how === 'share') showToast("Your phone didn't allow sharing, so the backup was saved to Downloads instead. You can upload it to Google Drive from the Files app.", 'warning', 9000)
-      else showToast('Backup saved to your Downloads.', 'success')
+      if (result === 'shared') tell('Backup shared')
+      else if (how === 'share') tell('Backup saved to Downloads', "Your phone didn't allow sharing. You can upload it to Google Drive from the Files app.")
+      else tell('Backup saved', 'It’s in your Downloads.')
     } catch (e) {
-      showToast(`Couldn't create the backup: ${(e as Error).message}`, 'error')
+      tell("Couldn't create the backup", (e as Error).message)
     }
   }
 
   const exportCsv = async () => {
     try {
       const result = await saveFile(await createCsvFile(), share ? 'share' : 'download')
-      if (result !== 'cancelled') showToast(result === 'shared' ? 'Spreadsheet shared.' : 'Spreadsheet saved to your Downloads.', 'success')
+      if (result !== 'cancelled') tell(result === 'shared' ? 'Spreadsheet shared' : 'Spreadsheet saved', result === 'shared' ? undefined : 'It’s in your Downloads.')
     } catch (e) {
-      showToast(`Couldn't export: ${(e as Error).message}`, 'error')
+      tell("Couldn't export", (e as Error).message)
     }
   }
 
@@ -50,7 +50,7 @@ export default function Data() {
     try {
       setPending(parseBackup(await file.text()))
     } catch (e) {
-      showToast((e as Error).message, 'error', 7000)
+      tell("Couldn't open that file", (e as Error).message)
     } finally {
       if (fileInput.current) fileInput.current.value = ''
     }
@@ -61,10 +61,10 @@ export default function Data() {
     setBusy(true)
     try {
       await restoreBackup(pending)
-      showToast(`Restored ${pending.transactions.length} transactions.`, 'success')
+      tell('Backup restored', `${pending.transactions.length} transactions are back.`)
       setPending(null)
     } catch (e) {
-      showToast(`Restore failed, nothing was changed: ${(e as Error).message}`, 'error', 8000)
+      tell('Restore failed', `Nothing was changed. ${(e as Error).message}`)
     } finally {
       setBusy(false)
     }

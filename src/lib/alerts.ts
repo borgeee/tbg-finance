@@ -7,7 +7,7 @@ import { budgetSpend } from './hooks'
 import { formatMoney } from './money'
 import { HALF, fundFor, halfBudget, spentFor } from './funds'
 import { getCurrency } from './settings'
-import { showToast } from './toast'
+import { tell } from './ask'
 
 const ENABLED = 'tbg.alerts.enabled'
 const NOTIFY = 'tbg.alerts.notify'
@@ -47,6 +47,12 @@ export const useAlertSettings = () =>
     () => `${localStorage.getItem(ENABLED)}|${localStorage.getItem(NOTIFY)}|${'Notification' in window ? Notification.permission : 'na'}`,
   )
 
+/** One popup for them all, so opening the app never means closing several. */
+function tellAll(items: { title: string; text: string }[], heading: string) {
+  if (items.length === 1) tell(items[0].title, items[0].text)
+  else if (items.length) tell(heading, items.map((i) => `${i.title}\n${i.text}`).join('\n\n'))
+}
+
 async function notifyPhone(title: string, body: string, tag: string) {
   if (!phoneNotificationsOn()) return
   const options = { body, tag, icon: `${import.meta.env.BASE_URL}pwa-192x192.png`, badge: `${import.meta.env.BASE_URL}pwa-64x64.png` }
@@ -59,6 +65,7 @@ async function notifyPhone(title: string, body: string, tag: string) {
 export async function checkDueReminders() {
   const key = 'tbg.due.sent'
   const sent: string[] = JSON.parse(localStorage.getItem(key) ?? '[]')
+  const bills: { title: string; text: string }[] = []
   for (const d of await loadDueSoon()) {
     // Once more when it goes past due.
     const step = d.days < 0 ? 'late' : Math.min(...REMIND_DAYS.filter((n) => n >= d.days))
@@ -67,10 +74,11 @@ export async function checkDueReminders() {
     sent.push(id)
     const title = `${d.c.icon} ${d.c.name}`
     const text = `${d.owed ? `${formatMoney(d.owed, getCurrency())} · ` : ''}${dueLabel(d)}`
-    showToast(`${title}: ${text}`, 'warning', 8000)
+    bills.push({ title, text })
     notifyPhone(title, text, `due-${d.c.id}`).catch(() => {})
   }
   localStorage.setItem(key, JSON.stringify(sent.slice(-100)))
+  tellAll(bills, `${bills.length} bills to pay`)
 }
 
 /**
@@ -91,6 +99,7 @@ export async function checkBudgetAlerts() {
   const key = `tbg.alerts.sent.${month}`
   const sent = new Set<string>(JSON.parse(localStorage.getItem(key) ?? '[]'))
   const currency = getCurrency()
+  const budgets: { title: string; text: string }[] = []
   const fmt = (c: number) => formatMoney(c, currency)
 
   for (const c of withFullNames(categories)) {
@@ -108,8 +117,9 @@ export async function checkBudgetAlerts() {
     if (level === 100) sent.add(`${id}:100`)
     const title = level === 100 ? `${c.icon} ${c.name} is over budget` : `${c.icon} ${c.name} is at ${Math.round((s / limit) * 100)}% of its budget`
     const body = level === 100 ? `${fmt(s)} spent of ${fmt(limit)} ${when} (${fmt(s - limit)} over).` : `${fmt(limit - s)} left of ${fmt(limit)} ${when}.`
-    showToast(`${title}. ${body}`, level === 100 ? 'error' : 'warning', 7000)
+    budgets.push({ title, text: body })
     notifyPhone(title, body, `budget-${c.id}`).catch(() => {})
   }
   localStorage.setItem(key, JSON.stringify([...sent]))
+  tellAll(budgets, `${budgets.length} budgets to check`)
 }
