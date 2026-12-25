@@ -3,7 +3,7 @@ import { ChevronDown, Pencil, Plus } from 'lucide-react'
 import { Amounts, budgetRows } from '../components/Amounts'
 import { TransactionRow } from '../components/TransactionRow'
 import { TripExpenseSheet } from '../components/TripExpense'
-import { TopUpSheet, TripSheet, tripRows, useTripData } from '../components/Trips'
+import { TopUpSheet, TripSheet, TripSummary, useTripData } from '../components/Trips'
 import { Card, FoldTitle, Header, ProgressBar, RowIcon, SectionTitle, btnPrimary, btnSecondary, openedCls } from '../components/ui'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Transaction, type TripTopUp } from '../lib/db'
@@ -66,8 +66,8 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
       <div className="space-y-5 px-4">
         <Card className="p-4">
           <p className="text-sm font-medium">{tripDates(trip)}{locked && <span className="font-normal text-slate-500 dark:text-slate-400"> · {isPast(trip) ? 'Finished' : 'View only'}</span>}</p>
-          {locked ? <div className="h-2" /> : <div className="my-2"><ProgressBar value={s.spent} max={trip.budget} /></div>}
-          <Amounts rows={tripRows(trip, s, fmt)} />
+          <div className="h-2" />
+          <TripSummary trip={trip} state={s} fmt={fmt} full bar={!locked} />
           {s.saving && !locked && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{s.saving.short > 0 ? `The budget is the plan. Add the money with Top up fund.` : `There's enough in the fund for this trip.`}{s.saving.lent > 0 && ` ${fmt(s.saving.lent)} of its top-ups is still to pay back.`}</p>}
         </Card>
 

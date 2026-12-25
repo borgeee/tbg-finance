@@ -51,6 +51,8 @@ export interface Saving {
   fund: Account
   /** What's in the fund now for this trip. */
   inFund: number
+  /** What it still has to pay back to your other accounts for expenses they paid. */
+  owes: number
   /** Top-ups from your other accounts that it hasn't paid back. */
   lent: number
   /** What the fund still needs before the trip (0 when it's ready). */
@@ -127,7 +129,7 @@ export function tripState(trip: Trip, txs: Transaction[], money?: TripMoney, now
   // Top-ups come on paydays (the 15th and the last day), so a trip early in a month is saved for by the month before.
   const last = Number(trip.start.slice(8)) > HALF ? trip.start.slice(0, 7) : shiftMonth(trip.start.slice(0, 7), -1)
   const months = Math.max(monthsApart(now.slice(0, 7), last), 0)
-  return { spent, left, parts, saving: { fund, inFund, lent: owes.lent, short, perMonth: Math.ceil(short / Math.max(months, 1)), months } }
+  return { spent, left, parts, saving: { fund, inFund, owes: owes.expenses, lent: owes.lent, short, perMonth: Math.ceil(short / Math.max(months, 1)), months } }
 }
 
 /**

@@ -18,13 +18,28 @@ import { DatePicker } from './DatePicker'
 import { FieldRow, Picker, accountGroups } from './Picker'
 import { Card, ProgressBar, SectionTitle, Sheet, Switch, btnDanger, btnPrimary, inputCls } from './ui'
 
-/** A trip's budget left and spent, and how saving up for it is going. */
-export function tripRows(trip: Trip, { spent, left, saving: s }: TripState, fmt: (c: number) => string): Row[] {
-  const rows = budgetRows(left, spent, trip.budget, fmt)
-  if (!s) return rows
-  rows.push({ label: 'In fund', value: s.inFund < 0 ? `-${fmt(-s.inFund)}` : fmt(s.inFund), red: s.inFund < 0 })
-  if (s.short > 0) rows.push(s.months > 0 ? { label: 'Put in each month', value: fmt(s.perMonth) } : { label: 'Still to add to fund', value: fmt(s.short) })
-  return rows
+/**
+ * How a trip is doing, as one figure: the money left in its fund, and what's been spent of the budget below it.
+ * Trips that are over, or without a fund, have no such money, so they show the budget left. `full` adds what's still to put in; `bar` shows the progress bar.
+ */
+export function TripSummary({ trip, state: { spent, left, saving: s }, fmt, full, bar = true }: { trip: Trip; state: TripState; fmt: (c: number) => string; full?: boolean; bar?: boolean }) {
+  const progress = bar && <span className="mb-1.5 block"><ProgressBar value={spent} max={trip.budget} /></span>
+  if (!s) return <>{progress}<Amounts rows={budgetRows(left, spent, trip.budget, fmt)} /></>
+  const [over, spentRow] = budgetRows(left, spent, trip.budget, fmt)
+  const rows: Row[] = [spentRow]
+  if (left < 0) rows.push(over)
+  if (full && s.short > 0) rows.push(s.months > 0 ? { label: 'Put in each month', value: fmt(s.perMonth) } : { label: 'Still to add', value: fmt(s.short) })
+  return (
+    <>
+      <span className="mb-1.5 block">
+        <span className="block text-xs text-slate-500 dark:text-slate-400">Money left</span>
+        <span className={`block text-2xl font-bold tabular-nums ${s.inFund < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>{s.inFund < 0 ? '-' : ''}{fmt(Math.abs(s.inFund))}</span>
+        {s.owes > 0 && <span className="block text-xs text-slate-500 dark:text-slate-400">{fmt(s.owes)} still to pay back to your other accounts</span>}
+      </span>
+      {progress}
+      <Amounts rows={rows} />
+    </>
+  )
 }
 
 /** Everything a trip's figures need, live. */
@@ -61,8 +76,8 @@ export function TripsSection({ month }: { month: string }) {
             <ChevronRight size={16} className="shrink-0 text-slate-400" />
           </span>
           <span className="block text-xs text-slate-500 dark:text-slate-400">{tripDates(t)}</span>
-          {over ? <span className="block h-1.5" /> : <span className="my-1.5 block"><ProgressBar value={s.spent} max={t.budget} /></span>}
-          <Amounts rows={tripRows(t, s, fmt)} />
+          <span className="block h-1.5" />
+          <TripSummary trip={t} state={s} fmt={fmt} bar={!over} />
         </span>
       </button>
       </Card>
@@ -344,7 +359,7 @@ function TopUpForm({ trip, topUp, transfer, fund, bal, short, inFund, onClose }:
           <Switch on={lent} onChange={setLent} label={`Pay back ${from.name}`} />
         </div>
       )}
-      <Amounts rows={[row('In fund now', inFund), row('In fund after', inFund - before + now), ...(from ? [row(`${from.name} after`, (bal.balances.get(from.id) ?? 0) + (transfer?.accountId === from.id ? before : 0) - now)] : [])]} />
+      <Amounts rows={[row('Money left now', inFund), row('Money left after', inFund - before + now), ...(from ? [row(`${from.name} after`, (bal.balances.get(from.id) ?? 0) + (transfer?.accountId === from.id ? before : 0) - now)] : [])]} />
       <p className="text-xs text-slate-500 dark:text-slate-400">
         {outside ? `Money that isn't in any account in the app. It goes in ${fund.name} and doesn't count as income.` : `A transfer to ${fund.name}. The trip's budget stays at ${formatMoney(trip.budget, currency)}.`}
       </p>

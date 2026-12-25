@@ -81,6 +81,8 @@ function ExpenseForm({ trip, expense, left, inFund, money, categories, onClose }
   const paying = account?.card ? money.accounts.find((a) => a.id === aside.asideFrom) : account
   const counted = expense && expense.date <= today() && (expense.asideFrom ?? expense.accountId) === paying?.id ? expense.amount : 0
   const signed = (n: number) => (n < 0 ? `-${formatMoney(-n, currency)}` : formatMoney(n, currency))
+  /** Shown only when it goes over, or when there's no account to show the money left in. */
+  const budgetAfter = left + (expense?.amount ?? 0) - cents
   const row = (label: string, n: number) => ({ label, value: signed(n), red: n < 0 })
   const fix = <T,>(set: (v: T) => void) => (v: T) => {
     set(v)
@@ -163,7 +165,7 @@ function ExpenseForm({ trip, expense, left, inFund, money, categories, onClose }
           <Switch on={owed} onChange={setOwed} label={`Pay back ${account.name}`} />
         </div>
       )}
-      <Amounts rows={[row('Budget left after', left + (expense?.amount ?? 0) - cents), ...(paying ? [row(paying.id === fund?.id && inFund !== undefined ? 'In fund after' : `${paying.name} after`, (paying.id === fund?.id && inFund !== undefined ? inFund : (money.balances.get(paying.id) ?? 0)) + counted - (date <= today() ? cents : 0))] : [])]} />
+      <Amounts rows={[...(!paying || budgetAfter < 0 ? [budgetAfter < 0 ? { ...row('Over budget after', -budgetAfter), red: true } : row('Budget left after', budgetAfter)] : []), ...(paying ? [row(paying.id === fund?.id && inFund !== undefined ? 'Money left after' : `${paying.name} after`, (paying.id === fund?.id && inFund !== undefined ? inFund : (money.balances.get(paying.id) ?? 0)) + counted - (date <= today() ? cents : 0))] : [])]} />
       {account?.card && paying && <p className="text-xs text-slate-500 dark:text-slate-400">Set aside from {paying.name} to pay {account.name}.</p>}
       {error && <p role="alert" className="text-sm font-medium text-rose-600 dark:text-rose-400">{error}</p>}
       <div className="flex gap-2">
