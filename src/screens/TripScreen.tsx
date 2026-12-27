@@ -145,8 +145,8 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
           </Card>
         </div>
       </div>
-      <TopUpSheet open={!!topping} trip={trip} topUp={topping?.topUp} transfer={topping?.transfer} short={s.saving?.short} inFund={s.saving?.inFund} onClose={() => setTopping(null)} onChooseFund={() => { setTopping(null); setEditing(true) }} />
-      <TripExpenseSheet open={!!spending} trip={trip} expense={spending?.expense} left={s.left} inFund={s.saving?.inFund} money={data.money} categories={categories} onClose={() => setSpending(null)} />
+      <TopUpSheet open={!!topping} trip={trip} topUp={topping?.topUp} transfer={topping?.transfer} short={s.saving?.short} free={s.saving?.free} onClose={() => setTopping(null)} onChooseFund={() => { setTopping(null); setEditing(true) }} />
+      <TripExpenseSheet open={!!spending} trip={trip} expense={spending?.expense} left={s.left} free={s.saving?.free} money={data.money} categories={categories} onClose={() => setSpending(null)} />
       <TripSheet open={editing} trip={trip} onClose={() => setEditing(false)} onRemoved={() => goBack('/budgets')} />
     </>
   )

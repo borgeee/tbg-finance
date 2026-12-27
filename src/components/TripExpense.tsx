@@ -19,8 +19,8 @@ interface Props {
   expense?: Transaction
   /** The trip's budget left, with `expense` counted. */
   left: number
-  /** What the trip has in its fund, with `expense` counted. */
-  inFund?: number
+  /** What the trip has in its fund to spend, with `expense` counted. */
+  free?: number
   money: { accounts: Account[]; balances: Map<number, number> }
   categories: Category[]
   onClose: () => void
@@ -44,7 +44,7 @@ function travelCategories(categories: Category[], current?: number) {
   return own && !subs.includes(own) ? [...subs, own] : subs
 }
 
-function ExpenseForm({ trip, expense, left, inFund, money, categories, onClose }: Props) {
+function ExpenseForm({ trip, expense, left, free, money, categories, onClose }: Props) {
   const currency = useCurrency()
   const [amount, setAmount] = useState(expense ? centsToInput(expense.amount) : '')
   const [categoryId, setCategoryId] = useState(expense?.categoryId)
@@ -81,8 +81,12 @@ function ExpenseForm({ trip, expense, left, inFund, money, categories, onClose }
   const paying = account?.card ? money.accounts.find((a) => a.id === aside.asideFrom) : account
   const counted = expense && expense.date <= today() && (expense.asideFrom ?? expense.accountId) === paying?.id ? expense.amount : 0
   const signed = (n: number) => (n < 0 ? `-${formatMoney(-n, currency)}` : formatMoney(n, currency))
-  /** Shown only when it goes over, or when there's no account to show the money left in. */
+  /** Shown only when it goes over, or when there's no account to show the balance of. */
   const budgetAfter = left + (expense?.amount ?? 0) - cents
+  /** Whether it comes out of the trip's money: paid from its fund, or to be paid back by it. */
+  const wasOurs = !!expense && !!fund && ((expense.asideFrom ?? expense.accountId) === fund.id || expense.owedBy === fund.id)
+  const isOurs = !!fund && (paying?.id === fund.id || (canOwe && owed))
+  const freeAfter = (free ?? 0) + (wasOurs && expense.date <= today() ? expense.amount : 0) - (isOurs && date <= today() ? cents : 0)
   const row = (label: string, n: number) => ({ label, value: signed(n), red: n < 0 })
   const fix = <T,>(set: (v: T) => void) => (v: T) => {
     set(v)
@@ -165,7 +169,7 @@ function ExpenseForm({ trip, expense, left, inFund, money, categories, onClose }
           <Switch on={owed} onChange={setOwed} label={`Pay back ${account.name}`} />
         </div>
       )}
-      <Amounts rows={[...(!paying || budgetAfter < 0 ? [budgetAfter < 0 ? { ...row('Over budget after', -budgetAfter), red: true } : row('Budget left after', budgetAfter)] : []), ...(paying ? [row(paying.id === fund?.id && inFund !== undefined ? 'Money left after' : `${paying.name} after`, (paying.id === fund?.id && inFund !== undefined ? inFund : (money.balances.get(paying.id) ?? 0)) + counted - (date <= today() ? cents : 0))] : [])]} />
+      <Amounts rows={[...(!paying || budgetAfter < 0 ? [budgetAfter < 0 ? { ...row('Over budget after', -budgetAfter), red: true } : row('Budget left after', budgetAfter)] : []), ...(free !== undefined && (isOurs || wasOurs) ? [row('Free to spend after', freeAfter)] : []), ...(paying && (paying.id !== fund?.id || free === undefined) ? [row(`${paying.name} after`, (money.balances.get(paying.id) ?? 0) + counted - (date <= today() ? cents : 0))] : [])]} />
       {account?.card && paying && <p className="text-xs text-slate-500 dark:text-slate-400">Set aside from {paying.name} to pay {account.name}.</p>}
       {error && <p role="alert" className="text-sm font-medium text-rose-600 dark:text-rose-400">{error}</p>}
       <div className="flex gap-2">

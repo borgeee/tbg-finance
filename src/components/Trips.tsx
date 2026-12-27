@@ -19,7 +19,7 @@ import { FieldRow, Picker, accountGroups } from './Picker'
 import { Card, ProgressBar, SectionTitle, Sheet, Switch, btnDanger, btnPrimary, inputCls } from './ui'
 
 /**
- * How a trip is doing, as one figure: the money left in its fund, and what's been spent of the budget below it.
+ * How a trip is doing, as one figure: the money in its fund that's free to spend, and what's been spent of the budget below it.
  * Trips that are over, or without a fund, have no such money, so they show the budget left. `full` adds what's still to put in; `bar` shows the progress bar.
  */
 export function TripSummary({ trip, state: { spent, left, saving: s }, fmt, full, bar = true }: { trip: Trip; state: TripState; fmt: (c: number) => string; full?: boolean; bar?: boolean }) {
@@ -32,9 +32,9 @@ export function TripSummary({ trip, state: { spent, left, saving: s }, fmt, full
   return (
     <>
       <span className="mb-1.5 block">
-        <span className="block text-xs text-slate-500 dark:text-slate-400">Money left</span>
-        <span className={`block text-2xl font-bold tabular-nums ${s.inFund < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>{s.inFund < 0 ? '-' : ''}{fmt(Math.abs(s.inFund))}</span>
-        {s.owes > 0 && <span className="block text-xs text-slate-500 dark:text-slate-400">{fmt(s.owes)} still to pay back to your other accounts</span>}
+        <span className="block text-xs text-slate-500 dark:text-slate-400">Free to spend</span>
+        <span className={`block text-2xl font-bold tabular-nums ${s.free < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>{s.free < 0 ? '-' : ''}{fmt(Math.abs(s.free))}</span>
+        {s.owes > 0 && <span className="block text-xs text-slate-500 dark:text-slate-400">{s.inFund < 0 ? '-' : ''}{fmt(Math.abs(s.inFund))} in fund · {fmt(s.owes)} to pay back</span>}
       </span>
       {progress}
       <Amounts rows={rows} />
@@ -274,12 +274,12 @@ export function AmountField({ label, value, onChange }: { label: string; value: 
 const OUTSIDE = 'outside'
 
 /** The popup to put money in a trip's fund. The trip's budget stays as it is. */
-export function TopUpSheet({ open, trip, topUp, transfer, short = 0, inFund, onClose, onChooseFund }: { open: boolean; trip: Trip; /** Money from outside the app, to change. */ topUp?: TripTopUp; /** Or a transfer from one of your accounts, to change. */ transfer?: Transaction; short?: number; /** What the trip has in the fund. */ inFund?: number; onClose: () => void; onChooseFund: () => void }) {
+export function TopUpSheet({ open, trip, topUp, transfer, short = 0, free, onClose, onChooseFund }: { open: boolean; trip: Trip; /** Money from outside the app, to change. */ topUp?: TripTopUp; /** Or a transfer from one of your accounts, to change. */ transfer?: Transaction; short?: number; /** What the trip has in the fund to spend. */ free?: number; onClose: () => void; onChooseFund: () => void }) {
   const bal = useBalances()
   const fund = bal?.accounts.find((a) => a.id === trip.fundId)
   return (
     <Sheet open={open} onClose={onClose} title={topUp || transfer ? 'Edit top-up' : 'Top up fund'}>
-      {open && bal && fund && <TopUpForm trip={trip} topUp={topUp} transfer={transfer} fund={fund} bal={bal} short={short} inFund={inFund ?? 0} onClose={onClose} />}
+      {open && bal && fund && <TopUpForm trip={trip} topUp={topUp} transfer={transfer} fund={fund} bal={bal} short={short} free={free ?? 0} onClose={onClose} />}
       {open && bal && !fund && (
         <div className="space-y-4">
           <p className="text-sm text-slate-500 dark:text-slate-400">This trip has no account yet. Choose its <b>Trip account</b> first, so the money has somewhere to go.</p>
@@ -290,7 +290,7 @@ export function TopUpSheet({ open, trip, topUp, transfer, short = 0, inFund, onC
   )
 }
 
-function TopUpForm({ trip, topUp, transfer, fund, bal, short, inFund, onClose }: { trip: Trip; topUp?: TripTopUp; transfer?: Transaction; fund: Account; bal: { accounts: Account[]; balances: Map<number, number> }; short: number; inFund: number; onClose: () => void }) {
+function TopUpForm({ trip, topUp, transfer, fund, bal, short, free, onClose }: { trip: Trip; topUp?: TripTopUp; transfer?: Transaction; fund: Account; bal: { accounts: Account[]; balances: Map<number, number> }; short: number; free: number; onClose: () => void }) {
   const currency = useCurrency()
   const old = topUp ?? transfer
   const [amount, setAmount] = useState(old ? centsToInput(old.amount) : '')
@@ -359,7 +359,7 @@ function TopUpForm({ trip, topUp, transfer, fund, bal, short, inFund, onClose }:
           <Switch on={lent} onChange={setLent} label={`Pay back ${from.name}`} />
         </div>
       )}
-      <Amounts rows={[row('Money left now', inFund), row('Money left after', inFund - before + now), ...(from ? [row(`${from.name} after`, (bal.balances.get(from.id) ?? 0) + (transfer?.accountId === from.id ? before : 0) - now)] : [])]} />
+      <Amounts rows={[row('Free to spend now', free), row('Free to spend after', free - before + now), ...(from ? [row(`${from.name} after`, (bal.balances.get(from.id) ?? 0) + (transfer?.accountId === from.id ? before : 0) - now)] : [])]} />
       <p className="text-xs text-slate-500 dark:text-slate-400">
         {outside ? `Money that isn't in any account in the app. It goes in ${fund.name} and doesn't count as income.` : `A transfer to ${fund.name}. The trip's budget stays at ${formatMoney(trip.budget, currency)}.`}
       </p>
