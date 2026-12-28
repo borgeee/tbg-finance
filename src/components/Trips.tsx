@@ -12,7 +12,7 @@ import { useRemembered } from '../lib/remember'
 import { navigate } from '../lib/router'
 import { useCurrency } from '../lib/settings'
 import { whenSynced } from '../lib/sync'
-import { convertTopUps, needsConverting, outsideToRemove, ownsStart, removeTrip, saveOutside, saveTrip, startAmount, tripAccount, tripDates, tripState, tripsIn, useTripTransactions, useTrips, type TripState } from '../lib/trips'
+import { convertTopUps, isPast, needsConverting, outsideToRemove, ownsStart, removeTrip, saveOutside, saveTrip, startAmount, tripAccount, tripDates, tripState, tripsIn, useTripTransactions, useTrips, type TripState } from '../lib/trips'
 import { Amounts, budgetRows, type Row } from './Amounts'
 import { DatePicker } from './DatePicker'
 import { FieldRow, Picker, accountGroups } from './Picker'
@@ -53,6 +53,42 @@ export function useTripData() {
     if (convert) whenSynced().then(convertTopUps).catch(console.error)
   }, [convert])
   return trips && txs && bal && loans ? { trips, txs, money: { accounts: bal.accounts, balances: bal.balances, loans, trips } } : undefined
+}
+
+/** Home's way in to the trips you're on today. Nothing when there are none. */
+export function ActiveTrips() {
+  const currency = useCurrency()
+  const data = useTripData()
+  const active = data?.trips.filter((t) => t.start <= today() && !isPast(t)) ?? []
+  if (!data || active.length === 0) return null
+  const fmt = (c: number) => `${c < 0 ? '-' : ''}${formatMoney(Math.abs(c), currency)}`
+  return (
+    <div>
+      <SectionTitle>{active.length === 1 ? 'Active trip' : 'Active trips'}</SectionTitle>
+      <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
+        {active.map((t) => {
+          const { spent, left, saving } = tripState(t, data.txs, data.money)
+          const amount = saving ? saving.free : left
+          return (
+            <button key={t.id} onClick={() => navigate(`/trips/${t.id}`)} className="block w-full px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
+              <span className="flex items-center gap-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{t.name}</span>
+                  <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{tripDates(t)}</span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span className={`block font-semibold tabular-nums ${amount < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>{fmt(amount)}</span>
+                  <span className="block text-xs text-slate-500 dark:text-slate-400">{saving ? 'Free to spend' : 'Budget left'}</span>
+                </span>
+                <ChevronRight size={16} className="-mr-1 shrink-0 text-slate-400" />
+              </span>
+              <span className="mt-2 block"><ProgressBar value={spent} max={t.budget} /></span>
+            </button>
+          )
+        })}
+      </Card>
+    </div>
+  )
 }
 
 /** Budgets' Trips section: trips now or coming up, past ones folded away, and Add trip. */

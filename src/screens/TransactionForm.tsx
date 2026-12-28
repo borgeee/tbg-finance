@@ -2,9 +2,9 @@ import { ask } from '../lib/ask'
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, ChevronDown, Repeat, Trash2 } from 'lucide-react'
-import { CategoryIcon, Header, Segmented, Sheet, Switch, btnPrimary, inputCls, TileFace, tileCls, tileRow } from '../components/ui'
+import { CategoryIcon, Header, Sheet, Switch, btnPrimary, inputCls, TileFace, tileCls, tileRow } from '../components/ui'
 import { db, type Category, type EntryType, type Frequency, type Transaction, removeRecord, type Trip } from '../lib/db'
-import { today } from '../lib/dates'
+import { dayLabel, today } from '../lib/dates'
 import { accountDelta, useAccounts, useBalances, useCategories } from '../lib/hooks'
 import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/money'
 import { goBack, navigate } from '../lib/router'
@@ -45,7 +45,8 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
   const currency = useCurrency()
   const categories = useCategories()
   const accounts = useAccounts()
-  const [type, setType] = useState<EntryType>(existing?.type ?? startType ?? 'expense')
+  /** Chosen on the way here, and it stays: a wrong one is deleted and added again. */
+  const type: EntryType = existing?.type ?? startType ?? 'expense'
   const [amount, setAmount] = useState(existing || payBack ? centsToInput((existing ?? payBack)!.amount) : '')
   const [categoryId, setCategoryId] = useState<number | undefined>(existing?.categoryId)
   const [accountId, setAccountId] = useState<number | undefined>(existing?.accountId ?? payBack?.from)
@@ -162,10 +163,30 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
     if (fund && tripFund === undefined && !accountPicked && activeAccounts.some((a) => a.id === fund.id)) setAccountId(fund.id)
   }
 
-  const changeType = (t: EntryType) => {
-    setType(t)
-    setError('')
-    if (categories?.find((c) => c.id === categoryId)?.kind !== t) setCategoryId(undefined)
+  const accountLabel = isTransfer ? 'From' : type === 'income' ? 'Received in' : 'Paid from'
+
+  /** What an edit changes, a line each: "Amount: ₱100.00 → ₱200.00". */
+  const changesTo = (old: Transaction, data: Partial<Transaction>) => {
+    const none = 'None'
+    const names = (id?: number) => nameOf(id) ?? none
+    const category = (id?: number) => categories?.find((c) => c.id === id)?.name ?? none
+    const tripName = (id?: number) => trips?.find((t) => t.id === id)?.name ?? none
+    const partName = (t: Partial<Transaction>) => trips?.find((x) => x.id === t.tripId)?.parts?.find((p) => p.key === t.tripPart)?.name ?? 'Other'
+    const lines: [string, string, string][] = [
+      ['Amount', formatMoney(old.amount, currency), formatMoney(data.amount!, currency)],
+      [accountLabel, names(old.accountId), names(data.accountId)],
+      ...(isTransfer ? [['To', names(old.toAccountId), names(data.toAccountId)] as [string, string, string]] : [['Category', category(old.categoryId), category(data.categoryId)] as [string, string, string]]),
+      ['Trip', tripName(old.tripId), tripName(data.tripId)],
+      ...(old.tripId === data.tripId ? [['Part of trip', partName(old), partName(data)] as [string, string, string]] : []),
+      ['Set aside from', names(old.asideFrom), names(data.asideFrom)],
+      ['Pay back from', names(old.owedBy), names(data.owedBy)],
+      ['Pays back', formatMoney(old.payback ?? 0, currency), formatMoney(data.payback ?? 0, currency)],
+      ['Date', dayLabel(old.date), dayLabel(data.date!)],
+      ['Note', old.note || none, data.note || none],
+    ]
+    const changed = lines.filter(([, was, is]) => was !== is).map(([label, was, is]) => `${label}: ${was} → ${is}`)
+    if ((old.description ?? '') !== (data.description ?? '')) changed.push('Description changed')
+    return changed
   }
 
   const save = async () => {
@@ -175,10 +196,15 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
     if (!accountId) return setError('Pick an account.')
     if (isTransfer && (!toAccountId || toAccountId === accountId)) return setError('Pick two different accounts.')
     if (!date) return setError('Pick a date.')
-    setSaving(true)
     const data = isTransfer
       ? { type, amount: cents, categoryId: 0, accountId, toAccountId, date, note: note.trim(), ...(repeat === 'never' ? { payback: paysBack ? Math.min(cents, owedNow) : undefined, paybackFor: paysBack && debt.by.id !== accountId ? debt.by.id : undefined, owedBy: lent ? toAccountId : undefined, tripId: moveTrips.length ? moveTrip?.id : undefined, tripPart: undefined, description: undefined } : {}) }
       : { type, amount: cents, categoryId: categoryId!, accountId, toAccountId: undefined, date, note: note.trim(), ...(card && payFund && asideFrom !== undefined ? { asideFrom, asideTo: payFund.id } : { asideFrom: undefined, asideTo: undefined }), ...(repeat === 'never' ? { owedBy, payback: undefined, paybackFor: undefined, tripId: trip?.id, tripPart: trip?.parts?.some((p) => p.key === tripPart) ? tripPart : undefined, description: description.trim() || undefined } : {}) }
+    if (existing) {
+      const old = existing as unknown as Record<string, unknown>
+      if (Object.entries(data).every(([k, v]) => (old[k] ?? '') === (v ?? ''))) return goBack('/')
+      if (!(await ask({ title: 'Save these changes?', text: changesTo(existing, data).join('\n') || undefined, yes: 'Save' }))) return
+    }
+    setSaving(true)
     if (existing) await db.transactions.update(existing.id, data)
     else if (repeat !== 'never') {
       // The rule creates this first transaction itself (if the date isn't in the future).
@@ -198,7 +224,7 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
   return (
     <>
       <Header
-        title={existing ? 'Edit transaction' : `Add ${type}`}
+        title={`${existing ? 'Edit' : 'Add'} ${type}`}
         back="/"
         right={
           existing && (
@@ -215,19 +241,6 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
         }}
         className="space-y-5 px-4 pb-32"
       >
-        {/* A new one's type was chosen on the way here. */}
-        {existing && (
-          <Segmented
-            value={type}
-            onChange={changeType}
-            options={[
-              { value: 'expense', label: 'Expense' },
-              { value: 'income', label: 'Income' },
-              { value: 'transfer', label: 'Transfer' },
-            ]}
-          />
-        )}
-
         <label className="block text-center">
           <span className="sr-only">Amount</span>
           <div className="flex items-baseline justify-center gap-1">
@@ -266,7 +279,7 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
         )}
 
         <fieldset className="min-w-0">
-          <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">{isTransfer ? 'From' : 'Account'}</legend>
+          <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">{accountLabel}{nameOf(accountId) && <>: <span className="font-semibold text-slate-900 dark:text-white">{nameOf(accountId)}</span></>}</legend>
           {accounts && (
             <AccountPicker
               accounts={accounts}
@@ -392,7 +405,7 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
 
         {isTransfer && (
           <fieldset className="min-w-0">
-            <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">To</legend>
+            <legend className="mb-2 text-sm font-medium text-slate-600 dark:text-slate-300">To{nameOf(toAccountId) && <>: <span className="font-semibold text-slate-900 dark:text-white">{nameOf(toAccountId)}</span></>}</legend>
             {accounts && <AccountPicker accounts={accounts} options={toChoices} value={toAccountId} currency={currency} onChange={setToAccountId} />}
             <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Doesn't count as income or spending.</p>
           </fieldset>

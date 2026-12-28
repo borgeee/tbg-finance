@@ -1,5 +1,6 @@
 import { groupCategories } from '../lib/categories'
 import { BillsCard } from '../components/BillsCard'
+import { ActiveTrips } from '../components/Trips'
 import { PayBackCard } from '../components/PayBackCard'
 import { TransactionRow, entryLook } from '../components/TransactionRow'
 import { Card, EmptyState, Header, MonthPicker, ProgressBar, RowIcon, SectionTitle, btnPrimary } from '../components/ui'
@@ -204,6 +205,8 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
           )}
           </div>
         </section>
+
+        {month === currentMonth() && <ActiveTrips />}
 
         {month === currentMonth() && <BillsCard />}
 

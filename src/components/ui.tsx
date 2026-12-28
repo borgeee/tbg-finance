@@ -229,12 +229,18 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (on: bo
   )
 }
 
+/** The highlight for what's still to pay back. */
+export const owedCls = 'font-semibold text-amber-600 dark:text-amber-400'
+
+/** How many are still to pay back, highlighted. Nothing when none are. */
+export const OwedCount = ({ n }: { n: number }) => (n > 0 ? <span className="font-normal text-slate-500 dark:text-slate-400">· <span className={`tabular-nums ${owedCls}`}>{n}<span className="sr-only"> to pay back</span></span></span> : null)
+
 /** A section's title as a dropdown, with how many are in it. */
-export function FoldTitle({ title, count, end, endClass = 'text-amber-600 dark:text-amber-400', open, onToggle }: { title: string; count: number; /** Shown at the end, e.g. a total. */ end?: string; endClass?: string; open: boolean; onToggle: () => void }) {
+export function FoldTitle({ title, count, owed = 0, end, endClass = 'text-amber-600 dark:text-amber-400', open, onToggle }: { title: string; count: number; /** How many of them are still to pay back. */ owed?: number; /** Shown at the end, e.g. a total. */ end?: string; endClass?: string; open: boolean; onToggle: () => void }) {
   return (
     <button onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-3 text-left">
       <span className="min-w-0 flex-1 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-        {title} <span className="font-normal">· {count}</span>
+        {title} <span className="font-normal">· {count}</span> <OwedCount n={owed} />
       </span>
       {end && <span className={`shrink-0 text-sm font-semibold tabular-nums ${endClass}`}>{end}</span>}
       <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
