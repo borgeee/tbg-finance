@@ -33,7 +33,7 @@ export function entryLook(e: Entry, category?: Category, account?: Account, toAc
   }
 }
 
-export function TransactionRow({ tx, category, account, toAccount, currency, showDate, forAccount, balanceAfter, detail, description, icon = true, owed, onClick, viewOnly }: {
+export function TransactionRow({ tx, category, account, toAccount, currency, showDate, forAccount, balanceAfter, detail, description, icon = true, owed, hidden, onClick, viewOnly }: {
   tx: Entry & { id: number; date: string }
   category?: Category
   account?: Account
@@ -52,6 +52,8 @@ export function TransactionRow({ tx, category, account, toAccount, currency, sho
   icon?: boolean
   /** Still to pay back: its title is highlighted. */
   owed?: boolean
+  /** Its amount is hidden and left out of the total. */
+  hidden?: boolean
   /** Instead of opening it on its own screen. */
   onClick?: () => void
   /** Can't be tapped, e.g. on a trip that's over. */
@@ -66,13 +68,13 @@ export function TransactionRow({ tx, category, account, toAccount, currency, sho
       className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
     >
       {icon && <RowIcon icon={look.icon} />}
-      <div className="min-w-0 flex-1">
+      <div className={`min-w-0 flex-1 ${hidden ? 'opacity-50' : ''}`}>
         <p className="truncate font-medium">{owed ? <span className={owedCls}>{look.title}<span className="sr-only"> (to pay back)</span></span> : look.title}</p>
         <p className="truncate text-sm text-slate-500 dark:text-slate-400">{meta}</p>
         {description && <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-xs text-slate-500 dark:text-slate-400">{description}</p>}
       </div>
       <span className="shrink-0 text-right">
-        <span className={`block font-semibold tabular-nums ${look.amountClass}`}>{formatMoney(look.amount, currency, look.signDisplay)}</span>
+        <span className={`block font-semibold tabular-nums ${hidden ? 'text-slate-400' : look.amountClass}`}>{hidden ? <>••••<span className="sr-only">Hidden</span></> : formatMoney(look.amount, currency, look.signDisplay)}</span>
         {balanceAfter !== undefined && (
           <span className="block text-xs tabular-nums text-slate-500 dark:text-slate-400">{formatMoney(balanceAfter, currency)}</span>
         )}

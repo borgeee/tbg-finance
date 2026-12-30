@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, Pencil, Plus } from 'lucide-react'
+import { ChevronDown, Eye, EyeOff, Pencil, Plus } from 'lucide-react'
 import { Amounts, budgetRows } from '../components/Amounts'
 import { TransactionRow } from '../components/TransactionRow'
 import { TripExpenseSheet } from '../components/TripExpense'
@@ -28,6 +28,9 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
   const [showSpent, setShowSpent] = useRemembered('open.trip.expenses', false)
   const [openCats, setOpenCats] = useRememberedSet('open.trip.categories')
   const toggleCat = (cat: number) => setOpenCats((prev) => new Set(prev.has(cat) ? [...prev].filter((c) => c !== cat) : [...prev, cat]))
+  /** Expenses left out of the list's totals, until the app is closed. The trip's budget and fund still count them. */
+  const [hidden, setHidden] = useRememberedSet('trip.hidden')
+  const toggleHidden = (tx: number) => setHidden((prev) => new Set(prev.has(tx) ? [...prev].filter((x) => x !== tx) : [...prev, tx]))
   const fundId = data?.trips.find((t) => t.id === id)?.fundId
   /** Money put in the trips' account. */
   const allAdded = useLiveQuery(async () => (fundId === undefined ? [] : sortTransactions(await db.transactions.filter((t) => (t.type === 'transfer' && t.toAccountId === fundId) || (t.type === 'income' && t.accountId === fundId)).toArray())), [fundId]) ?? []
@@ -48,8 +51,9 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
   /** The expenses by category, the most spent first. */
   const spentOn = [...new Set(txs.map((t) => t.categoryId))]
     .map((cat) => ({ id: cat, txs: txs.filter((t) => t.categoryId === cat) }))
-    .map((g) => ({ ...g, total: g.txs.reduce((sum, t) => sum + t.amount, 0) }))
+    .map((g) => ({ ...g, total: g.txs.reduce((sum, t) => sum + t.amount, 0), shown: g.txs.reduce((sum, t) => (hidden.has(t.id) ? sum : sum + t.amount), 0) }))
     .sort((a, b) => b.total - a.total)
+  const hiddenTotal = spentOn.reduce((sum, g) => sum + g.total - g.shown, 0)
   const accMap = byId(data.money.accounts)
   /** Paid by another account, which the trip's fund still has to pay back. */
   const owed = new Set(unpaidLoans(data.money.loans).filter((t) => t.type === 'expense' && t.owedBy === trip.fundId).map((t) => t.id))
@@ -123,7 +127,13 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
 
         <div>
           <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
-            <FoldTitle title="Expenses" count={txs.length} owed={owedIn(txs)} open={showSpent} onToggle={() => setShowSpent((o) => !o)} />
+            <FoldTitle title="Expenses" count={txs.length} owed={owedIn(txs)} end={txs.length ? fmt(s.spent - hiddenTotal) : undefined} endClass="" open={showSpent} onToggle={() => setShowSpent((o) => !o)} />
+            {hiddenTotal > 0 && (
+              <p className="flex justify-between gap-3 px-4 py-2 text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                <span>{fmt(hiddenTotal)} hidden</span>
+                <span>{fmt(s.spent)} in all</span>
+              </p>
+            )}
             {showSpent && (
               <>
                 {txs.length === 0 && <p className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{locked ? 'Nothing was spent.' : 'Nothing spent yet. Add bookings here too, even before the trip.'}</p>}
@@ -132,13 +142,20 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
                     <button onClick={() => toggleCat(g.id)} aria-expanded={openCats.has(g.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <RowIcon icon={catMap.get(g.id)?.icon ?? '❔'} />
                       <span className="min-w-0 flex-1 truncate font-medium">{catMap.get(g.id)?.name ?? 'Uncategorised'} <span className="font-normal text-slate-500 dark:text-slate-400">· {g.txs.length}</span> <OwedCount n={owedIn(g.txs)} /></span>
-                      <span className="shrink-0 font-semibold tabular-nums">{fmt(g.total)}</span>
+                      <span className="shrink-0 font-semibold tabular-nums">{fmt(g.shown)}</span>
                       <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${openCats.has(g.id) ? 'rotate-180' : ''}`} />
                     </button>
                     {openCats.has(g.id) && (
                       <div className={`divide-y divide-slate-100 dark:divide-slate-800 ${openedCls}`}>
                         {g.txs.map((t) => (
-                          <TransactionRow key={t.id} tx={t} category={catMap.get(t.categoryId)} currency={currency} showDate icon={false} owed={owed.has(t.id)} viewOnly={locked} onClick={() => setSpending({ expense: t })} detail={[partName.get(t.tripPart ?? ''), accMap.get(t.accountId)?.name].filter(Boolean).join(' · ')} description={t.description} />
+                          <div key={t.id} className="flex items-center">
+                            <div className="min-w-0 flex-1">
+                              <TransactionRow tx={t} category={catMap.get(t.categoryId)} currency={currency} showDate icon={false} owed={owed.has(t.id)} hidden={hidden.has(t.id)} viewOnly={locked} onClick={() => setSpending({ expense: t })} detail={[partName.get(t.tripPart ?? ''), accMap.get(t.accountId)?.name].filter(Boolean).join(' · ')} description={t.description} />
+                            </div>
+                            <button aria-label={`${hidden.has(t.id) ? 'Show' : 'Hide'} amount of ${t.note || 'expense'}`} aria-pressed={hidden.has(t.id)} onClick={() => toggleHidden(t.id)} className="-ml-2 mr-1 grid size-11 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-slate-500/10">
+                              {hidden.has(t.id) ? <EyeOff size={18} /> : <Eye size={18} />}
+                            </button>
+                          </div>
                         ))}
                       </div>
                     )}
