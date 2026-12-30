@@ -3,7 +3,7 @@ import { dayLabel } from '../lib/dates'
 import { displayAmount } from '../lib/hooks'
 import { formatMoney } from '../lib/money'
 import { navigate } from '../lib/router'
-import { RowIcon, owedCls } from './ui'
+import { RowIcon, elsewhereCls } from './ui'
 
 type Entry = { type: EntryType; amount: number; note: string; accountId: number; toAccountId?: number; asideFrom?: number; asideTo?: number }
 
@@ -33,7 +33,7 @@ export function entryLook(e: Entry, category?: Category, account?: Account, toAc
   }
 }
 
-export function TransactionRow({ tx, category, account, toAccount, currency, showDate, forAccount, balanceAfter, detail, description, icon = true, owed, hidden, onClick, viewOnly }: {
+export function TransactionRow({ tx, category, account, toAccount, currency, showDate, forAccount, balanceAfter, detail, description, icon = true, elsewhere, hidden, onClick, viewOnly }: {
   tx: Entry & { id: number; date: string }
   category?: Category
   account?: Account
@@ -50,8 +50,8 @@ export function TransactionRow({ tx, category, account, toAccount, currency, sho
   description?: string
   /** Off in a list under its category, which already shows it. */
   icon?: boolean
-  /** Still to pay back: its title is highlighted. */
-  owed?: boolean
+  /** On a trip, but not paid from the trip's account: its title is highlighted. */
+  elsewhere?: boolean
   /** Its amount is hidden and left out of the total. */
   hidden?: boolean
   /** Instead of opening it on its own screen. */
@@ -69,7 +69,7 @@ export function TransactionRow({ tx, category, account, toAccount, currency, sho
     >
       {icon && <RowIcon icon={look.icon} />}
       <div className={`min-w-0 flex-1 ${hidden ? 'opacity-50' : ''}`}>
-        <p className="truncate font-medium">{owed ? <span className={owedCls}>{look.title}<span className="sr-only"> (to pay back)</span></span> : look.title}</p>
+        <p className="truncate font-medium">{elsewhere ? <span className={elsewhereCls}>{look.title}<span className="sr-only"> (not paid from the trip)</span></span> : look.title}</p>
         <p className="truncate text-sm text-slate-500 dark:text-slate-400">{meta}</p>
         {description && <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-xs text-slate-500 dark:text-slate-400">{description}</p>}
       </div>

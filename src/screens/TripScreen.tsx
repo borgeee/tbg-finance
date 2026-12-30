@@ -4,7 +4,7 @@ import { Amounts, budgetRows } from '../components/Amounts'
 import { TransactionRow } from '../components/TransactionRow'
 import { TripExpenseSheet } from '../components/TripExpense'
 import { TopUpSheet, TripSheet, TripSummary, useTripData } from '../components/Trips'
-import { Card, FoldTitle, Header, ProgressBar, RowIcon, SectionTitle, btnPrimary, btnSecondary, openedCls, OwedCount } from '../components/ui'
+import { Card, FoldTitle, Header, ProgressBar, RowIcon, SectionTitle, btnPrimary, btnSecondary, openedCls, ElsewhereCount } from '../components/ui'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Transaction, type TripTopUp } from '../lib/db'
 import { dayLabel } from '../lib/dates'
@@ -13,7 +13,6 @@ import { formatMoney } from '../lib/money'
 import { goBack } from '../lib/router'
 import { useRemembered, useRememberedSet } from '../lib/remember'
 import { useCurrency } from '../lib/settings'
-import { unpaidLoans } from '../lib/payBack'
 import { isPast, isTripsOwn, ownsStart, startAmount, tripDates, tripState } from '../lib/trips'
 
 /** One trip: its budget and parts, and what was spent on it. View-only once it's over, or when opened from Past trips (`past`). */
@@ -55,10 +54,10 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
     .sort((a, b) => b.total - a.total)
   const hiddenTotal = spentOn.reduce((sum, g) => sum + g.total - g.shown, 0)
   const accMap = byId(data.money.accounts)
-  /** Paid by another account, which the trip's fund still has to pay back. */
-  const owed = new Set(unpaidLoans(data.money.loans).filter((t) => t.type === 'expense' && t.owedBy === trip.fundId).map((t) => t.id))
-  const owedIn = (list: Transaction[]) => list.filter((t) => owed.has(t.id)).length
   const fund = trip.fundId !== undefined ? accMap.get(trip.fundId) : undefined
+  /** Not paid from the trip's account. By card counts as the trip's when its money is set aside from there. */
+  const elsewhere = new Set(fund ? txs.filter((t) => t.accountId !== fund.id && t.asideFrom !== fund.id).map((t) => t.id) : [])
+  const elsewhereIn = (list: Transaction[]) => list.filter((t) => elsewhere.has(t.id)).length
   const added = fund ? allAdded.filter(isTripsOwn(trip, fund, data.trips)) : []
   /** Money from outside the app, apart from the start amount. */
   const outside = (trip.topUps ?? []).filter((u) => fund && !(u.start && !ownsStart(trip, fund)) && u.fundUid === fund.uid).sort((a, b) => b.date.localeCompare(a.date))
@@ -127,7 +126,7 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
 
         <div>
           <Card className="divide-y divide-slate-100 overflow-hidden dark:divide-slate-800">
-            <FoldTitle title="Expenses" count={txs.length} owed={owedIn(txs)} end={txs.length ? fmt(s.spent - hiddenTotal) : undefined} endClass="" open={showSpent} onToggle={() => setShowSpent((o) => !o)} />
+            <FoldTitle title="Expenses" count={txs.length} elsewhere={elsewhereIn(txs)} end={txs.length ? fmt(s.spent - hiddenTotal) : undefined} endClass="" open={showSpent} onToggle={() => setShowSpent((o) => !o)} />
             {hiddenTotal > 0 && (
               <p className="flex justify-between gap-3 px-4 py-2 text-xs tabular-nums text-slate-500 dark:text-slate-400">
                 <span>{fmt(hiddenTotal)} hidden</span>
@@ -141,7 +140,7 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
                   <div key={g.id}>
                     <button onClick={() => toggleCat(g.id)} aria-expanded={openCats.has(g.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <RowIcon icon={catMap.get(g.id)?.icon ?? '❔'} />
-                      <span className="min-w-0 flex-1 truncate font-medium">{catMap.get(g.id)?.name ?? 'Uncategorised'} <span className="font-normal text-slate-500 dark:text-slate-400">· {g.txs.length}</span> <OwedCount n={owedIn(g.txs)} /></span>
+                      <span className="min-w-0 flex-1 truncate font-medium">{catMap.get(g.id)?.name ?? 'Uncategorised'} <span className="font-normal text-slate-500 dark:text-slate-400">· {g.txs.length}</span> <ElsewhereCount n={elsewhereIn(g.txs)} /></span>
                       <span className="shrink-0 font-semibold tabular-nums">{fmt(g.shown)}</span>
                       <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${openCats.has(g.id) ? 'rotate-180' : ''}`} />
                     </button>
@@ -150,7 +149,7 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
                         {g.txs.map((t) => (
                           <div key={t.id} className="flex items-center">
                             <div className="min-w-0 flex-1">
-                              <TransactionRow tx={t} category={catMap.get(t.categoryId)} currency={currency} showDate icon={false} owed={owed.has(t.id)} hidden={hidden.has(t.id)} viewOnly={locked} onClick={() => setSpending({ expense: t })} detail={[partName.get(t.tripPart ?? ''), accMap.get(t.accountId)?.name].filter(Boolean).join(' · ')} description={t.description} />
+                              <TransactionRow tx={t} category={catMap.get(t.categoryId)} currency={currency} showDate icon={false} elsewhere={elsewhere.has(t.id)} hidden={hidden.has(t.id)} viewOnly={locked} onClick={() => setSpending({ expense: t })} detail={[partName.get(t.tripPart ?? ''), accMap.get(t.accountId)?.name].filter(Boolean).join(' · ')} description={t.description} />
                             </div>
                             <button aria-label={`${hidden.has(t.id) ? 'Show' : 'Hide'} amount of ${t.note || 'expense'}`} aria-pressed={hidden.has(t.id)} onClick={() => toggleHidden(t.id)} className="-ml-2 mr-1 grid size-11 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-slate-500/10">
                               {hidden.has(t.id) ? <EyeOff size={18} /> : <Eye size={18} />}
