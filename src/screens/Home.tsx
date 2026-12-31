@@ -77,6 +77,9 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
   const cardSpent = cards.reduce((s, c) => s + c.spent, 0)
   const cardLimit = cards.reduce((s, c) => s + (c.limit ?? 0), 0)
   const cardAvailable = cards.reduce((s, c) => s + (c.available ?? 0), 0)
+  /** What's available can be the big figure only when every card has a limit. */
+  const showAvailable = cards.length > 0 && cards.every((c) => c.available !== undefined)
+  const cardLabel = !showAvailable ? 'Spent' : cardAvailable < 0 ? 'Over the limit' : 'Available'
   const views = VIEWS.filter(([v]) => v !== 'card' || cards.length > 0)
   const view = views.some(([v]) => v === savedView) ? savedView : 'income'
   const recent = sortTransactions(txs).slice(0, 6)
@@ -169,21 +172,21 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
           {view === 'card' && (
             <>
               <div className="flex items-center justify-between gap-3">
-                <p className="min-w-0 truncate text-sm text-[#d8e6fc]">{cards.length === 1 ? `Spent on ${cards[0].a.name}` : 'Spent on credit cards'}</p>
+                <p className="min-w-0 truncate text-sm text-[#d8e6fc]">{cardLabel} on {cards.length === 1 ? cards[0].a.name : 'credit cards'}</p>
                 {cards.length === 1 && (
                   <button onClick={() => navigate(`/accounts/${cards[0].a.id}`)} aria-label={`View ${cards[0].a.name}`} className="shrink-0 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-semibold ring-1 ring-white/20 hover:bg-white/25 active:scale-95">
                     View all
                   </button>
                 )}
               </div>
-              <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(cardSpent)}</p>
+              <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">{fmt(showAvailable ? Math.abs(cardAvailable) : cardSpent)}</p>
               {cards.length === 1 && cardLimit > 0 && (
                 <>
                   <div className="mt-4">
                     <ProgressBar value={cardSpent} max={cardLimit} onDark />
                   </div>
                   <p className="mt-2 text-sm text-[#d8e6fc]">
-                    {cardAvailable < 0 ? `${fmt(-cardAvailable)} over the ${fmt(cardLimit)} limit` : `${fmt(cardAvailable)} available of ${fmt(cardLimit)}`}
+                    {fmt(cardSpent)} spent of {fmt(cardLimit)}
                   </p>
                 </>
               )}
@@ -193,10 +196,10 @@ export default function Home({ month, setMonth }: { month: string; setMonth: (m:
                     <button key={c.a.id} onClick={() => navigate(`/accounts/${c.a.id}`)} className="block w-full text-left text-sm text-[#d8e6fc]">
                       <span className="mb-1.5 flex justify-between gap-3">
                         <span className="min-w-0 truncate">{c.a.name}</span>
-                        <span className="shrink-0 font-semibold tabular-nums text-white">{fmt(c.spent)}</span>
+                        <span className="shrink-0 font-semibold tabular-nums text-white">{c.available === undefined ? fmt(c.spent) : c.available < 0 ? `${fmt(-c.available)} over limit` : fmt(c.available)}</span>
                       </span>
                       {c.limit !== undefined && <ProgressBar value={c.spent} max={c.limit} onDark />}
-                      {c.available !== undefined && <span className="mt-1 block tabular-nums">{c.available < 0 ? `${fmt(-c.available)} over limit` : `${fmt(c.available)} available`}</span>}
+                      {c.available !== undefined && <span className="mt-1 block tabular-nums">{fmt(c.spent)} spent of {fmt(c.limit!)}</span>}
                     </button>
                   ))}
                 </div>

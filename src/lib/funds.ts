@@ -173,14 +173,27 @@ export function halfBudget(c: Category, txs: Transaction[], accounts: Account[],
 }
 
 /**
- * Budget lines for the current month with split budgets narrowed to the half we're in, leftovers carried over.
- * `txs` is every transaction. Other months are shown whole.
+ * The day a month's split budgets are worked out on: today for the current month, and the last day for a past one, so it
+ * stays as it was when it ended. Nothing for months to come, which are shown whole.
+ */
+function splitDay(month: string, now: string) {
+  const current = now.slice(0, 7)
+  return month === current ? now : month < current ? addDays(`${shiftMonth(month, 1)}-01`, -1) : undefined
+}
+
+/** Whether a budget was already split in halves in a month. */
+const splitIn = (c: Category, month: string, now: string) => c.split === 'half' && !!c.budget && splitStart(c, now).slice(0, 7) <= month
+
+/**
+ * A month's budget lines with split budgets narrowed to the half we're in (a past month's second half), leftovers
+ * carried over. `txs` is every transaction. Months to come, and ones before a budget was split, are shown whole.
  */
 export function inHalves(lines: BudgetLine[], txs: Transaction[], accounts: Account[], month: string, now = today()): BudgetLine[] {
-  if (month !== now.slice(0, 7)) return lines
+  const day = splitDay(month, now)
+  if (!day) return lines
   return lines.map((l) => {
-    if (l.c.split !== 'half' || !l.c.budget) return l
-    const h = halfBudget(l.c, txs, accounts, now)
+    if (!splitIn(l.c, month, now)) return l
+    const h = halfBudget(l.c, txs, accounts, day)
     return { ...l, period: halfLabel(h.key), spent: h.spent, budget: Math.max(h.budget, 0), left: h.left, carry: h.carry, movedOut: h.movedOut }
   })
 }
@@ -208,15 +221,16 @@ export function budgetLines(categories: Category[], spentBy: Map<number, number>
 }
 
 /**
- * Budget lines for the current month's totals. A split budget has left what its half does (what's in its fund, not
+ * Budget lines for a month's totals. A split budget has left what its half does (what's in its fund, not
  * budget that was never put in), plus the second half's share until that starts; its budget is that and what was used.
  */
 export function forTotals(lines: BudgetLine[], txs: Transaction[] | undefined, accounts: Account[], month: string, now = today()): BudgetLine[] {
-  if (!txs || month !== now.slice(0, 7)) return lines
+  const day = splitDay(month, now)
+  if (!txs || !day) return lines
   return lines.map((l) => {
-    if (l.c.split !== 'half' || !l.c.budget) return l
-    const h = halfBudget(l.c, txs, accounts, now)
-    const left = h.left + (h.key.endsWith('-a') ? l.c.budget - Math.floor(l.c.budget / 2) : 0)
+    if (!splitIn(l.c, month, now)) return l
+    const h = halfBudget(l.c, txs, accounts, day)
+    const left = h.left + (h.key.endsWith('-a') ? l.c.budget! - Math.floor(l.c.budget! / 2) : 0)
     return { ...l, left, budget: Math.max(left + l.spent + (l.movedOut ?? 0), 0) }
   })
 }
