@@ -55,8 +55,8 @@ export default function TripScreen({ id, past = false }: { id: number; past?: bo
   const hiddenTotal = spentOn.reduce((sum, g) => sum + g.total - g.shown, 0)
   const accMap = byId(data.money.accounts)
   const fund = trip.fundId !== undefined ? accMap.get(trip.fundId) : undefined
-  /** Not paid from the trip's account. By card counts as the trip's when its money is set aside from there. */
-  const elsewhere = new Set(fund ? txs.filter((t) => t.accountId !== fund.id && t.asideFrom !== fund.id).map((t) => t.id) : [])
+  /** Not paid from the trip's account, cards included. */
+  const elsewhere = new Set(fund ? txs.filter((t) => t.accountId !== fund.id).map((t) => t.id) : [])
   const elsewhereIn = (list: Transaction[]) => list.filter((t) => elsewhere.has(t.id)).length
   const added = fund ? allAdded.filter(isTripsOwn(trip, fund, data.trips)) : []
   /** Money from outside the app, apart from the start amount. */
