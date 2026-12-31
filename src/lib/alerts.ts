@@ -1,9 +1,11 @@
 import { inMonth, withFullNames } from './categories'
 import { useSyncExternalStore } from 'react'
 import { db } from './db'
+import { withBudgetsIn } from './monthBudget'
 import { dueLabel, loadDueSoon, REMIND_DAYS } from './due'
 import { currentMonth, monthRange, today } from './dates'
-import { budgetSpend } from './hooks'
+import { cardUse } from './cards'
+import { budgetSpend, computeBalances } from './hooks'
 import { formatMoney } from './money'
 import { HALF, fundFor, halfBudget, spentFor } from './funds'
 import { getCurrency } from './settings'
@@ -81,9 +83,44 @@ export async function checkDueReminders() {
   tellAll(bills, `${bills.length} bills to pay`)
 }
 
+/** How much of a card's limit is used when its alert comes. */
+const CARD_LEVEL = 0.8
+const CARDS_SENT = 'tbg.alerts.cards'
+
+/** The cards that just reached 80% of their limit, trips' expenses included. Each is due once, until it's paid down below that. */
+async function cardAlerts() {
+  const accounts = await db.accounts.toArray()
+  const cards = accounts.filter((a) => a.card && !a.archived && a.limit)
+  const sent = new Set<number>(JSON.parse(localStorage.getItem(CARDS_SENT) ?? '[]'))
+  const balances = cards.length ? computeBalances(accounts, await db.transactions.toArray()) : new Map<number, number>()
+  const fmt = (c: number) => formatMoney(c, getCurrency())
+  const due: { title: string; text: string }[] = []
+  const reached: number[] = []
+  for (const a of cards) {
+    const { spent, available = 0 } = cardUse(a, balances.get(a.id) ?? 0)
+    const limit = a.limit!
+    if (spent < limit * CARD_LEVEL) continue
+    reached.push(a.id)
+    if (sent.has(a.id)) continue
+    const title = available < 0 ? `${a.icon} ${a.name} is over its limit` : available === 0 ? `${a.icon} ${a.name} has reached its limit` : `${a.icon} ${a.name} is at ${Math.floor((spent / limit) * 100)}% of its limit`
+    const text = available < 0 ? `${fmt(spent)} spent of ${fmt(limit)} (${fmt(-available)} over).` : `${fmt(available)} available of ${fmt(limit)}.`
+    due.push({ title, text })
+    notifyPhone(title, text, `card-${a.id}`).catch(() => {})
+  }
+  localStorage.setItem(CARDS_SENT, JSON.stringify(reached))
+  return due
+}
+
+/** Checks only the cards' limits: for what doesn't count in a budget (a trip's expense, a payment to the card), and when the app opens. */
+export async function checkCardAlerts() {
+  if (!alertsEnabled()) return
+  const due = await cardAlerts()
+  tellAll(due, `${due.length} cards to check`)
+}
+
 /**
  * Alerts once per category per month when spending first reaches 80% and again at 100% of its budget.
- * Call after transactions are added or changed.
+ * Cards' limits are checked with them. Call after transactions are added or changed.
  */
 export async function checkBudgetAlerts() {
   if (!alertsEnabled()) return
@@ -102,7 +139,7 @@ export async function checkBudgetAlerts() {
   const budgets: { title: string; text: string }[] = []
   const fmt = (c: number) => formatMoney(c, currency)
 
-  for (const c of withFullNames(categories)) {
+  for (const c of withFullNames(withBudgetsIn(categories, month))) {
     if (c.kind !== 'expense' || c.archived || !c.budget || !inMonth(c, month)) continue
     // A budget split in halves is checked against the half we're in, each half alerting once.
     const h = c.split === 'half' ? halfBudget(c, allTxs, accounts) : null
@@ -121,5 +158,6 @@ export async function checkBudgetAlerts() {
     notifyPhone(title, body, `budget-${c.id}`).catch(() => {})
   }
   localStorage.setItem(key, JSON.stringify([...sent]))
-  tellAll(budgets, `${budgets.length} budgets to check`)
+  const cards = await cardAlerts()
+  tellAll([...budgets, ...cards], cards.length ? `${budgets.length + cards.length} alerts` : `${budgets.length} budgets to check`)
 }

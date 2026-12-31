@@ -152,10 +152,10 @@ function CategoryForm({ draft, categories, currency, nextOrder, onAddSub, onClos
     const data = { name: name.trim(), icon: icon.trim() || '🏷️', color: draft.color ?? COLORS[draft.id ? 0 : categories.filter((c) => c.kind === kind).length % COLORS.length] }
     if (draft.id) await db.categories.update(draft.id, data)
     else {
-      const moved = moveBudget ? { budget: parent!.budget } : {}
+      const moved = moveBudget ? { budget: parent!.budget, budgetUntil: parent!.budgetUntil } : {}
       await db.categories.add({ ...data, ...moved, kind, order: nextOrder, ...(parent ? { parentId: parent.id } : {}) })
       if (moveBudget) {
-        await db.categories.update(parent!.id, { budget: undefined })
+        await db.categories.update(parent!.id, { budget: undefined, budgetUntil: undefined })
         tell(`Budget moved to ${data.name}`, `${parent!.name}'s ${formatMoney(parent!.budget!, currency)} monthly budget is now on ${data.name}. Change it in Budgets.`)
       }
     }

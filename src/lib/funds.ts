@@ -1,6 +1,7 @@
 import { computeBalances } from './hooks'
 import { addDays, shiftMonth, today } from './dates'
 import { inMonth } from './categories'
+import { budgetIn, withBudgetsIn } from './monthBudget'
 import type { Account, Category, Transaction } from './db'
 import { sortAccounts } from './reorder'
 
@@ -148,8 +149,10 @@ export function topUpHalf(date: string) {
  * `txs` is every transaction, and `accounts` every account, for the fund's balance.
  */
 export function halfBudget(c: Category, txs: Transaction[], accounts: Account[], now = today()) {
-  const B = c.budget ?? 0
-  const share = (k: string) => (inMonth(c, k.slice(0, 7)) ? (k.endsWith('-a') ? Math.floor(B / 2) : B - Math.floor(B / 2)) : 0)
+  const share = (k: string) => {
+    const B = budgetIn(c, k.slice(0, 7)) ?? 0
+    return inMonth(c, k.slice(0, 7)) ? (k.endsWith('-a') ? Math.floor(B / 2) : B - Math.floor(B / 2)) : 0
+  }
   const key = halfOf(now)
   const start = halfStart(key)
   const fund = fundFor(accounts, c.id)
@@ -205,7 +208,7 @@ export function inHalves(lines: BudgetLine[], txs: Transaction[], accounts: Acco
  */
 export function budgetLines(categories: Category[], spentBy: Map<number, number>, accounts: Account[], balances: Map<number, number>, month: string, monthTxs: Transaction[] = []): BudgetLine[] {
   const lines: BudgetLine[] = []
-  for (const c of categories) {
+  for (const c of withBudgetsIn(categories, month)) {
     if (c.kind !== 'expense' || c.archived || !inMonth(c, month)) continue
     const fund = fundFor(accounts, c.id)
     const spent = spentFor(c, fund, monthTxs, spentBy)

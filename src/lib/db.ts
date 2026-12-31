@@ -20,8 +20,10 @@ export interface Category extends Synced {
   icon: string
   /** Not shown any more. Still saved, so copies of the app that haven't updated keep working. */
   color: string
-  /** Monthly budget in cents (expense categories only). */
+  /** Monthly budget in cents (expense categories only): the latest amount. For a month's own, use `budgetIn`. */
   budget?: number
+  /** Amounts it had before that, oldest first, each up to and including a month (YYYY-MM). Without `budget`, it had none. */
+  budgetUntil?: { until: string; budget?: number }[]
   archived?: boolean
   order: number
   /** Set for a subcategory (e.g. Mortgage inside Housing). Only one level deep; same kind as its parent. */

@@ -10,7 +10,7 @@ import { centsToInput, currencySymbol, formatMoney, parseAmount } from '../lib/m
 import { goBack, navigate } from '../lib/router'
 import { useCurrency } from '../lib/settings'
 import { FREQUENCY_LABEL, runRecurring } from '../lib/recurring'
-import { checkBudgetAlerts } from '../lib/alerts'
+import { checkBudgetAlerts, checkCardAlerts } from '../lib/alerts'
 import { fundFor, postable } from '../lib/funds'
 import { defaultAside, payFundOf } from '../lib/cards'
 import { guiltFreeAccounts } from '../lib/guiltFree'
@@ -211,7 +211,7 @@ function Form({ existing, startType, payBack, startTrip }: { existing?: Transact
       await db.recurring.add({ ...data, frequency: repeat, startDate: date, nextDate: date, active: true })
       await runRecurring()
     } else await db.transactions.add({ ...data, createdAt: Date.now() })
-    if (type === 'expense') await checkBudgetAlerts().catch(console.error)
+    await (type === 'expense' ? checkBudgetAlerts() : checkCardAlerts()).catch(console.error)
     goBack('/')
   }
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { LockScreen } from './components/LockScreen'
 import { ExitPrompt } from './components/ExitPrompt'
-import { checkBudgetAlerts, checkDueReminders } from './lib/alerts'
+import { checkBudgetAlerts, checkCardAlerts, checkDueReminders } from './lib/alerts'
 import { getLock, useLockSetting } from './lib/lock'
 import Data from './screens/Data'
 import Import from './screens/Import'
@@ -65,7 +65,7 @@ export default function App() {
       if (document.visibilityState === 'visible')
         whenSynced()
           .then(runRecurring)
-          .then((created) => (created > 0 ? checkBudgetAlerts() : undefined))
+          .then((created) => (created > 0 ? checkBudgetAlerts() : checkCardAlerts()))
           .then(checkDueReminders)
           .catch(console.error)
     }

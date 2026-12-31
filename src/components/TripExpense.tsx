@@ -1,3 +1,4 @@
+import { checkCardAlerts } from '../lib/alerts'
 import { ask } from '../lib/ask'
 import { useEffect, useRef, useState } from 'react'
 import { payFundOf } from '../lib/cards'
@@ -115,6 +116,7 @@ function ExpenseForm({ trip, expense, left, free, money, categories, onClose }: 
     }
     if (expense) await db.transactions.update(expense.id, data)
     else await db.transactions.add({ ...data, createdAt: Date.now() } as Transaction)
+    await checkCardAlerts().catch(console.error)
     onClose()
   }
   const remove = async () => {

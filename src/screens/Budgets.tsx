@@ -14,7 +14,8 @@ import { ReorderTitle, useReordering } from '../components/ReorderTitle'
 import { SortableList } from '../components/SortableList'
 import { reorderCategories } from '../lib/reorder'
 import { HALF, budgetLines, forTotals, fundFor, inHalves, splitStart, type BudgetLine } from '../lib/funds'
-import { shiftMonth, today } from '../lib/dates'
+import { monthLabel, shiftMonth, today } from '../lib/dates'
+import { changeEnds, saveBudget, withBudgetsIn } from '../lib/monthBudget'
 import { cardForBill } from '../lib/cards'
 import { GOAL_EVERY, goalState } from '../lib/goals'
 import { calendarState } from '../lib/calendar'
@@ -26,13 +27,15 @@ import { TripsSection } from '../components/Trips'
 export default function Budgets({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
   const currency = useCurrency()
   const txs = useMonthTransactions(month)
-  const categories = useCategories()
+  const everyMonth = useCategories()
+  /** With the budgets this month has. */
+  const categories = everyMonth && withBudgetsIn(everyMonth, month)
   // Split budgets carry over what's left in their fund (or from earlier halves), so they look at every transaction.
-  const allTxs = useLiveQuery(() => (categories?.some((c) => c.split === 'half') ? db.transactions.toArray() : []), [categories])
+  const allTxs = useLiveQuery(() => (everyMonth?.some((c) => c.split === 'half') ? db.transactions.toArray() : []), [everyMonth])
   // A budget split before its start was saved: it starts in the month it was split in, so leftovers carry on into next month.
   useEffect(() => {
-    for (const c of categories ?? []) if (c.split === 'half' && !c.splitFrom) db.categories.update(c.id, { splitFrom: splitStart(c) })
-  }, [categories])
+    for (const c of everyMonth ?? []) if (c.split === 'half' && !c.splitFrom) db.categories.update(c.id, { splitFrom: splitStart(c) })
+  }, [everyMonth])
   // Fund balances as of the end of this month (or today, for the current month).
   const monthEnd = `${month}-31`
   const bal = useBalances(monthEnd < today() ? monthEnd : today())
@@ -391,7 +394,7 @@ function BudgetSheet({ editing, saved, month, currency, onClose }: { editing: { 
           to add them all, and stop them once it's paid.
         </p>
       </Sheet>
-      {c && <BudgetForm key={c.id} category={saved ?? c} currency={currency} onClose={onClose} />}
+      {c && <BudgetForm key={c.id} category={saved ?? c} month={month} currency={currency} onClose={onClose} />}
     </Sheet>
   )
 }
@@ -445,17 +448,19 @@ function GoalFields({ category, currency }: { category: Category; currency: stri
   )
 }
 
-function BudgetForm({ category, currency, onClose }: { category: Category; currency: string; onClose: () => void }) {
+function BudgetForm({ category, month, currency, onClose }: { category: Category; month: string; currency: string; onClose: () => void }) {
+  /** The last month the change is for, unless it goes on. */
+  const ends = changeEnds(category, month)
   const [value, setValue] = useState(category.budget ? centsToInput(category.budget) : '')
   const [error, setError] = useState('')
   const save = async () => {
     const cents = parseAmount(value)
     if (!cents || cents <= 0) return setError('Enter an amount greater than zero.')
-    await db.categories.update(category.id, { budget: cents })
+    await saveBudget(category.id, month, cents)
     onClose()
   }
   const remove = async () => {
-    await db.categories.update(category.id, { budget: undefined })
+    await saveBudget(category.id, month, undefined)
     onClose()
   }
   return (
@@ -467,6 +472,7 @@ function BudgetForm({ category, currency, onClose }: { category: Category; curre
           <input inputMode="decimal" value={value} onChange={(e) => { setValue(e.target.value); setError('') }} placeholder="0.00" className={`${inputCls} pl-10 text-lg tabular-nums`} />
         </div>
         {error && <span className="mt-1 block text-sm text-rose-600">{error}</span>}
+        <span className="mt-1.5 block text-xs text-slate-500 dark:text-slate-400">{ends === month ? `Only for ${monthLabel(month)}. Other months keep theirs.` : `From ${monthLabel(month)}${ends ? ` to ${monthLabel(ends)}` : ' on'}. Earlier months keep theirs.`}</span>
       </label>
       <div className="flex gap-2">
         {category.budget ? <button type="button" onClick={remove} className={btnDanger}>Remove</button> : null}

@@ -138,7 +138,7 @@ export default function Settings() {
               <Bell size={20} className="shrink-0 text-accent" />
               <span className="flex-1">
                 <span className="block font-medium">Budget alerts</span>
-                <span className="block text-sm text-slate-500 dark:text-slate-400">When a budget reaches 80% and 100%</span>
+                <span className="block text-sm text-slate-500 dark:text-slate-400">When a budget reaches 80% and 100%, or a card 80% of its limit</span>
               </span>
               <Switch label="Budget alerts" on={alertsEnabled()} onChange={setAlertsEnabled} />
             </div>
