@@ -229,18 +229,18 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (on: bo
   )
 }
 
-/** The highlight for a trip's expenses that weren't paid from its own account. */
-export const elsewhereCls = 'font-semibold text-amber-600 dark:text-amber-400'
+/** The highlight in a trip's lists: expenses not paid from its own account, and top-ups still to pay back. */
+export const markedCls = 'font-semibold text-amber-600 dark:text-amber-400'
 
-/** How many weren't paid from the trip's account, highlighted. Nothing when none are. */
-export const ElsewhereCount = ({ n }: { n: number }) => (n > 0 ? <span className="font-normal text-slate-500 dark:text-slate-400">· <span className={`tabular-nums ${elsewhereCls}`}>{n}<span className="sr-only"> not paid from the trip</span></span></span> : null)
+/** How many are highlighted, and `why` for screen readers. Nothing when none are. */
+export const MarkedCount = ({ n, why }: { n: number; why: string }) => (n > 0 ? <span className="font-normal text-slate-500 dark:text-slate-400">· <span className={`tabular-nums ${markedCls}`}>{n}<span className="sr-only"> {why}</span></span></span> : null)
 
 /** A section's title as a dropdown, with how many are in it. */
-export function FoldTitle({ title, count, elsewhere = 0, end, endClass = 'text-amber-600 dark:text-amber-400', open, onToggle }: { title: string; count: number; /** How many of them weren't paid from the trip's account. */ elsewhere?: number; /** Shown at the end, e.g. a total. */ end?: string; endClass?: string; open: boolean; onToggle: () => void }) {
+export function FoldTitle({ title, count, marked = 0, why = '', end, endClass = 'text-amber-600 dark:text-amber-400', open, onToggle }: { title: string; count: number; /** How many of them are highlighted, and why. */ marked?: number; why?: string; /** Shown at the end, e.g. a total. */ end?: string; endClass?: string; open: boolean; onToggle: () => void }) {
   return (
     <button onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-3 text-left">
       <span className="min-w-0 flex-1 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-        {title} <span className="font-normal">· {count}</span> <ElsewhereCount n={elsewhere} />
+        {title} <span className="font-normal">· {count}</span> <MarkedCount n={marked} why={why} />
       </span>
       {end && <span className={`shrink-0 text-sm font-semibold tabular-nums ${endClass}`}>{end}</span>}
       <ChevronDown size={18} className={`-mr-1 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
